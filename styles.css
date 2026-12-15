@@ -39,3 +39,18 @@ table.conj{width:100%;border-collapse:collapse;margin:8px 0 16px;background:var(
 table.conj th,table.conj td{border:1px solid var(--line);padding:6px 10px;text-align:left}
 .lesson{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
 .lesson .meta{font-size:.85rem;color:var(--muted)}
+/* Dialect variant chips: country tag text always present — color is a
+   redundant cue, never the only indicator. */
+.variant-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.variant-chips.separate{flex-direction:column;align-items:stretch;text-align:left}
+.chip{border-radius:999px;padding:6px 12px;font-size:.9rem;min-height:36px;border:1.5px solid}
+.chip .chip-country{font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.chip[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:1px}
+.chip-ec{background:#fef9c3;border-color:#a16207;color:#713f12}
+.chip-cl{background:#fee2e2;border-color:#b91c1c;color:#7f1d1d}
+.chip-ar{background:#dbeafe;border-color:#1d4ed8;color:#1e3a8a}
+@media (prefers-color-scheme:dark){
+ .chip-ec{background:#422006;color:#fde68a}.chip-cl{background:#450a0a;color:#fecaca}
+ .chip-ar{background:#172554;color:#bfdbfe}}
+#dialect-settings label{font-size:.9rem;color:var(--muted)}
+#dialect-share{vertical-align:middle}

@@ -122,3 +122,166 @@ export const countryCounts = (cards) =>
   Object.fromEntries(COUNTRIES.map((cc) => [
     cc, cards.filter((c) => (c.country || "general") === cc).length,
   ]));
+
+// --- Standard ⇄ regional variants -------------------------------------------
+// The app teaches standard (Castilian / castellano) Spanish as the base —
+// neutral, widely understood forms, Latin-American address system (no
+// vosotros). Regional forms are layered on top, never instead of the base:
+// every card knows its standard form, and general cards may carry regional
+// variants for EC/CL/AR. (Terminology: "Castilian" = standard Spanish;
+// Catalan is a separate language and is not taught here.)
+//
+// Variant tuple: [country, form, pronunciation, example, usage/register note]
+export const VARIANTS_BY_STANDARD = {
+  "el autobús": [
+    ["EC", "la buseta", "boo-SEH-tah", "La buseta va a Baños.", "Small bus/minibus in Ecuador. Everyday, safe."],
+    ["CL", "la micro", "lah MEE-kroh", "La micro pasa por aquí.", "City bus in Chile. Everyday, safe."],
+    ["AR", "el colectivo", "ehl koh-lehk-TEE-voh", "El colectivo va a Mendoza.", "City bus in Argentina — but a shared taxi in Chile."],
+    ["AR", "el bondi", "ehl BOHN-dee", "El bondi tarda mucho.", "Informal bus slang in Argentina. Peers/guides."],
+  ],
+  "¿cuánto cuesta?": [
+    ["EC", "¿cuánto vale?", "KWAHN-toh VAH-leh", "¿Cuánto vale esto?", "More common in Ecuador. Safe anywhere."],
+  ],
+  "la tienda de campaña": [
+    ["CL", "la carpa", "lah KAHR-pah", "Armamos la carpa aquí.", "Everyday tent word in Chile. Safe."],
+    ["AR", "la carpa", "lah KAHR-pah", "La carpa está en el campamento.", "Everyday tent word in Argentina. Safe."],
+  ],
+  "el saco de dormir": [
+    ["AR", "la bolsa de dormir", "lah BOHL-sah deh dor-MEER", "La bolsa de dormir es muy caliente.", "Standard term in Argentina. Safe."],
+  ],
+  "el piolet": [
+    ["AR", "la piqueta", "lah pee-KEH-tah", "Lleva la piqueta en la mano.", "Ice axe in Argentina. Safe, technical."],
+  ],
+  "los crampones": [
+    ["AR", "los grampones", "lohs grahm-POH-nehs", "Ponte los grampones aquí.", "Crampons in Argentina. Safe, technical."],
+  ],
+  "ahora": [
+    ["EC", "ahorita", "ah-oh-REE-tah", "Ahorita vengo.", "⚠ Elastic: now, soon, or later. Confirm a clock time."],
+    ["CL", "al tiro", "ahl TEE-roh", "Voy al tiro.", "Right away in Chile. Informal but universal."],
+  ],
+  "sí": [
+    ["EC", "simón", "see-MOHN", "—¿Vienes? —Simón.", "Very informal 'yep' in Ecuador. Friends only."],
+    ["CL", "sí po", "SEE poh", "Sí po, vamos.", "'Yeah, of course' in Chile. Informal; use sparingly."],
+    ["AR", "dale", "DAH-leh", "—¿Vamos? —Dale.", "'OK / go ahead' in Argentina. Informal, friendly."],
+  ],
+  "no": [
+    ["EC", "nel", "NEHL", "—¿Quieres? —Nel, gracias.", "Very informal 'nope' in Ecuador. Friends only."],
+  ],
+  "el taxi": [
+    ["AR", "un remis", "oon reh-MEES", "Pedí un remis al aeropuerto.", "Private hire car in Argentina. Everyday, safe."],
+    ["CL", "el colectivo", "ehl koh-lehk-TEE-voh", "El colectivo va al centro.", "Shared taxi on a fixed route in Chile — a bus in Argentina."],
+  ],
+  "la parada": [
+    ["CL", "el paradero", "ehl pah-rah-DEH-roh", "El paradero está en la esquina.", "Bus stop in Chile. Safe."],
+  ],
+  "la carretera": [
+    ["AR", "la ruta", "lah ROO-tah", "La ruta a Mendoza está abierta.", "Highway/road in Argentina. Safe."],
+  ],
+  "todo recto": [
+    ["CL", "siga derecho", "SEE-gah deh-REH-choh", "Siga derecho dos cuadras.", "Keep straight in Chile (usted form). Safe."],
+    ["AR", "todo derecho", "TOH-doh deh-REH-choh", "Seguí todo derecho.", "Keep straight in Argentina. Safe."],
+  ],
+  "la maleta": [
+    ["AR", "la valija", "lah vah-LEE-hah", "La valija es grande.", "Suitcase in Argentina. Safe."],
+  ],
+  "facturar el equipaje": [
+    ["AR", "despachar el equipaje", "dehs-pah-CHAHR ehl eh-kee-PAH-heh", "Quiero despachar el equipaje.", "Check luggage in Argentina. Safe."],
+  ],
+  "el boleto": [
+    ["EC", "el pasaje", "ehl pah-SAH-heh", "Un pasaje a Baños, por favor.", "Bus/plane ticket in Ecuador. Safe."],
+    ["CL", "el pasaje", "ehl pah-SAH-heh", "El pasaje cuesta tres lucas.", "Ticket in Chile. Safe."],
+    ["AR", "el pasaje", "ehl pah-SAH-heh", "El pasaje a Mendoza, por favor.", "Ticket in Argentina. Safe."],
+  ],
+  "alquilar un coche": [
+    ["CL", "arrendar un auto", "ah-rehn-DAHR oon OW-toh", "Quiero arrendar un auto.", "Rent a car in Chile (auto, not coche). Safe."],
+    ["AR", "alquilar un auto", "ahl-kee-LAHR oon OW-toh", "Quiero alquilar un auto.", "Rent a car in Argentina. Safe."],
+    ["EC", "alquilar un carro", "ahl-kee-LAHR oon KAH-roh", "Quiero alquilar un carro.", "Rent a car in Ecuador. Safe."],
+  ],
+  "la medicina": [
+    ["CL", "el remedio", "ehl reh-MEH-dee-oh", "Necesito un remedio para la tos.", "Medicine in Chile. Safe."],
+    ["AR", "el remedio", "ehl reh-MEH-dee-oh", "El remedio está en la farmacia.", "Medicine in Argentina. Safe."],
+  ],
+  "el menú": [
+    ["CL", "la carta", "lah KAHR-tah", "La carta, por favor.", "Menu in Chile; 'el menú' is often the set lunch."],
+    ["AR", "la carta", "lah KAHR-tah", "La carta, por favor.", "Menu in Argentina; 'el menú' is often the set lunch."],
+  ],
+  "agua embotellada": [
+    ["CL", "agua mineral", "AH-gwah mee-neh-RAHL", "Agua mineral sin gas, por favor.", "Bottled water in Chile; say sin/con gas."],
+    ["AR", "agua mineral", "AH-gwah mee-neh-RAHL", "Agua mineral sin gas, por favor.", "Bottled water in Argentina; say sin/con gas."],
+  ],
+  "la cerveza": [
+    ["CL", "una chela", "OO-nah CHEH-lah", "Una chela fría, por favor.", "Informal beer in Chile. Peers/guides."],
+    ["AR", "una birra", "OO-nah BEE-rah", "Una birra fría, por favor.", "Informal beer in Argentina. Peers/guides."],
+  ],
+  "el jugo": [
+    ["AR", "el jugo", "ehl HOO-goh", "Un jugo de naranja.", "Same word in Argentina (zumo is Spain). Safe."],
+  ],
+  "las papas": [
+    ["EC", "las papas", "lahs PAH-pahs", "Papas con queso.", "Potatoes across the Andes (patatas is Spain). Safe."],
+  ],
+  "la frazada": [
+    ["CL", "la frazada", "lah frah-SAH-dah", "Necesito otra frazada.", "Blanket in Chile/Argentina; la manta is the neutral standard."],
+    ["AR", "la frazada", "lah frah-SAH-dah", "Necesito otra frazada.", "Blanket in Argentina/Chile; la manta is the neutral standard."],
+  ],
+  "¿habla inglés?": [
+    ["AR", "¿hablás inglés?", "ah-BLAHS een-GLEHS", "Che, ¿hablás inglés?", "Vos form (informal) in Argentina. Usted ¿habla…? stays safe."],
+  ],
+  "disculpe": [
+    ["AR", "perdoná", "pehr-doh-NAH", "Perdoná, ¿dónde está el baño?", "Vos command (informal) in Argentina. Disculpe stays safe."],
+  ],
+};
+
+// Standard equivalent for regional cards, keyed "COUNTRY:form". Dishes and
+// purely local items map to a descriptive standard phrase, not a fake
+// one-word equivalent.
+export const STANDARD_EQUIVALENTS = {
+  "EC:chévere": "muy bueno / genial", "EC:ñaño / ñaña": "hermano / hermana; amigo cercano",
+  "EC:pana": "amigo", "EC:chuta": "¡caramba!", "EC:achachay": "¡qué frío!",
+  "EC:arrarray": "¡qué caliente!", "EC:guagua": "bebé", "EC:chuchaqui": "la resaca",
+  "EC:farra": "la fiesta", "EC:chiro": "sin dinero", "EC:camello": "el trabajo",
+  "EC:simón": "sí", "EC:nel": "no", "EC:de ley": "seguro / definitivamente",
+  "EC:alhaja": "muy bueno / encantador", "EC:chulla vida": "solo se vive una vez",
+  "EC:yapa": "un poco extra gratis", "EC:caserito / caserita": "cliente habitual",
+  "EC:¿cuánto vale?": "¿cuánto cuesta?", "EC:ahorita": "ahora",
+  "EC:ya mismo": "enseguida", "EC:nomás": "solo / nada más", "EC:todito": "todo",
+  "EC:buseta": "autobús pequeño", "EC:chifa": "restaurante chino",
+  "EC:encebollado": "sopa de pescado y cebolla (plato local)",
+  "EC:llapingacho": "tortitas de papa con queso (plato local)",
+  "EC:hornado": "cerdo asado (plato local)", "EC:canelazo": "bebida caliente de canela",
+  "EC:el páramo": "la meseta andina alta",
+  "CL:po": "pues (énfasis)", "CL:¿cachai?": "¿entiendes?", "CL:bacán": "genial",
+  "CL:fome": "aburrido", "CL:una luca": "mil pesos", "CL:una gamba": "cien pesos",
+  "CL:la once": "la merienda", "CL:un completo": "perrito caliente",
+  "CL:la palta": "el aguacate", "CL:el choclo": "el maíz",
+  "CL:pololo / polola": "novio / novia", "CL:el carrete": "la fiesta",
+  "CL:la caña": "la resaca", "CL:la micro": "el autobús",
+  "CL:el colectivo": "taxi compartido", "CL:el taco": "el atasco / embotellamiento",
+  "CL:al tiro": "enseguida", "CL:caleta": "mucho / muchos", "CL:brígido": "intenso",
+  "CL:cuático": "extraño / intenso", "CL:penca": "malo", "CL:filete": "excelente",
+  "CL:huevón": "amigo (vulgar) / idiota", "CL:la weá": "la cosa (vulgar)",
+  "CL:la polera": "la camiseta", "CL:las zapatillas": "las zapatillas de deporte",
+  "CL:las termas": "las aguas termales", "CL:el cerro": "la colina / la montaña",
+  "CL:el acarreo": "la pedrera / el canchal", "CL:viento blanco": "ventisca / viento de tormenta de nieve",
+  "AR:che": "oye", "AR:boludo": "amigo (muy informal) / idiota",
+  "AR:pelotudo": "idiota (insulto fuerte)", "AR:quilombo": "el lío / el desorden",
+  "AR:el laburo": "el trabajo", "AR:la guita": "el dinero",
+  "AR:el colectivo": "el autobús", "AR:el subte": "el metro",
+  "AR:un remis": "un taxi privado", "AR:el bondi": "el autobús",
+  "AR:la parrilla": "la parrilla / el asador", "AR:el asado": "la barbacoa",
+  "AR:un choripán": "sándwich de chorizo", "AR:la milanesa": "filete empanado",
+  "AR:el mate": "infusión de yerba mate", "AR:la bombilla": "pajita para mate",
+  "AR:las facturas": "los pasteles / dulces", "AR:una medialuna": "un cruasán",
+  "AR:¡qué macana!": "¡qué pena / qué problema!", "AR:bárbaro": "¡genial!",
+  "AR:joya": "perfecto", "AR:copado": "genial / agradable", "AR:¿posta?": "¿de verdad?",
+  "AR:el chamuyo": "palabrería / cuento", "AR:fiaca": "pereza",
+  "AR:pibe / piba": "chico / chica", "AR:morfar": "comer",
+  "AR:viento zonda": "viento cálido y seco (foehn)", "AR:el filo": "la cresta / arista",
+  "AR:la canaleta": "el corredor / canal de nieve",
+};
+
+export const variantsForStandard = (es) =>
+  (VARIANTS_BY_STANDARD[es] || []).map(([country, form, pronunciation, example, note]) =>
+    ({ country, form, pronunciation, example, note }));
+
+export const standardEquivalent = (country, form) =>
+  STANDARD_EQUIVALENTS[`${country}:${form}`] || null;

@@ -1,8 +1,8 @@
 // Offline-first: precache the app shell, cache-first at runtime.
-const CACHE = "spanish-app-v5";
-const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js",
+const CACHE = "spanish-app-v6";
+const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
-  "profile.js", "itinerary.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
+  "profile.js", "itinerary.js", "dialect.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

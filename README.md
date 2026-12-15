@@ -20,7 +20,8 @@ open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully 
 | File | Role |
 |---|---|
 | `index.html` / `styles.css` / `app.js` | UI: Review, Browse/Search, Grammar, Profile |
-| `deck.js` + `regional.js` | 300 vocab cards: 210 general (30 each travel/mountain/medical/altitude/transport/lodging/food; soroche→EC, puna→AR) + 90 country slang/lingo (30 each EC/CL/AR) with usage/register notes. Every card country-tagged general/EC/CL/AR |
+| `deck.js` + `regional.js` | 300 vocab cards: 210 general (30 each travel/mountain/medical/altitude/transport/lodging/food; soroche→EC, puna→AR) + 90 country slang/lingo (30 each EC/CL/AR) with usage/register notes. Every card country-tagged general/EC/CL/AR, carries its standard (Castilian) form, and regional variants where they exist (44 variants across 26 general cards; all 90 regional cards have standard equivalents) |
+| `dialect.js` | Dialect settings (pure): standard base always, focus country EC/CL/AR/none, mixture ratio (regional share of reps/new cards), variant display inline/separate/hidden, drill target mixed/standard/regional, presentation model (standard primary + ◆ country-tagged variant chips), tú/vos/usted guidance per country, TTS locale |
 | `grammar.js` | Present/preterite/imperfect/ir+a future/commands, tú/vos/usted, regulars + ser/estar/ir/tener/querer/poder; 93 conjugation drill cards (vos = AR-tagged) in the same SRS/interleaving |
 | `profile.js` | Per-domain proficiency (8 vocab + grammar/listening/speaking) **and** per-area proficiency (Reading+Writing / Hearing / Speaking), exponential decay to a 35% floor (half-lives 45/60/30 d domains; 45/30/30 d areas), ~20-item adaptive placement calibrator with area-tagged items setting both |
 | `itinerary.js` + `AI-LESSONS.md` | Rule-based daily lesson assembler from itinerary legs (activity vocab, slang near arrival, grammar arc, weakest domain); AI pack generation design + guardrails |
@@ -53,8 +54,7 @@ with optional auto-advance as Hearing improves and slower speech for
 young cards, generation-first typed attempt checked on reveal, confidence tap
 before reveal with calibration tracking, per-card elaboration note with
 rotating relate-it prompts, failed cards re-queued later in the session,
-session-end reflection + calibration summary, country-focus filter
-(EC/CL/AR + general) respected by sessions and browse, grammar reference
+session-end reflection + calibration summary, dialect focus + mixture ratio (standard Castilian base, regional variants as ◆ country-tagged chips with tap/hover usage notes, drill targeting by share; browse country filter separate), grammar reference
 tables, decayed domain+area proficiency profile + placement calibrator, itinerary
 trip lessons, 🔊 TTS, 🎤 mic pronunciation check, progress stats,
 deck browse/search, export/import JSON (progress + profile + settings).
@@ -80,3 +80,6 @@ Notes:
 5. **Sync (later)** — offline-first, sync-when-online: progress is already a
    single JSON-able object (`store.js`), so a backend only needs last-write-wins
    per card keyed by `lastReviewed`. No repo/backend created yet — pending Mark's call.
+
+## Sync
+Fully offline by default. `sync.js` is sync-ready (envelope, outbox, LWW/tombstone merge, local-only adapter, config-gated Supabase stub); cloud backend deferred. See [SYNC.md](SYNC.md).

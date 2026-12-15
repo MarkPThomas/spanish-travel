@@ -2,6 +2,8 @@ import { DECK, CATEGORIES } from "./deck.js";
 import { GRAMMAR_CARDS, VERB_LIST, TENSES, TENSE_LABELS, TENSE_NOTES,
   ADDRESS_NOTES, PERSON_LABELS, paradigm, checkConjugation } from "./grammar.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
+import { normalizeDialectSettings, presentationFor, addressGuidance,
+  dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
 import { emptyProfile, ensureAreas, recordCardResult, profileSummary,
   areaSummary, areaScores, needsRecalibration, DOMAIN_LABELS,
   startCalibrator, nextCalibratorItem,
@@ -29,9 +31,11 @@ let session = [];
 let current = null; // {card, format}
 let confidence = null;
 let hintsUsed = 0;
-let countryFilter = "all";
-let settings = normalizeSettings(null); // {ttsRate, autoAdvance}, persisted
-const sessionOpts = () => ({ country: countryFilter, settings,
+let countryFilter = "all"; // browse/lesson country; review uses dialect focus
+// settings: {ttsRate, autoAdvance, dialect:{focusCountry, regionalShare,
+// variantDisplay, drillTarget}} — standard (Castilian) base always.
+let settings = { ...normalizeSettings(null), dialect: normalizeDialectSettings(null) };
+const sessionOpts = () => ({ settings, dialect: settings.dialect,
   areaScores: areaScores(profile) });
 const currentRate = () => effectiveRate(settings, areaScores(profile).hearing);
 
@@ -72,8 +76,9 @@ function syncRateControls() {
     " Younger cards slower; never above native.";
 }
 async function updateSettings(patch) {
-  settings = normalizeSettings({ ...settings, ...patch });
-  syncRateControls();
+  settings = { ...normalizeSettings({ ...settings, ...patch }),
+    dialect: normalizeDialectSettings(patch.dialect || settings.dialect) };
+  syncRateControls(); syncDialectControls();
   await saveSettings(settings);
   // Re-tag queued cards with new per-card rates without losing position.
   const hearing = areaScores(profile).hearing;
@@ -86,10 +91,37 @@ document.querySelectorAll(".tts-rate").forEach((sel) =>
   sel.addEventListener("change", () => updateSettings({ ttsRate: Number(sel.value) })));
 document.querySelectorAll(".tts-auto").forEach((box) =>
   box.addEventListener("change", () => updateSettings({ autoAdvance: box.checked })));
-$("#country-filter").addEventListener("change", (e) => {
-  countryFilter = e.target.value;
+function syncDialectControls() {
+  const d = settings.dialect;
+  $("#dialect-focus").value = d.focusCountry;
+  $("#dialect-share").value = String(Math.round(d.regionalShare * 100));
+  $("#dialect-share-label").textContent =
+    d.focusCountry === "none" ? "(set a focus country)"
+    : `${Math.round(d.regionalShare * 100)}% regional`;
+  $("#dialect-share").disabled = d.focusCountry === "none";
+  $("#dialect-target").value = d.drillTarget;
+  $("#dialect-display").value = d.variantDisplay;
+  $("#dialect-summary").textContent =
+    dialectSummary(d) + ". Standard form shown plain; regional variants " +
+    "carry a country tag — tap a chip for usage/register.";
+  $("#dialect-address").textContent = addressGuidance(d);
+}
+async function updateDialect(patch) {
+  await updateSettings({ dialect: { ...settings.dialect, ...patch } });
+  renderBrowse(); renderGrammar();
   startSession();
+}
+$("#dialect-focus").addEventListener("change", (e) =>
+  updateDialect({ focusCountry: e.target.value }));
+$("#dialect-share").addEventListener("input", (e) => {
+  $("#dialect-share-label").textContent = `${e.target.value}% regional`;
 });
+$("#dialect-share").addEventListener("change", (e) =>
+  updateDialect({ regionalShare: Number(e.target.value) / 100 }));
+$("#dialect-target").addEventListener("change", (e) =>
+  updateDialect({ drillTarget: e.target.value }));
+$("#dialect-display").addEventListener("change", (e) =>
+  updateDialect({ variantDisplay: e.target.value }));
 function nextCard() {
   current = session[0] || null;
   $("#card").hidden = !current;
@@ -98,7 +130,7 @@ function nextCard() {
   $("#queue-info").textContent = current
     ? `${session.length} card(s) left (${comp.new} new · ${comp.due} due · ` +
       `${comp.stretch} mature stretch · ${comp.pure} pure / ${comp.aided} aided) · ` +
-      `${countryFilter === "all" ? "all countries" : COUNTRY_LABELS[countryFilter] || "general"} · mixed on purpose`
+      `${dialectSummary(settings.dialect)} · ${comp.regionalTarget} regional / ${comp.standardTarget} standard reps · mixed on purpose`
     : "";
   if (!current) {
     const cal = calibrationSummary(progress);
@@ -112,13 +144,16 @@ function nextCard() {
 }
 function renderCard() {
   const { card, format } = current;
+  const promptCard = current.promptCard || card;
   confidence = null; hintsUsed = 0;
   $("#hint-text").textContent = "";
   $("#btn-hint").disabled = false;
   document.querySelectorAll("[data-conf]").forEach((b) => b.classList.remove("active"));
   $("#attempt").value = "";
   $("#card-category").textContent = card.category;
-  $("#card-country").textContent = COUNTRY_LABELS[card.country || "general"];
+  $("#card-country").textContent = current.dialect?.target === "regional"
+    ? `◆ ${FOCUS_LABELS[settings.dialect.focusCountry]} form`
+    : "Standard form";
   $("#card-format").textContent = FORMAT_LABELS[format];
   $("#card-area").textContent =
     `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(current.ttsRate)}`;
@@ -142,7 +177,8 @@ function renderCard() {
         x.classList.toggle("active", x === b));
     }));
   $("#card-prompt-label").textContent = card.kind === "grammar"
-    ? `Conjugate: ${card.prompt}`
+    ? `Conjugate: ${card.prompt}` +
+      (current.dialect?.target === "regional" ? " — regional (vos) form" : "")
     : {
       select: "What does this mean? Tap the answer.",
       "es-en": "What does this mean? (type it)",
@@ -157,11 +193,16 @@ function renderCard() {
       cloze: "Fill the blank — say the whole phrase.",
     }[format];
   $("#card-es").textContent =
-    format === "select" || format === "es-en" || format === "read-speak" ? card.es :
+    format === "select" || format === "es-en" || format === "read-speak" ? promptCard.es :
     isAudioPrompt(format) ? "🎧" :
-    format === "cloze" ? clozeFor(card).prompt :
+    format === "cloze" ? clozeFor(promptCard).prompt :
     card.kind === "grammar" ? card.prompt : card.en;
-  $("#card-pron").textContent = ["select", "es-en", "read-speak"].includes(format) ? card.pronunciation : "";
+  $("#card-pron").textContent = ["select", "es-en", "read-speak"].includes(format) ? promptCard.pronunciation : "";
+  $("#card-dialect").textContent = current.dialect?.target === "regional"
+    ? `◆ Drilling the ${FOCUS_LABELS[settings.dialect.focusCountry]} form — standard: ${current.dialect.standardForm}`
+    : current.dialect?.chips?.length
+      ? `Standard form · ${current.dialect.chips.map((c) => `${c.countryLabel}: ${c.form}`).join(" · ")}`
+      : "";
   $("#answer").hidden = true;
   $("#btn-reveal").hidden = false;
   $("#mic-result").textContent = recognitionAvailable()
@@ -174,7 +215,7 @@ function speakPrompt() {
   const meta = FORMAT_MATRIX[current.format];
   if (meta.promptLang === "en")
     speak(current.card.en.split("/")[0], "en-US", current.ttsRate);
-  else speak(current.card.es, "es-ES", current.ttsRate);
+  else speak((current.promptCard || current.card).es, ttsLocale(settings.dialect), current.ttsRate);
 }
 // Manual mode override: step easier/harder than the auto-assigned format;
 // the grade is then weighted by the mode actually used.
@@ -195,7 +236,7 @@ function overrideMode(direction) {
 $("#btn-hint").addEventListener("click", () => {
   if (!current || hintsUsed >= MAX_HINT_LEVEL) return;
   hintsUsed += 1;
-  const hint = hintFor(current.card, current.format, hintsUsed);
+  const hint = hintFor(current.promptCard || current.card, current.format, hintsUsed);
   $("#hint-text").textContent = hint
     ? `${hint.label}: ${hint.text}  (hint ${hintsUsed}/${MAX_HINT_LEVEL} — earns a little less)`
     : "";
@@ -212,8 +253,10 @@ document.querySelectorAll("[data-conf]").forEach((btn) =>
 $("#btn-reveal").addEventListener("click", () => {
   if (!current) return;
   const { card, format } = current;
+  const promptCard = current.promptCard || card;
   let feedback;
-  if (card.kind === "grammar" && !["es-en", "select", "hear-mean"].includes(format)) {
+  if (card.kind === "grammar" && current.dialect?.target !== "regional"
+      && !["es-en", "select", "hear-mean"].includes(format)) {
     const check = checkConjugation(card.verb, card.tense, card.person, $("#attempt").value);
     feedback = !check.attempted
       ? "No typed attempt — next time generate an answer first, even a guess. Effortful recall is the point."
@@ -221,17 +264,48 @@ $("#btn-reveal").addEventListener("click", () => {
       : check.accentOnly ? `⚠️ Right form, wrong accent — it's “${check.answer}”. Accents change meaning (habla ≠ hablá).`
       : "❌ Not quite — compare below, then say the correct form aloud.";
   } else {
-    const check = checkAttempt(format, card, $("#attempt").value);
+    const check = checkAttempt(format, promptCard, $("#attempt").value);
     feedback = !check.attempted
       ? "No typed attempt — next time generate an answer first, even a guess. Effortful recall is the point."
       : check.correct ? "✅ Your attempt matched." : "❌ Not quite — compare below, then say the correct form aloud.";
   }
   $("#attempt-feedback").textContent = feedback;
-  $("#card-answer-es").textContent = card.es;
+  // Standard form primary, regular styling; regional variants as chips
+  // with country tag + color, tap/hover for usage/register (title +
+  // aria-label + note line — color is never the only indicator).
+  const pres = current.dialect || presentationFor(card, settings.dialect);
+  $("#card-answer-es").textContent = pres.standardForm;
+  $("#card-standard").textContent =
+    `Standard (Castilian)${pres.target === "regional"
+      ? ` · ◆ drilled form: ${pres.targetForm} (${FOCUS_LABELS[settings.dialect.focusCountry]})` : ""}`;
+  const chipsEl = $("#variant-chips");
+  chipsEl.className = "variant-chips" +
+    (pres.variantDisplay === "separate" ? " separate" : "");
+  chipsEl.innerHTML = pres.chips.map((c, i) =>
+    `<button type="button" class="chip chip-${c.country.toLowerCase()}" data-chip="${i}"
+       aria-pressed="false" aria-label="${c.ariaLabel.replace(/"/g, "&quot;")}"
+       title="${(c.note || c.countryLabel + " variant").replace(/"/g, "&quot;")}">
+       ◆ <span class="chip-country">${c.countryLabel}</span> ${c.form}${c.isTarget ? " ★" : ""}
+     </button>`).join("");
+  $("#variant-note").textContent = pres.chips.length
+    ? "Tap a ◆ chip for usage/register." : "";
+  chipsEl.querySelectorAll("[data-chip]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const c = pres.chips[Number(btn.dataset.chip)];
+      const on = btn.getAttribute("aria-pressed") !== "true";
+      chipsEl.querySelectorAll("[data-chip]").forEach((b) =>
+        b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", String(on));
+      $("#variant-note").textContent = on
+        ? `${c.countryLabel}: ${c.form}${c.pronunciation ? " (" + c.pronunciation + ")" : ""}` +
+          `${c.example ? " — " + c.example : ""}${c.note ? " · " + c.note : ""}`
+        : "Tap a ◆ chip for usage/register.";
+      if (on) speak(c.form, ttsLocale({ focusCountry: c.country }), currentRate());
+    }));
   $("#card-en").textContent = card.kind === "grammar"
     ? `${card.en} · ${card.prompt}`
     : `${card.en} · ${card.pronunciation}`;
-  $("#card-example").textContent = card.example;
+  $("#card-example").textContent = promptCard.example || card.example;
   $("#card-note").textContent = card.note
     ? `${COUNTRY_LABELS[card.country || "general"]}: ${card.note}` : "";
   $("#elaboration-prompt").textContent =
@@ -244,8 +318,8 @@ $("#btn-mic").addEventListener("click", async () => {
   if (!current) return;
   $("#mic-result").textContent = "🎤 Listening… say it in Spanish";
   try {
-    const heard = await listenOnce("es-ES");
-    const { score, verdict } = compareTranscript(current.card.es, heard);
+    const heard = await listenOnce(ttsLocale(settings.dialect));
+    const { score, verdict } = compareTranscript((current.promptCard || current.card).es, heard);
     const label = { great: "✅ ¡Muy bien!", close: "👍 Close", "keep-trying": "💪 Keep trying", "no-match": "🔁 Try again" }[verdict];
     $("#mic-result").textContent = `${label} Heard: “${heard}” (${Math.round(score * 100)}% match)`;
   } catch (err) {
@@ -286,14 +360,25 @@ function renderBrowse() {
   const cat = filter.value;
   const hits = filterByCountry(ALL_CARDS, $("#browse-country").value).filter((c) =>
     (!cat || c.category === cat) &&
-    (!q || c.es.toLowerCase().includes(q) || c.en.toLowerCase().includes(q)));
+    (!q || c.es.toLowerCase().includes(q) || c.en.toLowerCase().includes(q)
+      || (c.standard || "").toLowerCase().includes(q)
+      || (c.variants || []).some((v) => v.form.toLowerCase().includes(q))));
   $("#browse-count").textContent = `${hits.length} of ${ALL_CARDS.length} cards`;
-  $("#deck-list").innerHTML = hits.map((c) => `
-    <li><div><strong>${c.es}</strong> — ${c.en}
+  // Standard form primary; regional variants as tagged chips (country
+  // name in text, color redundant), title = usage/register tooltip.
+  $("#deck-list").innerHTML = hits.map((c) => {
+    const pres = presentationFor(c, settings.dialect);
+    const chips = pres.chips.map((v) =>
+      `<span class="chip chip-${v.country.toLowerCase()}" title="${(v.note || "").replace(/"/g, "&quot;")}">◆ <span class="chip-country">${v.countryLabel}</span> ${v.form}</span>`).join(" ");
+    return `
+    <li><div><strong>${pres.standardForm}</strong> — ${c.en} ${chips}
       <div class="meta">${c.category} · ${COUNTRY_LABELS[c.country || "general"]}${c.pronunciation ? " · " + c.pronunciation : ""} · ${c.example}${c.note ? `<br>${c.note}` : ""}</div></div>
-      <button data-say="${c.id}" aria-label="Listen to ${c.es}">🔊</button></li>`).join("");
-  document.querySelectorAll("[data-say]").forEach((b) => b.addEventListener("click", () =>
-    speak(byId[b.dataset.say].es, "es-ES", currentRate())));
+      <button data-say="${c.id}" aria-label="Listen to ${c.es}">🔊</button></li>`;
+  }).join("");
+  document.querySelectorAll("[data-say]").forEach((b) => b.addEventListener("click", () => {
+    const c = byId[b.dataset.say];
+    speak(c.es, ttsLocale({ focusCountry: c.country === "general" ? settings.dialect.focusCountry : c.country }), currentRate());
+  }));
 }
 $("#search").addEventListener("input", renderBrowse);
 filter.addEventListener("change", renderBrowse);
@@ -311,7 +396,10 @@ function renderGrammar() {
   $("#grammar-tables").innerHTML = TENSES.map((tense) => `
     <h3>${verb} — ${TENSE_LABELS[tense]}</h3>
     <table class="conj">${paradigm(verb, tense).map(({ person, form }) =>
-      `<tr><th>${PERSON_LABELS[person]}</th><td>${form}</td></tr>`).join("")}
+      `<tr><th>${PERSON_LABELS[person]}${person === "vos"
+        ? ' <span class="chip chip-ar">◆ <span class="chip-country">Argentina</span> vos</span>'
+        : person === "tu" ? ' <span class="badge">standard informal</span>'
+        : person === "usted" ? ' <span class="badge">standard formal</span>' : ""}</th><td>${form}</td></tr>`).join("")}
     </table>`).join("");
 }
 verbSelect.addEventListener("change", renderGrammar);
@@ -396,7 +484,9 @@ function renderLessons() {
     b.addEventListener("click", () => {
       const lesson = lessons[Number(b.dataset.lesson)];
       countryFilter = lesson.country;
-      $("#country-filter").value = lesson.country;
+      settings = { ...settings, dialect: normalizeDialectSettings(
+        { ...settings.dialect, focusCountry: lesson.country }) };
+      syncDialectControls(); saveSettings(settings);
       session = assignFormats(
         interleave(lesson.cardIds.map((id) => byId[id]).filter(Boolean)),
         progress, sessionOpts());
@@ -405,8 +495,9 @@ function renderLessons() {
     }));
 }
 
-$("#btn-export").addEventListener("click", () => {
-  const blob = new Blob([exportJSON(progress, profile, settings)], { type: "application/json" });
+$("#btn-export").addEventListener("click", async () => {
+  const { syncEngine } = await import("./sync-ui.js");
+  const blob = new Blob([exportJSON(progress, profile, settings, syncEngine.exportState())], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), {
     href: URL.createObjectURL(blob), download: "spanish-progress.json",
   });
@@ -417,8 +508,9 @@ $("#file-import").addEventListener("change", async (e) => {
     const backup = importBackup(await e.target.files[0].text());
     progress = backup.progress;
     if (backup.profile) profile = ensureAreas(backup.profile);
-    if (backup.settings) settings = normalizeSettings(backup.settings);
-    syncRateControls();
+    if (backup.settings) settings = { ...normalizeSettings(backup.settings),
+      dialect: normalizeDialectSettings(backup.settings.dialect) };
+    syncRateControls(); syncDialectControls(); renderBrowse(); renderGrammar();
     await Promise.all([saveProgress(progress), saveProfile(profile), saveSettings(settings)]);
     $("#backup-msg").textContent = "✅ Progress imported.";
     renderStats(); startSession();
@@ -432,8 +524,9 @@ $("#file-import").addEventListener("change", async (e) => {
   [progress, profile, savedSettings] =
     await Promise.all([loadProgress(), loadProfile(), loadSettings()]);
   profile = ensureAreas(profile || emptyProfile());
-  settings = normalizeSettings(savedSettings);
-  syncRateControls();
+  settings = { ...normalizeSettings(savedSettings),
+    dialect: normalizeDialectSettings(savedSettings?.dialect) };
+  syncRateControls(); syncDialectControls();
   setNet(); renderBrowse(); renderGrammar(); startSession();
   if (needsRecalibration(profile))
     $("#queue-info").textContent += " · Tip: run the placement in Profile to set your levels.";

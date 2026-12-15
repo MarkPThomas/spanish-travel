@@ -49,8 +49,8 @@ export const saveProfile = (profile) => saveKey(PROFILE_KEY, profile);
 export const loadSettings = () => loadKey(SETTINGS_KEY);
 export const saveSettings = (settings) => saveKey(SETTINGS_KEY, settings);
 
-export function exportJSON(progress, profile = null, settings = null) {
-  return JSON.stringify({ app: "spanish-app", version: 3, exportedAt: new Date().toISOString(), progress, profile, settings }, null, 2);
+export function exportJSON(progress, profile = null, settings = null, sync = null) {
+  return JSON.stringify({ app: "spanish-app", version: 4, exportedAt: new Date().toISOString(), progress, profile, settings, sync }, null, 2);
 }
 
 export function importJSON(text) {
@@ -70,5 +70,6 @@ export function importBackup(text) {
   const data = JSON.parse(text);
   return { progress: importJSON(text),
     profile: data && data.profile ? data.profile : null,
-    settings: data && data.settings ? data.settings : null };
+    settings: data && data.settings ? data.settings : null,
+    sync: data && data.sync ? data.sync : null };
 }

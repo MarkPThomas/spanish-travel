@@ -3,6 +3,7 @@
 import { normalizeText } from "./speech.js";
 import { isDue, isNew, isMature, stageFor as srsStage } from "./srs.js";
 import { filterByCountry } from "./regional.js";
+import { normalizeDialectSettings, effectiveShare, presentationFor, isRegionalCard } from "./dialect.js";
 import { FORMATS, FORMAT_LABELS, FORMAT_MATRIX, eligibleFormats,
   formatPool, stageFor, rateForCard, normalizeSettings } from "./modality.js";
 
@@ -24,7 +25,12 @@ export { FORMATS, FORMAT_LABELS };
 // modeOrder, promptChannel, support, stage, bucket, stretch, ttsRate}.
 export function buildSession(deck, progress, now = Date.now(), newLimit = 10, opts = {}) {
   const o = typeof opts === "string" ? { country: opts } : opts;
-  const pool = filterByCountry(deck, o.country);
+  // Dialect focus layers one country's regional forms over the standard
+  // base; an explicit legacy country filter still wins when supplied.
+  const dialect = normalizeDialectSettings(o.dialect || o.settings?.dialect);
+  const country = o.country && o.country !== "all" ? o.country
+    : dialect.focusCountry !== "none" ? dialect.focusCountry : o.country;
+  const pool = filterByCountry(deck, country);
   const due = [], fresh = [], stretchPool = [];
   for (const card of pool) {
     const st = progress[card.id];
@@ -40,7 +46,28 @@ export function buildSession(deck, progress, now = Date.now(), newLimit = 10, op
   const matureLimit = o.matureLimit ?? o.stretchLimit ?? 5;
   const stretch = pickDiverse(stretchPool, matureLimit);
   // New cards drawn round-robin across categories, not one block of travel.
-  const picked = pickDiverse(fresh, newLimit, true);
+  // Mixture ratio: about `regionalShare` of new introductions are regional
+  // cards for the focus country; the rest are standard base. (Due/stretch
+  // cards are never dropped for ratio — SRS integrity first; the ratio
+  // also steers drill targeting per card in assignFormats.)
+  let picked;
+  const share = effectiveShare(dialect);
+  if (dialect.focusCountry !== "none" && dialect.drillTarget !== "standard") {
+    const regionalFresh = fresh.filter((c) => c.country === dialect.focusCountry);
+    const standardFresh = fresh.filter((c) => !isRegionalCard(c));
+    const regionalNew = Math.min(regionalFresh.length, Math.round(newLimit * share));
+    picked = [...pickDiverse(standardFresh, newLimit - regionalNew, true),
+      ...pickDiverse(regionalFresh, regionalNew, true)];
+    if (picked.length < newLimit) {
+      const rest = fresh.filter((c) => !picked.includes(c));
+      picked.push(...pickDiverse(rest, newLimit - picked.length, true));
+    }
+  } else if (dialect.focusCountry !== "none" && dialect.drillTarget === "standard") {
+    // Standard-only drilling: regional cards wait; variants still show.
+    picked = pickDiverse(fresh.filter((c) => !isRegionalCard(c)), newLimit, true);
+  } else {
+    picked = pickDiverse(fresh, newLimit, true);
+  }
   let buckets = { due, new: picked, stretch };
   if (o.sessionSize) buckets = capBuckets(buckets, o.sessionSize);
   const bucketOf = new Map();
@@ -125,6 +152,8 @@ export function sessionComposition(session) {
     mature: count((e) => e.stage === "mature"),
     aided: count((e) => e.support === "aided"),
     pure: count((e) => e.support === "pure"),
+    regionalTarget: count((e) => e.dialect?.target === "regional"),
+    standardTarget: count((e) => e.dialect?.target !== "regional"),
     areas: Object.fromEntries(["reading_writing", "hearing", "speaking"]
       .map((a) => [a, count((e) => e.area === a)])),
   };
@@ -271,7 +300,18 @@ export function assignFormats(cards, progress, opts = {}) {
     }
     const meta = FORMAT_MATRIX[format];
     prevFormat = format; prevArea = meta.area; prevSupport = meta.support;
-    return { card, format, area: meta.area, difficulty: meta.difficulty,
+    // Dialect targeting: drill the standard form or the focus-country
+    // variant per settings/share; promptCard carries the targeted form
+    // so prompts, TTS, hints, cloze, and answer checks all follow it,
+    // while `card` keeps the standard base + variants for display.
+    const dialect = presentationFor(card, opts.dialect || opts.settings?.dialect, state);
+    const variant = dialect.chips.find((c) => c.isTarget);
+    const promptCard = dialect.target === "regional"
+      ? { ...card, es: dialect.targetForm,
+          pronunciation: variant?.pronunciation || card.pronunciation,
+          example: variant?.example || card.example }
+      : { ...card, es: dialect.standardForm };
+    return { card, promptCard, dialect, format, area: meta.area, difficulty: meta.difficulty,
       mode: meta.mode, modeOrder: meta.modeOrder,
       promptChannel: meta.promptChannel, support: meta.support,
       generation: meta.support, stage: stageFor(state), bucket, stretch,

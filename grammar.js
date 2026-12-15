@@ -165,6 +165,16 @@ function drillCard(verb, tense, person) {
     category: "grammar",
     example: tense === "command" ? `¡${form[0].toUpperCase() + form.slice(1)}!` : `${subject[0].toUpperCase() + subject.slice(1)} ${form}.`,
     country: person === "vos" ? "AR" : "general",
+    // Dialect layer: standard base is tú; vos is the Argentina variant.
+    standard: person === "vos" ? conjugate(verb, tense, "tu") : form,
+    variants: person === "tu"
+      ? [{ country: "AR", form: conjugate(verb, tense, "vos"), pronunciation: "",
+           example: `Vos ${conjugate(verb, tense, "vos")}.`,
+           note: "Vos form (informal) in Argentina; tú is understood everywhere." }]
+      : person === "vos"
+      ? [{ country: "AR", form, pronunciation: "", example: `Vos ${form}.`,
+           note: "Vos form (informal) in Argentina; standard tú form shown as base." }]
+      : [],
     note: tense === "command" && verb === "ir" && person === "vos"
       ? "Argentina uses andá (from andar), not a form of ir."
       : tense === "command" && verb === "poder"

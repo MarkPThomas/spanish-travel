@@ -23,16 +23,36 @@
 
 <main>
   <section id="view-review">
-    <div class="row">
-      <label>Country focus
-        <select id="country-filter" aria-label="Country focus">
-          <option value="all">All countries</option>
-          <option value="EC">🇪🇨 Ecuador (+ general)</option>
-          <option value="CL">🇨🇱 Chile (+ general)</option>
-          <option value="AR">🇦🇷 Argentina (+ general)</option>
-          <option value="general">General only</option>
+    <div class="row" id="dialect-settings">
+      <label>Dialect focus
+        <select id="dialect-focus" aria-label="Dialect focus country">
+          <option value="none">Standard only</option>
+          <option value="EC">🇪🇨 Ecuador variants</option>
+          <option value="CL">🇨🇱 Chile variants</option>
+          <option value="AR">🇦🇷 Argentina variants</option>
         </select>
       </label>
+      <label>Mixture <span id="dialect-share-label"></span>
+        <input id="dialect-share" type="range" min="0" max="80" step="5"
+               aria-label="Share of reps drilling the regional form">
+      </label>
+      <label>Drill target
+        <select id="dialect-target" aria-label="Drill target">
+          <option value="mixed">Mixed by mixture</option>
+          <option value="standard">Standard form</option>
+          <option value="regional">Regional form</option>
+        </select>
+      </label>
+      <label>Variants
+        <select id="dialect-display" aria-label="Variant display">
+          <option value="inline">Inline chips</option>
+          <option value="separate">Separate block</option>
+          <option value="hidden">Hidden</option>
+        </select>
+      </label>
+    </div>
+    <p id="dialect-summary" class="muted"></p>
+    <div class="row">
       <label>Speech speed
         <select class="tts-rate" aria-label="Speech speed">
           <option value="0.6">Slow 0.60×</option>
@@ -57,6 +77,7 @@
       <p><span id="card-category" class="badge"></span> <span id="card-country" class="badge"></span> <span id="card-format" class="badge"></span> <span id="card-area" class="badge"></span> <span id="card-mode" class="badge"></span> <span id="card-support" class="badge"></span></p>
       <p id="card-prompt-label" class="muted"></p>
       <p id="card-es" class="es"></p>
+      <p id="card-dialect" class="muted"></p>
       <p id="card-pron" class="muted"></p>
       <div class="row">
         <button id="btn-tts">🔊 Listen</button>
@@ -87,6 +108,9 @@
       <div id="answer" hidden>
         <p id="attempt-feedback" role="status"></p>
         <p id="card-answer-es" class="es"></p>
+        <p id="card-standard" class="muted"></p>
+        <div id="variant-chips" class="variant-chips"></div>
+        <p id="variant-note" class="note" role="status"></p>
         <p id="card-en" class="en"></p>
         <p id="card-example" class="muted"></p>
         <p id="card-note" class="note"></p>
@@ -129,6 +153,7 @@
   <section id="view-grammar" hidden>
     <h2>Grammar for the trip</h2>
     <p id="address-notes" class="muted"></p>
+    <p id="dialect-address" class="note"></p>
     <div id="tense-notes"></div>
     <div class="row">
       <label>Verb <select id="grammar-verb" aria-label="Verb"></select></label>
@@ -189,6 +214,7 @@
     <div id="lessons"></div>
     <h2>Backup</h2>
     <div class="row">
+      <p id="sync-status">Sync: offline · local-only</p>
       <button id="btn-export">⬇ Export progress (JSON)</button>
       <label class="button">⬆ Import progress <input id="file-import" type="file" accept="application/json,.json" hidden></label>
     </div>
@@ -196,5 +222,5 @@
   </section>
 </main>
 <script type="module" src="app.js"></script>
-</body>
+<script type="module" src="sync-ui.js"></script></body>
 </html>

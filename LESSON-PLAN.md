@@ -63,11 +63,30 @@ Rule of thumb: drill to *acquire* a performance for today, mix and space to
 
 ## Country, grammar, profile, trip lessons
 
-- **Country focus**: every card is tagged general / EC / CL / AR. Set the
-  focus to where you are (or land next): sessions then mix that country's
-  slang with general Spanish and drop the other countries. Slang cards
-  carry register notes — some are recognition-only (boludo, huevón);
-  usted + general Spanish is always safe.
+- **Dialect: standard base + regional layer.** The base taught is proper
+  standard Spanish — Castilian (*castellano*) in the sense of the neutral,
+  widely understood standard, with the Latin-American address system
+  (tú/usted, ustedes; no vosotros). Terminology, gently: *Catalan*
+  (*català*) is a separate language, not a kind of Spanish, and is not
+  taught here. On top of the base, set a **focus country** (Ecuador /
+  Chile / Argentina / none) and a **mixture ratio**: e.g. focus Chile at
+  25% means most reps drill the proper form that also works in Chile
+  (*el autobús*) and about a quarter drill the Chile-specific form
+  (*la micro*), with the other always shown for contrast. Regional
+  variants render as ◆ chips with the country name in text plus a
+  country color (color is a redundant cue, never the only indicator);
+  tap/hover a chip for usage/register. Variants can be inline, a
+  separate block, or hidden; drill target can be mixed-by-ratio,
+  standard-only (variants shown for recognition, not drilled), or
+  regional-leaning. Every regional card knows its standard equivalent
+  (*la palta* → *el aguacate*), and general cards carry variants where
+  they exist (*el boleto* → EC/CL/AR *el pasaje*). Address follows the
+  focus: usted-safe default in Ecuador, tú/usted in Chile (Chilean
+  voseo recognition-only), vos as the Argentina informal layer over
+  standard tú (*tenés* beside *tienes* in grammar tables, ◆ Argentina
+  chip). Slang register notes still apply — some forms are
+  recognition-only (boludo, huevón); usted + standard Spanish is
+  always safe.
 - **Grammar**: present, preterite vs imperfect, ir + a future, commands,
   tú/vos/usted, ser/estar/ir/tener/querer/poder. Conjugation drills ride
   the same interleaved SRS queue as vocab (vos drills only under

@@ -1,8 +1,12 @@
 // Seed deck: travel Spanish for Ecuador / Argentina / Chile mountaineering.
 // Tuple: [es, en, pronunciation hint (approx., English-based), example (es)]
 // Every card carries country: "general" | "EC" | "CL" | "AR" (regional.js)
-// and a usage/register note ("" for general cards).
-import { REGIONAL } from "./regional.js";
+// and a usage/register note ("" for general cards). Dialect layer: every
+// card also carries `standard` (the standard/Castilian form taught as the
+// base) and `variants` (regional forms for EC/CL/AR, possibly empty).
+// General cards: standard = es, variants from regional.js. Regional
+// cards: es is the local form, standard is its standard equivalent.
+import { REGIONAL, variantsForStandard, standardEquivalent } from "./regional.js";
 const RAW = {
   travel: [
     ["hola","hello","OH-lah","Hola, buenos días."],
@@ -236,15 +240,30 @@ export const CATEGORIES = [...Object.keys(RAW), "slang"];
 // word, la puna the Argentina/Chile one (tagged AR for Aconcagua; note says
 // Chile too). Everything else in RAW is general Spanish.
 const RETAG = {
-  "el soroche": { country: "EC", note: "Ecuador/Peru word. In Argentina/Chile say la puna." },
-  "la puna": { country: "AR", note: "Argentina/Chile word. In Ecuador say el soroche." },
+  "el soroche": { country: "EC", standard: "el mal de altura",
+    variants: [{ country: "EC", form: "el soroche", pronunciation: "ehl soh-ROH-cheh",
+      example: "Tengo soroche, necesito bajar.", note: "Ecuador/Peru word. In Argentina/Chile say la puna." },
+      { country: "AR", form: "la puna", pronunciation: "lah POO-nah",
+      example: "Tengo puna, necesito bajar.", note: "Argentina/Chile word for altitude sickness." },
+      { country: "CL", form: "la puna", pronunciation: "lah POO-nah",
+      example: "Tengo puna, necesito bajar.", note: "Chile/Argentina word for altitude sickness." }],
+    note: "Ecuador/Peru word. In Argentina/Chile say la puna." },
+  "la puna": { country: "AR", standard: "el mal de altura",
+    variants: [{ country: "AR", form: "la puna", pronunciation: "lah POO-nah",
+      example: "Tengo puna, necesito bajar.", note: "Argentina/Chile word. In Ecuador say el soroche." },
+      { country: "CL", form: "la puna", pronunciation: "lah POO-nah",
+      example: "Tengo puna, necesito bajar.", note: "Chile/Argentina word for altitude sickness." },
+      { country: "EC", form: "el soroche", pronunciation: "ehl soh-ROH-cheh",
+      example: "Tengo soroche, necesito bajar.", note: "Ecuador/Peru word for altitude sickness." }],
+    note: "Argentina/Chile word. In Ecuador say el soroche." },
 };
 
 const GENERAL = Object.entries(RAW).flatMap(([category, items]) =>
   items.map(([es, en, pronunciation, example], i) => ({
     id: `${category}-${i + 1}`,
     es, en, pronunciation, category, example,
-    country: "general", note: "", ...(RETAG[es] || {}),
+    country: "general", note: "", standard: es,
+    variants: variantsForStandard(es), ...(RETAG[es] || {}),
   }))
 );
 
@@ -252,6 +271,7 @@ const REGIONAL_CARDS = Object.entries(REGIONAL).flatMap(([country, items]) =>
   items.map(([es, en, pronunciation, example, note], i) => ({
     id: `slang-${country.toLowerCase()}-${i + 1}`,
     es, en, pronunciation, category: "slang", example, country, note,
+    standard: standardEquivalent(country, es) || es, variants: [],
   }))
 );
 
