@@ -1,3 +1,14 @@
+// @ts-check
+/**
+ * @typedef {'yo'|'tu'|'vos'|'usted'|'nosotros'|'ustedes'} Person
+ * @typedef {'present'|'preterite'|'imperfect'|'future'|'command'} Tense
+ * @typedef {{en: string[], regular?: boolean,
+ *   tables?: Record<string, string[]>}} VerbEntry
+ * @typedef {Record<string, any> & {id: string, kind: string, verb: string,
+ *   tense: string, person: string, es: string, en: string, prompt: string,
+ *   pronunciation: string, category: string, example: string,
+ *   country: string, standard: string, variants: any[], note: string}} GrammarCard
+ */
 // Grammar module — pure, no DOM/storage. Trip-useful subset only:
 // present, preterite, imperfect, ir + a + infinitive future, affirmative
 // commands; tú / vos (Argentina) / usted; regular -ar/-er/-ir plus the
@@ -6,17 +17,22 @@
 // through the same SRS, interleaving, and format rotation as vocab.
 import { normalizeText } from "./speech.js";
 
+/** @type {Person[]} */
 export const PERSONS = ["yo", "tu", "vos", "usted", "nosotros", "ustedes"];
+/** @type {Record<string, string>} */
 export const PERSON_LABELS = {
   yo: "yo (I)", tu: "tú (you, informal)", vos: "vos (you, Argentina)",
   usted: "usted / él / ella", nosotros: "nosotros (we)", ustedes: "ustedes / ellos",
 };
+/** @type {Tense[]} */
 export const TENSES = ["present", "preterite", "imperfect", "future", "command"];
+/** @type {Record<string, string>} */
 export const TENSE_LABELS = {
   present: "Present", preterite: "Preterite (completed past)",
   imperfect: "Imperfect (ongoing / background past)",
   future: "Future (ir + a + infinitive)", command: "Command (affirmative)",
 };
+/** @type {Record<string, string>} */
 export const TENSE_NOTES = {
   present: "Now, habits, facts. ¿Dónde está el refugio? Salimos a las seis.",
   preterite: "One completed event with an end: Llegamos ayer. Subí la cumbre el martes.",
@@ -32,6 +48,7 @@ export const ADDRESS_NOTES =
   "informal and usted is more common than in Argentina — when unsure, usted.";
 
 // Regular endings per person order [yo, tu, vos, usted, nosotros, ustedes].
+/** @type {Record<string, Record<string, string[]>>} */
 const ENDINGS = {
   present: {
     ar: ["o", "as", "ás", "a", "amos", "an"],
@@ -51,10 +68,13 @@ const ENDINGS = {
 };
 // Affirmative commands: [tu, vos, usted]. Regular tú = present usted form,
 // vos = infinitive minus -r with final stress, usted = subjunctive stem.
+/** @type {Record<string, string[]>} */
 const REG_COMMAND = { ar: ["a", "á", "e"], er: ["e", "é", "a"], ir: ["e", "í", "a"] };
+/** @type {string[]} */
 const IR_A = ["voy", "vas", "vas", "va", "vamos", "van"]; // ir, present
 
 // en: [base, third-person, past] for drill glosses.
+/** @type {Record<string, VerbEntry>} */
 export const VERBS = {
   hablar: { en: ["speak", "speaks", "spoke"], regular: true },
   comer: { en: ["eat", "eats", "ate"], regular: true },
@@ -90,31 +110,41 @@ export const VERBS = {
     imperfect: ["podía", "podías", "podías", "podía", "podíamos", "podían"],
     command: ["puede", "podé", "pueda"] } },
 };
+/** @type {string[]} */
 export const VERB_LIST = Object.keys(VERBS);
+/** @type {string[]} */
 const COMMAND_PERSONS = ["tu", "vos", "usted"];
 
+/** @param {string} verb @param {string} tense @param {string} person
+ *  @returns {string} */
 export function conjugate(verb, tense, person) {
   const v = VERBS[verb];
   if (!v) throw new Error(`unknown verb: ${verb}`);
-  if (tense === "future") return `${IR_A[PERSONS.indexOf(person)]} a ${verb}`;
+  if (tense === "future") return `${IR_A[PERSONS.indexOf(/** @type {Person} */ (person))]} a ${verb}`;
   if (tense === "command") {
-    const i = COMMAND_PERSONS.indexOf(person);
+    const i = COMMAND_PERSONS.indexOf(/** @type {Person} */ (person));
     if (i === -1) throw new Error(`no command form for ${person}`);
     if (v.tables) return v.tables.command[i];
     return verb.slice(0, -2) + REG_COMMAND[verb.slice(-2)][i];
   }
-  const i = PERSONS.indexOf(person);
+  const i = PERSONS.indexOf(/** @type {Person} */ (person));
   if (i === -1 || !ENDINGS[tense]) throw new Error(`unknown tense/person: ${tense}/${person}`);
   if (v.tables) return v.tables[tense][i];
   return verb.slice(0, -2) + ENDINGS[tense][verb.slice(-2)][i];
 }
 
+/** @type {(verb: string, tense: string)
+ *    => Array<{person: string, form: string}>} */
 export const paradigm = (verb, tense) =>
   (tense === "command" ? COMMAND_PERSONS : PERSONS)
     .map((person) => ({ person, form: conjugate(verb, tense, person) }));
 
 // Accents carry meaning here (habla vs hablá, esta vs está), so a match
 // that only works after stripping accents is flagged, not silently passed.
+/** @param {string} verb @param {string} tense @param {string} person
+ *  @param {string} attempt
+ *  @returns {{attempted: boolean, correct: boolean,
+ *    accentOnly: boolean, answer: string}} */
 export function checkConjugation(verb, tense, person, attempt) {
   const answer = conjugate(verb, tense, person);
   const a = String(attempt || "").trim().toLowerCase();
@@ -124,7 +154,10 @@ export function checkConjugation(verb, tense, person, attempt) {
   return { attempted: true, correct: exact, accentOnly: loose && !exact, answer };
 }
 
+/** @type {Record<string, string>} */
 const EN_SUBJECT = { yo: "I", tu: "you", vos: "you (vos)", usted: "you/he/she", nosotros: "we", ustedes: "you all/they" };
+/** @param {string} verb @param {string} tense @param {string} person
+ *  @returns {string} */
 function gloss(verb, tense, person) {
   const [base, third, past] = VERBS[verb].en;
   const subj = EN_SUBJECT[person];
@@ -139,6 +172,7 @@ function gloss(verb, tense, person) {
 // yo/tú/vos/usted, preterite+imperfect yo/usted, future yo/vos, commands
 // tú/vos; regulars get the pattern cells. vos cards are tagged AR so the
 // country filter keeps them out of Ecuador/Chile sessions.
+/** @type {string[][]} */
 const IRREG_CELLS = [
   ["present", "yo"], ["present", "tu"], ["present", "vos"], ["present", "usted"],
   ["preterite", "yo"], ["preterite", "usted"],
@@ -146,12 +180,15 @@ const IRREG_CELLS = [
   ["future", "yo"], ["future", "vos"],
   ["command", "tu"], ["command", "vos"],
 ];
+/** @type {string[][]} */
 const REG_CELLS = [
   ["present", "tu"], ["present", "vos"], ["preterite", "yo"],
   ["imperfect", "nosotros"], ["future", "tu"],
   ["command", "vos"], ["command", "usted"],
 ];
 
+/** @param {string} verb @param {string} tense @param {string} person
+ *  @returns {GrammarCard} */
 function drillCard(verb, tense, person) {
   const form = conjugate(verb, tense, person);
   const subject = person === "tu" ? "tú" : person;
@@ -183,6 +220,7 @@ function drillCard(verb, tense, person) {
   };
 }
 
+/** @type {GrammarCard[]} */
 export const GRAMMAR_CARDS = VERB_LIST.flatMap((verb) =>
   (VERBS[verb].regular ? REG_CELLS : IRREG_CELLS)
     .map(([tense, person]) => drillCard(verb, tense, person)));

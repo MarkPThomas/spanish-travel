@@ -1,3 +1,14 @@
+// @ts-check
+/**
+ * @typedef {'reading_writing'|'hearing'|'speaking'} Area
+ * @typedef {Record<string, number>} AreaScores
+ * @typedef {{prompt: string, response: string, area: string,
+ *   areas: string[], difficulty: number, label: string, mode?: string,
+ *   modeOrder?: number, promptChannel?: string, promptLang?: string,
+ *   support?: string, generation?: string}} FormatMeta
+ * @typedef {{ttsRate: number, autoAdvance: boolean}} ModalitySettings
+ * @typedef {import('./srs.js').CardState} CardState
+ */
 // Three-area modality design — pure module, no DOM/storage.
 //
 // Areas: reading_writing, hearing, speaking. Every drill format is a
@@ -43,29 +54,37 @@ import { clampRate, DEFAULT_RATE } from "./speech.js";
 import { STAGES, stageFor } from "./srs.js";
 export { STAGES, stageFor };
 
+/** @type {Area[]} */
 export const AREAS = ["reading_writing", "hearing", "speaking"];
+/** @type {Record<string, string>} */
 export const AREA_LABELS = {
   reading_writing: "Reading+Writing",
   hearing: "Hearing",
   speaking: "Speaking",
 };
 // Decay half-lives per area (days): print skills rust slower than ears/mouth.
+/** @type {Record<string, number>} */
 export const AREA_HALF_LIFE_DAYS = { reading_writing: 45, hearing: 30, speaking: 30 };
 
 // format id → matrix cell. `area` is the primary area the grade feeds;
 // `areas` lists every area exercised (hear-speak trains hearing+speaking).
+/** @type {Array<{id: string, order: number, label: string}>} */
 export const RESPONSE_MODES = [
   { id: "select", order: 1, label: "Recognition — select the answer" },
   { id: "write-en", order: 2, label: "Written recall — English" },
   { id: "write-es", order: 3, label: "Written production — Spanish" },
   { id: "speak-es", order: 4, label: "Spoken production — Spanish" },
 ];
+/** @type {(id: string|undefined)
+ *    => {id: string, order: number, label: string}|undefined} */
 export const modeMeta = (id) => RESPONSE_MODES.find((m) => m.id === id);
+/** @type {Record<string, string>} */
 const MODE_OF = { select: "select", "es-en": "write-en", "hear-mean": "write-en",
   cloze: "write-es", listen: "write-es", "en-es": "write-es",
   "hear-en-write": "write-es", "read-speak": "speak-es", speak: "speak-es",
   "hear-speak": "speak-es", "hear-en-speak": "speak-es" };
 // Prompt channel: written-es | written-en | audio-es | audio-en.
+/** @type {Record<string, string>} */
 const CHANNEL_OF = { select: "written-es", "es-en": "written-es",
   cloze: "written-es", "read-speak": "written-es", "en-es": "written-en",
   speak: "written-en", listen: "audio-es", "hear-mean": "audio-es",
@@ -78,12 +97,15 @@ const CHANNEL_OF = { select: "written-es", "es-en": "written-es",
 // the Spanish must be generated from scratch. Familiar cards migrate
 // aided → pure; hints (learn.js hintFor) temporarily move a pure card
 // back toward aided, at a grade-weight cost.
+/** @type {Record<string, string>} */
 export const SUPPORT_OF = { select: "aided", "es-en": "aided",
   cloze: "aided", listen: "aided", "read-speak": "aided",
   "hear-mean": "aided", "hear-speak": "aided", "en-es": "pure",
   speak: "pure", "hear-en-write": "pure", "hear-en-speak": "pure" };
+/** @type {Record<string, string>} */
 export const SUPPORT_LABELS = { aided: "Aided recall", pure: "Pure generation" };
 
+/** @type {Record<string, FormatMeta>} */
 export const FORMAT_MATRIX = {
   "select":     { prompt: "reading", response: "select",   area: "reading_writing", areas: ["reading_writing"], difficulty: 1, label: "Read → select the meaning" },
   "es-en":      { prompt: "reading", response: "writing",  area: "reading_writing", areas: ["reading_writing"], difficulty: 1, label: "Read → write the meaning" },
@@ -106,25 +128,35 @@ for (const [id, meta] of Object.entries(FORMAT_MATRIX)) {
   meta.generation = meta.support;
 }
 // Canonical easy→hard order (tier, then matrix reading order).
+/** @type {string[]} */
 export const FORMATS = Object.keys(FORMAT_MATRIX)
   .sort((a, b) => FORMAT_MATRIX[a].difficulty - FORMAT_MATRIX[b].difficulty);
+/** @type {Record<string, string>} */
 export const FORMAT_LABELS = Object.fromEntries(
   FORMATS.map((f) => [f, FORMAT_MATRIX[f].label]));
+/** @type {(format: string) => FormatMeta} */
 export const formatMeta = (format) => FORMAT_MATRIX[format] || FORMAT_MATRIX["es-en"];
+/** @type {(format: string) => string[]} */
 export const areasForFormat = (format) => [...formatMeta(format).areas];
 // Spanish-hearing prompt (feeds Hearing area/domain). Audio-English
 // prompts are audio, but they don't train Spanish listening.
+/** @type {(format: string) => boolean} */
 export const isHearingPrompt = (format) =>
   formatMeta(format).prompt === "hearing" && formatMeta(format).promptLang === "es";
+/** @type {(format: string) => boolean} */
 export const isAudioPrompt = (format) => formatMeta(format).prompt === "hearing";
+/** @type {(format: string) => boolean} */
 export const isSpeakingResponse = (format) => formatMeta(format).response === "speaking";
 
 // --- SRS stage ---------------------------------------------------------------
 // Stage lives in srs.js and persists on the card state (success raises,
 // lapse demotes one step — mature slips to learning, not young).
+/** @type {Record<string, number>} */
 export const STAGE_MAX_DIFFICULTY = { new: 1, young: 2, learning: 3, mature: 4 };
 export const PROFICIENCY_UNLOCK_SCORE = 55;
 
+/** @param {string} stage @param {number|null} [areaScore]
+ *  @returns {number} */
 export function maxDifficulty(stage, areaScore = null) {
   let cap = STAGE_MAX_DIFFICULTY[stage] ?? 1;
   if (stage !== "new" && areaScore !== null && areaScore >= PROFICIENCY_UNLOCK_SCORE)
@@ -134,6 +166,8 @@ export function maxDifficulty(stage, areaScore = null) {
 
 // Formats a card may use right now, easy→hard. areaScores:
 // {reading_writing, hearing, speaking} 0–100 (optional).
+/** @param {CardState|null|undefined} state
+ *  @param {AreaScores|null} [areaScores] @returns {string[]} */
 export function eligibleFormats(state, areaScores = null) {
   const stage = stageFor(state);
   return FORMATS.filter((f) => {
@@ -149,8 +183,11 @@ export function eligibleFormats(state, areaScores = null) {
 // rep, and recognition-select drops out entirely. Young cards still get
 // aided reps; learning cards straddle. Deterministic rotation over this
 // list happens in learn.js formatFor.
+/** @type {Record<string, Record<number, number>>} */
 const TIER_WEIGHTS = { new: {1:1}, young: {1:2, 2:3},
   learning: {1:1, 2:2, 3:3}, mature: {2:1, 3:3, 4:3} };
+/** @param {CardState|null|undefined} state
+ *  @param {AreaScores|null} [areaScores] @returns {string[]} */
 export function formatPool(state, areaScores = null) {
   const weights = TIER_WEIGHTS[stageFor(state)];
   const pool = [];
@@ -160,6 +197,8 @@ export function formatPool(state, areaScores = null) {
   }
   return pool.length ? pool : eligibleFormats(state, areaScores);
 }
+/** @type {(state: CardState|null|undefined,
+ *    areaScores?: AreaScores|null) => string[]} */
 export const preferredFormats = (state, areaScores = null) =>
   [...new Set(formatPool(state, areaScores))];
 
@@ -170,18 +209,22 @@ export const preferredFormats = (state, areaScores = null) =>
 //   tier 1 (select/write-EN recognition) 0.85 · tier 2 1.00 ·
 //   tier 3 (written ES / spoken w/ written prompt) 1.15 · tier 4 1.30
 // srs.review applies: success interval × weight; Again ease-drop ÷ weight.
+/** @type {(format: string) => number} */
 export const gradeWeight = (format) =>
   Math.round((0.85 + 0.15 * (formatMeta(format).difficulty - 1)) * 100) / 100;
 // Each hint taken moves pure generation toward aided recall, so it
 // discounts the evidence: ×0.85 per hint, floored at ×0.60.
+/** @type {(hints?: number) => number} */
 export const hintFactor = (hints = 0) =>
   Math.max(0.6, Math.round(0.85 ** Math.max(0, hints) * 100) / 100);
+/** @type {(format: string, hints?: number) => number} */
 export const effectiveGradeWeight = (format, hints = 0) =>
   Math.round(gradeWeight(format) * hintFactor(hints) * 100) / 100;
 
 // Manual override: step one format easier/harder in the canonical
 // easy→hard order, regardless of the stage cap (the learner may always
 // ask for more or less). Returns the same format at either end.
+/** @param {string} format @param {number} direction @returns {string} */
 export function stepFormat(format, direction) {
   const i = FORMATS.indexOf(format);
   const j = Math.min(FORMATS.length - 1, Math.max(0, i + Math.sign(direction)));
@@ -193,21 +236,30 @@ export function stepFormat(format, direction) {
 // = user rate, raised (never lowered) toward native by hearing proficiency
 // when auto-advance is on. Per-card rate subtracts a stage offset so
 // new/young cards are heard slower than mature ones; clamped 0.6–1.0×.
+/** @type {ModalitySettings} */
 export const DEFAULT_SETTINGS = { ttsRate: DEFAULT_RATE, autoAdvance: true };
+/** @type {(s?: Partial<ModalitySettings>|null) => ModalitySettings} */
 export const normalizeSettings = (s) => ({
   ttsRate: clampRate(s?.ttsRate ?? DEFAULT_RATE),
   autoAdvance: s?.autoAdvance !== false,
 });
+/** @param {number|null|undefined} score @returns {number} */
 export function suggestedRateForHearing(score) {
   if (score === null || score === undefined) return DEFAULT_RATE;
   return score >= 75 ? 1.0 : score >= 55 ? 0.9 : score >= 35 ? 0.75 : 0.6;
 }
+/** @param {Partial<ModalitySettings>|null|undefined} settings
+ *  @param {number|null} [hearingScore] @returns {number} */
 export function effectiveRate(settings, hearingScore = null) {
   const s = normalizeSettings(settings);
   if (!s.autoAdvance) return s.ttsRate;
   return clampRate(Math.max(s.ttsRate, suggestedRateForHearing(hearingScore)));
 }
+/** @type {Record<string, number>} */
 export const STAGE_RATE_OFFSET = { new: 0.15, young: 0.10, learning: 0.05, mature: 0 };
+/** @param {Partial<ModalitySettings>|null|undefined} settings
+ *  @param {number|null} hearingScore
+ *  @param {CardState|string|null|undefined} state @returns {number} */
 export function rateForCard(settings, hearingScore, state) {
   const stage = typeof state === "string" ? state : stageFor(state);
   return clampRate(effectiveRate(settings, hearingScore)

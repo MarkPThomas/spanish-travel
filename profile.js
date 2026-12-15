@@ -1,3 +1,18 @@
+// @ts-check
+/**
+ * @typedef {{peak: number, lastUsedAt: number|null,
+ *   evidence: number}} ProfileEntry
+ * @typedef {Record<string, any> & {version: number,
+ *   calibratedAt: number|null, domains: Record<string, ProfileEntry>,
+ *   areas: Record<string, ProfileEntry>, createdAt: number}} Profile
+ * @typedef {Record<string, any> & {domain: string, difficulty: number,
+ *   kind: string, area: string, prompt: string, answer: string,
+ *   say: string|null, index?: number}} CalibratorItem
+ * @typedef {{asked: number, used: number[], theta: Record<string, number>,
+ *   counts: Record<string, number>, target: Record<string, number>,
+ *   areaTheta: Record<string, number>,
+ *   areaCounts: Record<string, number>}} CalibratorState
+ */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
 // Domains: the 8 vocab categories (travel…food, slang) + grammar +
@@ -19,26 +34,34 @@ import { AREAS, AREA_LABELS, AREA_HALF_LIFE_DAYS, areasForFormat,
 
 export { AREAS, AREA_LABELS };
 
+/** @type {string[]} */
 export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
   "food", "slang", "grammar", "listening", "speaking",
 ];
+/** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
   DOMAINS.map((d) => [d, d[0].toUpperCase() + d.slice(1)]));
 const DAY = 86400000;
+/** @type {{floorRatio: number, halfLifeDays: Record<string, number>,
+ *    vocabHalfLifeDays: number}} */
 export const DECAY = {
   floorRatio: 0.35,
   halfLifeDays: { grammar: 60, listening: 30, speaking: 30 }, // vocab: 45
   vocabHalfLifeDays: 45,
 };
+/** @type {(domain: string) => number} */
 export const halfLife = (domain) =>
   DECAY.halfLifeDays[domain] ?? DECAY.vocabHalfLifeDays;
 
+/** @type {(score: number) => string} */
 export const bandFor = (score) =>
   score < 15 ? "A0-ish (starting)" : score < 35 ? "A1-ish"
   : score < 55 ? "A2-ish" : score < 75 ? "B1-ish" : "B2-ish+";
 
+/** @type {() => ProfileEntry} */
 const emptyEntry = () => ({ peak: 0, lastUsedAt: null, evidence: 0 });
+/** @param {number} [now] @returns {Profile} */
 export function emptyProfile(now = Date.now()) {
   return {
     version: 2, calibratedAt: null,
@@ -52,6 +75,8 @@ export function emptyProfile(now = Date.now()) {
 // Migration: pre-modality profiles (v1, no areas) derive area levels from
 // domains — hearing=listening, speaking=speaking, reading_writing=mean of
 // vocab+grammar. Derived once, then areas are tracked in their own right.
+/** @param {Profile|null|undefined} profile @param {number} [now]
+ *  @returns {Profile} */
 export function ensureAreas(profile, now = Date.now()) {
   const p = structuredClone(profile || emptyProfile(now));
   if (!p.domains) p.domains = emptyProfile(now).domains;
@@ -70,6 +95,8 @@ export function ensureAreas(profile, now = Date.now()) {
   return p;
 }
 
+/** @param {ProfileEntry|null|undefined} entry
+ *  @param {number} halfLifeDays @param {number} now @returns {number} */
 function decayed(entry, halfLifeDays, now) {
   if (!entry || !entry.peak) return 0;
   if (!entry.lastUsedAt) return Math.round(entry.peak);
@@ -77,14 +104,22 @@ function decayed(entry, halfLifeDays, now) {
   const floor = DECAY.floorRatio * entry.peak;
   return Math.round(floor + (entry.peak - floor) * 2 ** (-days / halfLifeDays));
 }
+/** @type {(profile: Profile|null|undefined, domain: string,
+ *    now?: number) => number} */
 export const effectiveScore = (profile, domain, now = Date.now()) =>
   decayed(profile?.domains?.[domain], halfLife(domain), now);
 // Area decay: same model, area half-lives (RW 45 d, hearing/speaking 30 d).
+/** @type {(profile: Profile|null|undefined, area: string,
+ *    now?: number) => number} */
 export const effectiveAreaScore = (profile, area, now = Date.now()) =>
   decayed(ensureAreas(profile, now).areas[area], AREA_HALF_LIFE_DAYS[area] ?? 45, now);
+/** @type {(profile: Profile|null|undefined, now?: number)
+ *    => Record<string, number>} */
 export const areaScores = (profile, now = Date.now()) =>
   Object.fromEntries(AREAS.map((a) => [a, effectiveAreaScore(profile, a, now)]));
 
+/** @type {(profile: Profile|null|undefined, domain: string,
+ *    now?: number) => number|null} */
 export const daysSinceUse = (profile, domain, now = Date.now()) => {
   const t = profile?.domains?.[domain]?.lastUsedAt;
   return t ? Math.floor((now - t) / DAY) : null;
@@ -93,6 +128,9 @@ export const daysSinceUse = (profile, domain, now = Date.now()) => {
 // One graded result. grade: again|hard|good|easy (or boolean correct).
 // Moves the decayed score toward 100 on success (bigger step when low),
 // down on failure; sets peak = new score and restarts the decay clock.
+/** @param {ProfileEntry|null|undefined} entry
+ *  @param {number} halfLifeDays @param {string|boolean} grade
+ *  @param {number} now @returns {ProfileEntry} */
 function applyGrade(entry, halfLifeDays, grade, now) {
   const cur = decayed(entry, halfLifeDays, now);
   const step = { again: -0.12 * Math.max(cur, 20), hard: 0.03 * (100 - cur),
@@ -101,14 +139,20 @@ function applyGrade(entry, halfLifeDays, grade, now) {
   return { peak: Math.round(Math.min(100, Math.max(0, cur + step)) * 10) / 10,
     lastUsedAt: now, evidence: (entry?.evidence || 0) + 1 };
 }
+/** @param {Profile} profile @param {string} domain
+ *  @param {string|boolean} grade @param {number} [now]
+ *  @returns {Profile} */
 export function recordResult(profile, domain, grade, now = Date.now()) {
   if (!DOMAINS.includes(domain)) return profile;
   const p = ensureAreas(profile, now);
   p.domains[domain] = applyGrade(p.domains[domain], halfLife(domain), grade, now);
   return p;
 }
+/** @param {Profile} profile @param {string} area
+ *  @param {string|boolean} grade @param {number} [now]
+ *  @returns {Profile} */
 export function recordAreaResult(profile, area, grade, now = Date.now()) {
-  if (!AREAS.includes(area)) return profile;
+  if (!AREAS.includes(/** @type {any} */ (area))) return profile;
   const p = ensureAreas(profile, now);
   p.areas[area] = applyGrade(p.areas[area], AREA_HALF_LIFE_DAYS[area], grade, now);
   return p;
@@ -117,6 +161,8 @@ export function recordAreaResult(profile, area, grade, now = Date.now()) {
 // Which domains a graded card feeds: its category (vocab or grammar),
 // plus listening/speaking when the format's prompt/response exercised them
 // (hear-speak feeds both). Areas come from the modality matrix.
+/** @param {Record<string, any>} card @param {string} format
+ *  @returns {string[]} */
 export function domainsForCard(card, format) {
   const out = [DOMAINS.includes(card.category) ? card.category : "travel"];
   if (isHearingPrompt(format) && !out.includes("listening")) out.push("listening");
@@ -126,6 +172,9 @@ export function domainsForCard(card, format) {
 export { areasForFormat };
 
 // Grade a reviewed card once: category/modality domains + modality areas.
+/** @param {Profile} profile @param {Record<string, any>} card
+ *  @param {string} format @param {string|boolean} grade
+ *  @param {number} [now] @returns {Profile} */
 export function recordCardResult(profile, card, format, grade, now = Date.now()) {
   let p = ensureAreas(profile, now);
   for (const d of domainsForCard(card, format)) p = recordResult(p, d, grade, now);
@@ -133,6 +182,9 @@ export function recordCardResult(profile, card, format, grade, now = Date.now())
   return p;
 }
 
+/** @type {(profile: Profile|null|undefined, now?: number)
+ *    => Array<{domain: string, score: number, band: string,
+ *      daysSinceUse: number|null, evidence: number}>} */
 export const profileSummary = (profile, now = Date.now()) =>
   DOMAINS.map((domain) => {
     const score = effectiveScore(profile, domain, now);
@@ -141,6 +193,9 @@ export const profileSummary = (profile, now = Date.now()) =>
       evidence: profile?.domains?.[domain]?.evidence || 0 };
   }).sort((a, b) => a.score - b.score);
 
+/** @type {(profile: Profile|null|undefined, now?: number)
+ *    => Array<{area: string, label: string, score: number, band: string,
+ *      daysSinceUse: number|null, evidence: number}>} */
 export const areaSummary = (profile, now = Date.now()) => {
   const p = ensureAreas(profile, now);
   return AREAS.map((area) => {
@@ -152,6 +207,8 @@ export const areaSummary = (profile, now = Date.now()) => {
   });
 };
 
+/** @type {(profile: Profile|null|undefined, now?: number,
+ *    gapDays?: number) => boolean} */
 export const needsRecalibration = (profile, now = Date.now(), gapDays = 21) =>
   !profile?.calibratedAt || (now - profile.calibratedAt) / DAY >= gapDays;
 
@@ -164,9 +221,14 @@ export const needsRecalibration = (profile, now = Date.now(), gapDays = 21) =>
 // grammar/listening/speaking first, so 20 items cover everything ≥1×.
 // Every item is tagged with its modality area: type=reading_writing,
 // listen=hearing, speak=speaking, so placement sets area levels too.
+/** @type {Record<string, string>} */
 const KIND_AREA = { type: "reading_writing", listen: "hearing", speak: "speaking" };
+/** @type {(domain: string, difficulty: number, kind: string,
+ *    prompt: string, answer: string, say?: string|null)
+ *    => CalibratorItem} */
 const item = (domain, difficulty, kind, prompt, answer, say = null) =>
   ({ domain, difficulty, kind, area: KIND_AREA[kind], prompt, answer, say });
+/** @type {CalibratorItem[]} */
 export const CALIBRATOR_BANK = [
   item("travel", 1, "type", "Say in Spanish: hello", "hola"),
   item("travel", 2, "type", "Say in Spanish: how much does it cost?", "cuanto cuesta"),
@@ -214,9 +276,11 @@ export const CALIBRATOR_BANK = [
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
 ];
 export const CALIBRATOR_LENGTH = 20;
+/** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food", "slang"];
 
+/** @returns {CalibratorState} */
 export function startCalibrator() {
   return {
     asked: 0, used: [],
@@ -229,6 +293,8 @@ export function startCalibrator() {
 }
 
 // Next adaptive item, or null when the placement is complete.
+/** @param {CalibratorState} state @param {CalibratorItem[]} [bank]
+ *  @returns {CalibratorItem|null} */
 export function nextCalibratorItem(state, bank = CALIBRATOR_BANK) {
   if (state.asked >= CALIBRATOR_LENGTH) return null;
   const domain = VISIT_ORDER
@@ -243,6 +309,7 @@ export function nextCalibratorItem(state, bank = CALIBRATOR_BANK) {
   return { ...candidates[0].it, index: candidates[0].i };
 }
 
+/** @type {(it: CalibratorItem, attempt: string) => boolean} */
 export const checkCalibratorAnswer = (it, attempt) => {
   const a = normalizeText(attempt);
   if (!a) return false;
@@ -250,6 +317,8 @@ export const checkCalibratorAnswer = (it, attempt) => {
   return a === t || (t.includes(a) && a.length >= 4) || a.includes(t);
 };
 
+/** @param {CalibratorState} state @param {CalibratorItem} it
+ *  @param {boolean} correct @returns {CalibratorState} */
 export function answerCalibrator(state, it, correct) {
   const s = structuredClone(state);
   const b = (it.difficulty - 2.5) * 0.9;
@@ -273,6 +342,8 @@ export function answerCalibrator(state, it, correct) {
 
 // Placement result → profile. Unasked domains (bank gaps) inherit the mean
 // vocab θ discounted by 0.3; evidence resets to the items actually answered.
+/** @param {CalibratorState} state @param {number} [now]
+ *  @returns {Profile} */
 export function profileFromCalibrator(state, now = Date.now()) {
   const p = emptyProfile(now);
   p.calibratedAt = now;

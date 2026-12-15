@@ -1,0 +1,29 @@
+{
+  "name": "spanish-travel",
+  "version": "0.1.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "test:core": "tsc -p tsconfig.core.json && node tests/core.test.mjs"
+  },
+  "dependencies": {
+    "expo": "~53.0.9",
+    "expo-audio": "~0.4.8",
+    "expo-speech": "~13.1.7",
+    "expo-sqlite": "~15.2.10",
+    "expo-status-bar": "~2.2.3",
+    "react": "19.0.0",
+    "react-native": "0.79.2",
+    "expo-dev-client": "~5.2.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@types/react": "~19.0.10",
+    "typescript": "~5.8.3",
+    "babel-preset-expo": "~13.0.0"
+  }
+}

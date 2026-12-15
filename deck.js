@@ -1,3 +1,11 @@
+// @ts-check
+/**
+ * @typedef {import('./regional.js').CardVariant} CardVariant
+ * @typedef {Record<string, any> & {id: string, es: string, en: string,
+ *   pronunciation: string, category: string, example: string,
+ *   country: string, note: string, standard: string,
+ *   variants: CardVariant[]}} Card
+ */
 // Seed deck: travel Spanish for Ecuador / Argentina / Chile mountaineering.
 // Tuple: [es, en, pronunciation hint (approx., English-based), example (es)]
 // Every card carries country: "general" | "EC" | "CL" | "AR" (regional.js)
@@ -7,6 +15,7 @@
 // General cards: standard = es, variants from regional.js. Regional
 // cards: es is the local form, standard is its standard equivalent.
 import { REGIONAL, variantsForStandard, standardEquivalent } from "./regional.js";
+/** @type {Record<string, string[][]>} */
 const RAW = {
   travel: [
     ["hola","hello","OH-lah","Hola, buenos días."],
@@ -234,11 +243,13 @@ const RAW = {
   ],
 };
 
+/** @type {string[]} */
 export const CATEGORIES = [...Object.keys(RAW), "slang"];
 
 // Two general-deck cards are really regional: soroche is the Ecuador/Peru
 // word, la puna the Argentina/Chile one (tagged AR for Aconcagua; note says
 // Chile too). Everything else in RAW is general Spanish.
+/** @type {Record<string, any>} */
 const RETAG = {
   "el soroche": { country: "EC", standard: "el mal de altura",
     variants: [{ country: "EC", form: "el soroche", pronunciation: "ehl soh-ROH-cheh",
@@ -258,6 +269,7 @@ const RETAG = {
     note: "Argentina/Chile word. In Ecuador say el soroche." },
 };
 
+/** @type {Card[]} */
 const GENERAL = Object.entries(RAW).flatMap(([category, items]) =>
   items.map(([es, en, pronunciation, example], i) => ({
     id: `${category}-${i + 1}`,
@@ -267,6 +279,7 @@ const GENERAL = Object.entries(RAW).flatMap(([category, items]) =>
   }))
 );
 
+/** @type {Card[]} */
 const REGIONAL_CARDS = Object.entries(REGIONAL).flatMap(([country, items]) =>
   items.map(([es, en, pronunciation, example, note], i) => ({
     id: `slang-${country.toLowerCase()}-${i + 1}`,
@@ -275,4 +288,5 @@ const REGIONAL_CARDS = Object.entries(REGIONAL).flatMap(([country, items]) =>
   }))
 );
 
+/** @type {Card[]} */
 export const DECK = [...GENERAL, ...REGIONAL_CARDS];

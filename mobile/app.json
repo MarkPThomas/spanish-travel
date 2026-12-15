@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Spanish Travel",
+    "slug": "spanish-travel",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "spanishtravel",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.markpthomas.spanishtravel",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Spanish Travel uses the microphone for speaking drills when speech recognition is enabled in a development build."
+      }
+    },
+    "android": {
+      "package": "com.markpthomas.spanishtravel",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#101418"
+      }
+    },
+    "plugins": [
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Spanish Travel uses the microphone for speaking drills when speech recognition is enabled in a development build."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_AFTER_EAS_INIT"
+      }
+    }
+  }
+}

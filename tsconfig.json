@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": []
+  },
+  "include": [
+    "srs.js",
+    "learn.js",
+    "modality.js",
+    "profile.js",
+    "deck.js",
+    "regional.js",
+    "grammar.js",
+    "itinerary.js",
+    "dialect.js",
+    "sync.js",
+    "speech.js",
+    "store.js"
+  ],
+  "exclude": ["app.js", "sync-ui.js", "sw.js", "tests", "node_modules"]
+}

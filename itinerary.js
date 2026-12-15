@@ -1,3 +1,14 @@
+// @ts-check
+/**
+ * @typedef {{country: string, place?: string, start: string, end: string,
+ *   activities: string[]}} ItineraryLeg
+ * @typedef {{date: string, country: string, place: string, title: string,
+ *   focus: string[], grammarFocus: string, cardIds: string[],
+ *   rationale: string}} Lesson
+ * @typedef {import('./deck.js').Card} Card
+ * @typedef {import('./srs.js').Progress} Progress
+ * @typedef {import('./profile.js').Profile} Profile
+ */
 // Rule-based itinerary lesson assembler v1 — pure module, no DOM/storage.
 // Input: legs [{country, start, end, activities[], place?}] (ISO dates),
 // the deck (vocab + grammar cards), SRS progress, proficiency profile.
@@ -16,6 +27,7 @@ import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { effectiveScore, DOMAINS } from "./profile.js";
 import { isDue, isNew } from "./srs.js";
 
+/** @type {Record<string, string[]>} */
 export const ACTIVITY_CATEGORIES = {
   climb: ["mountain", "altitude", "medical"],
   hike: ["mountain", "altitude"],
@@ -36,6 +48,7 @@ const DAY = 86400000;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const parse = (s) => Date.parse(s + "T12:00:00Z");
 
+/** @type {ItineraryLeg[]} */
 export const DEFAULT_ITINERARY = [
   { country: "EC", place: "Ecuador — Quito, acclimatization, volcanoes",
     start: "2026-12-17", end: "2027-01-05", activities: ["climb", "guide", "city"] },
@@ -53,6 +66,8 @@ function hash(str) {
   return h;
 }
 
+/** @param {Card[]} pool @param {Progress} progress @param {string} date
+ *  @param {number} cap @returns {string[]} */
 function pickCards(pool, progress, date, cap) {
   const tier = (c) => {
     const st = progress[c.id];
@@ -67,6 +82,10 @@ function pickCards(pool, progress, date, cap) {
     .slice(0, cap).map((c) => c.id);
 }
 
+/** @param {ItineraryLeg[]} itinerary @param {Card[]} deck
+ *  @param {Progress} [progress] @param {Profile|null} [profile]
+ *  @param {{cardsPerLesson?: number, now?: number}} [opts]
+ *  @returns {Lesson[]} */
 export function assembleLessons(itinerary, deck, progress = {}, profile = null,
   { cardsPerLesson = 12, now = Date.now() } = {}) {
   const lessons = [];
@@ -138,6 +157,7 @@ export function assembleLessons(itinerary, deck, progress = {}, profile = null,
   return lessons.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** @type {(lessons: Lesson[], dateISO: string) => Lesson|null} */
 export const lessonForDate = (lessons, dateISO) =>
   lessons.find((l) => l.date === dateISO)
   || lessons.find((l) => l.date > dateISO)

@@ -1,3 +1,15 @@
+// @ts-check
+/**
+ * @typedef {import('./deck.js').Card} Card
+ * @typedef {import('./srs.js').CardState} CardState
+ * @typedef {import('./srs.js').Progress} Progress
+ * @typedef {Record<string, any>} SessionOpts
+ * @typedef {{card: Card, promptCard: Card, dialect: any, format: string,
+ *   area: string, difficulty: number, mode: string, modeOrder: number,
+ *   promptChannel: string, support: string, generation: string,
+ *   stage: string, bucket: string, stretch: boolean, ttsRate: number,
+ *   options: string[]|null}} SessionEntry
+ */
 // Make It Stick learning mechanics — pure module, no DOM/storage.
 // Retrieval practice, interleaving, generation, elaboration, calibration.
 import { normalizeText } from "./speech.js";
@@ -23,6 +35,9 @@ export { FORMATS, FORMAT_LABELS };
 // quotas reserve ~25% stretch / ~30% new, rest due, leftovers fill
 // due → new → stretch). Entries: {card, format, area, difficulty, mode,
 // modeOrder, promptChannel, support, stage, bucket, stretch, ttsRate}.
+/** @param {Card[]} deck @param {Progress} progress
+ *  @param {number} [now] @param {number} [newLimit]
+ *  @param {SessionOpts|string} [opts] @returns {SessionEntry[]} */
 export function buildSession(deck, progress, now = Date.now(), newLimit = 10, opts = {}) {
   const o = typeof opts === "string" ? { country: opts } : opts;
   // Dialect focus layers one country's regional forms over the standard
@@ -83,6 +98,8 @@ export function buildSession(deck, progress, now = Date.now(), newLimit = 10, op
 
 // Category-diverse selection: round-robin across categories (fresh) or
 // greedy skip-same-category (stretch, preserving staleness order).
+/** @param {any[]} cards @param {number} limit
+ *  @param {boolean} [roundRobin] @returns {any[]} */
 function pickDiverse(cards, limit, roundRobin = false) {
   if (limit <= 0) return [];
   if (roundRobin) {
@@ -128,6 +145,8 @@ function capBuckets({ due, new: fresh, stretch }, size) {
 // Weighted even spread of buckets through the queue (stride scheduling):
 // with weights 3:1:1 a stretch card lands roughly every fifth slot
 // instead of a mature block at the end.
+/** @param {Array<{cards: any[], weight: number}>} buckets
+ *  @returns {any[]} */
 export function mixBuckets(buckets) {
   const queues = buckets.filter((b) => b.cards.length)
     .map((b) => ({ cards: [...b.cards], stride: 1 / b.weight, next: 1 / b.weight / 2 }));
@@ -142,6 +161,7 @@ export function mixBuckets(buckets) {
 }
 
 // What a session is made of — for UI copy and tests.
+/** @param {SessionEntry[]} session */
 export function sessionComposition(session) {
   const count = (fn) => session.filter(fn).length;
   return {
@@ -159,6 +179,7 @@ export function sessionComposition(session) {
   };
 }
 
+/** @type {string[]} */
 export const ELABORATION_PROMPTS = [
   "Link it to something you already know — a similar word, a place, a person.",
   "Write your own sentence you'd actually say on this trip.",
@@ -172,9 +193,11 @@ export const ELABORATION_PROMPTS = [
 // as possible by always taking the earliest eligible card.
 // Interleave key: category, refined by country for country-specific cards
 // so Ecuador slang and Argentina slang (or vos drills) don't run together.
+/** @type {(c: any) => string} */
 const interleaveKey = (c) =>
   c.country && c.country !== "general" ? `${c.category}:${c.country}` : c.category;
 
+/** @param {any[]} cards @returns {any[]} */
 export function interleave(cards) {
   const pool = [...cards];
   const out = [];
@@ -190,6 +213,7 @@ export function interleave(cards) {
 // Legacy two-bucket mix (buildSession now uses mixBuckets with stretch):
 // mix new cards through the due queue instead of a block at the end:
 // roughly 1 new per 3 due, new cards spread evenly.
+/** @param {any[]} due @param {any[]} fresh @returns {any[]} */
 export function mixNewAndDue(due, fresh) {
   if (!fresh.length) return [...due];
   if (!due.length) return [...fresh];
@@ -215,6 +239,8 @@ function hash(str) {
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
   return h;
 }
+/** @param {Card} card @param {CardState|null|undefined} state
+ *  @param {SessionOpts} [opts] @returns {string} */
 export function formatFor(card, state, opts = {}) {
   // First exposure is the bottom of the response-mode ladder:
   // recognition-select. Then rotation over the stage-weighted pool
@@ -232,6 +258,8 @@ export function formatFor(card, state, opts = {}) {
 // weighted double — a mature card earns its place in the mix by being
 // generated bare (hear it / read English → produce Spanish), with an
 // occasional aided hear→speak echo for modality variety.
+/** @param {CardState|null|undefined} state @param {SessionOpts} [opts]
+ *  @returns {string[]} */
 export function stretchPool(state, opts = {}) {
   const hard = eligibleFormats(state, opts.areaScores || null)
     .filter((f) => FORMAT_MATRIX[f].difficulty >= 3);
@@ -247,12 +275,15 @@ export function stretchPool(state, opts = {}) {
 // gloss plus up to 3 distractors, same category preferred, deterministic
 // per card+review so re-renders don't reshuffle. Distractors drawn from
 // the supplied pool (session cards); fewer if the pool is tiny.
+/** @param {Card} card @param {Card[]} pool
+ *  @param {CardState|null|undefined} state @returns {string[]} */
 export function selectOptions(card, pool, state) {
   const correct = card.en.split("/")[0].trim();
   const seen = new Set([normalizeText(correct)]);
   const candidates = [...pool]
     .filter((c) => c.id !== card.id)
-    .sort((a, b) => (b.category === card.category) - (a.category === card.category)
+    .sort((a, b) => (/** @type {any} */ (b.category === card.category))
+      - (/** @type {any} */ (a.category === card.category))
       || hash(card.id + a.id) - hash(card.id + b.id));
   const options = [correct];
   for (const c of candidates) {
@@ -265,6 +296,8 @@ export function selectOptions(card, pool, state) {
   const seed = hash(card.id) + (state?.reviews || 0);
   return options.sort((a, b) => hash(seed + a) - hash(seed + b));
 }
+/** @param {Card[]} cards @param {Progress} progress
+ *  @param {SessionOpts} [opts] @returns {SessionEntry[]} */
 export function assignFormats(cards, progress, opts = {}) {
   const settings = normalizeSettings(opts.settings);
   const hearing = opts.areaScores?.hearing ?? null;
@@ -324,6 +357,7 @@ export function assignFormats(cards, progress, opts = {}) {
 // Blank the target phrase in the example sentence; fall back to blanking
 // the longest content word of the Spanish phrase inside the example, else
 // blank the whole phrase with the English as cue.
+/** @param {Card} card @returns {{prompt: string, answer: string}} */
 export function clozeFor(card) {
   const example = card.example || "";
   const target = card.es.replace(/[¿?¡!…]/g, "").trim();
@@ -347,6 +381,8 @@ export function clozeFor(card) {
 // --- Generation check -------------------------------------------------------
 // Loose check of a typed attempt (accents/punctuation ignored). For es-en
 // the English gloss may list alternatives separated by " / ".
+/** @param {string} format @param {Card} card @param {string} attempt
+ *  @returns {{attempted: boolean, correct: boolean}} */
 export function checkAttempt(format, card, attempt) {
   const a = normalizeText(attempt);
   if (!a) return { attempted: false, correct: false };
@@ -364,11 +400,14 @@ export function checkAttempt(format, card, attempt) {
 // moves the rep back toward aided recall (first letter → shape → context)
 // and discounts its grade weight (modality.effectiveGradeWeight). Levels
 // escalate; asking is always allowed, it just earns less interval.
+/** @param {Card} card @param {string} format @returns {string} */
 export function answerFor(card, format) {
   return ["select", "es-en", "hear-mean"].includes(format)
     ? card.en.split("/")[0].trim()
     : format === "cloze" ? clozeFor(card).answer : card.es;
 }
+/** @param {Card} card @param {string} format @param {number} level
+ *  @returns {{level: number, label: string, text: string}|null} */
 export function hintFor(card, format, level) {
   const answer = answerFor(card, format);
   const words = answer.split(/\s+/).filter(Boolean);
@@ -392,8 +431,10 @@ export const MAX_HINT_LEVEL = 3;
 // --- Calibration ------------------------------------------------------------
 // Confidence 1=guessing, 2=fairly sure, 3=certain, recorded before reveal;
 // outcome from the grade. Aggregates kept on the card state.
+/** @param {CardState|null|undefined} state @param {number} confidence
+ *  @param {boolean} correct @returns {CardState} */
 export function recordCalibration(state, confidence, correct) {
-  const s = { ...(state || {}) };
+  /** @type {any} */ const s = { ...(state || {}) };
   const cal = { n: 0, confSum: 0, correct: 0, ...(s.calibration || {}) };
   cal.n += 1;
   cal.confSum += Math.min(3, Math.max(1, confidence));
@@ -401,6 +442,9 @@ export function recordCalibration(state, confidence, correct) {
   s.calibration = cal;
   return s;
 }
+/** @param {Progress} progress
+ *  @returns {{n: number, meanConf: number, accuracy: number,
+ *    verdict: string}|null} */
 export function calibrationSummary(progress) {
   let n = 0, confSum = 0, correct = 0;
   for (const st of Object.values(progress || {})) {
@@ -420,5 +464,6 @@ export function calibrationSummary(progress) {
 
 // Elaboration prompt rotates by review count so the same card gets a
 // different relating angle each time it returns.
+/** @type {(state: CardState|null|undefined) => string} */
 export const elaborationPrompt = (state) =>
   ELABORATION_PROMPTS[(state?.reviews || 0) % ELABORATION_PROMPTS.length];

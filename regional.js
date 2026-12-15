@@ -1,7 +1,20 @@
+// @ts-check
+/**
+ * @typedef {'general'|'EC'|'CL'|'AR'} Country
+ * @typedef {[string, string, string, string, string]} RegionalTuple
+ *   [es, en, pronunciation, example, usage/register note]
+ * @typedef {[string, string, string, string, string]} VariantTuple
+ *   [country, form, pronunciation, example, usage/register note]
+ * @typedef {{country: string, form: string, pronunciation: string,
+ *   example: string, note: string}} CardVariant
+ * @typedef {Record<string, any> & {id: string, country?: string,
+ *   category?: string}} CountryCard
+ */
 // Country-tagged vocab/slang: 30 each Ecuador / Chile / Argentina.
 // Tuple: [es, en, pronunciation, example, usage/register note]
 // Register matters: several are recognition-only for a visitor — the note
 // says so. When in doubt, usted + general Spanish is always safe.
+/** @type {Record<string, RegionalTuple[]>} */
 export const REGIONAL = {
   EC: [
     ["chévere", "great / cool", "CHEH-veh-reh", "¡Qué chévere la vista!", "Informal, friendly, all ages in Ecuador. Safe to use."],
@@ -101,7 +114,9 @@ export const REGIONAL = {
   ],
 };
 
+/** @type {Country[]} */
 export const COUNTRIES = ["general", "EC", "CL", "AR"];
+/** @type {Record<string, string>} */
 export const COUNTRY_LABELS = {
   general: "General", EC: "Ecuador", CL: "Chile", AR: "Argentina",
 };
@@ -109,6 +124,8 @@ export const COUNTRY_LABELS = {
 // Country filter: "all" = everything; "EC"/"CL"/"AR" = that country plus
 // general Spanish (what you actually need on the ground there);
 // "general" = general only.
+/** @template {CountryCard} T
+ *  @param {T[]} cards @param {string} [filter] @returns {T[]} */
 export function filterByCountry(cards, filter = "all") {
   if (!filter || filter === "all") return [...cards];
   if (filter === "general") return cards.filter((c) => (c.country || "general") === "general");
@@ -118,6 +135,7 @@ export function filterByCountry(cards, filter = "all") {
   });
 }
 
+/** @type {(cards: CountryCard[]) => Record<string, number>} */
 export const countryCounts = (cards) =>
   Object.fromEntries(COUNTRIES.map((cc) => [
     cc, cards.filter((c) => (c.country || "general") === cc).length,
@@ -132,6 +150,7 @@ export const countryCounts = (cards) =>
 // Catalan is a separate language and is not taught here.)
 //
 // Variant tuple: [country, form, pronunciation, example, usage/register note]
+/** @type {Record<string, VariantTuple[]>} */
 export const VARIANTS_BY_STANDARD = {
   "el autobús": [
     ["EC", "la buseta", "boo-SEH-tah", "La buseta va a Baños.", "Small bus/minibus in Ecuador. Everyday, safe."],
@@ -234,6 +253,7 @@ export const VARIANTS_BY_STANDARD = {
 // Standard equivalent for regional cards, keyed "COUNTRY:form". Dishes and
 // purely local items map to a descriptive standard phrase, not a fake
 // one-word equivalent.
+/** @type {Record<string, string>} */
 export const STANDARD_EQUIVALENTS = {
   "EC:chévere": "muy bueno / genial", "EC:ñaño / ñaña": "hermano / hermana; amigo cercano",
   "EC:pana": "amigo", "EC:chuta": "¡caramba!", "EC:achachay": "¡qué frío!",
@@ -279,9 +299,11 @@ export const STANDARD_EQUIVALENTS = {
   "AR:la canaleta": "el corredor / canal de nieve",
 };
 
+/** @type {(es: string) => CardVariant[]} */
 export const variantsForStandard = (es) =>
   (VARIANTS_BY_STANDARD[es] || []).map(([country, form, pronunciation, example, note]) =>
     ({ country, form, pronunciation, example, note }));
 
+/** @type {(country: string, form: string) => string|null} */
 export const standardEquivalent = (country, form) =>
   STANDARD_EQUIVALENTS[`${country}:${form}`] || null;
