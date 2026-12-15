@@ -28,6 +28,7 @@ open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully 
 | `modality.js` | Three-area modality matrix (11 prompt→response formats, tiers 1–4, prompt channels written/audio × ES/EN), response-mode ladder (recognition-select → written EN → written ES → spoken ES) with manual easier/harder override, mode-weighted SRS grades, SRS-stage difficulty ladder + proficiency unlock, TTS rate progression (stage offsets, auto-advance) |
 | `learn.js` | Make It Stick mechanics, pure module: interleaving (category + modality + aided/pure), three-bucket session composition (due : new : mature-stretch ≈ 3:1:1, mature not-due cards re-enter at tier 3–4 pure modes), stage-weighted format rotation, hints (first letter → shape → context, grade-discounted), cloze, generation check, calibration |
 | `LESSON-PLAN.md` | Principles → features, 10–15 min session structure, weekly trip rhythm, drill vs. mixed |
+| `NATIVE.md` | Optional React Native / Jetpack Compose path: portable pure core, platform adapters (offline speech, notifications), decision matrix, migration triggers |
 | `store.js` | Progress in IndexedDB → localStorage → memory fallback; JSON export/import |
 | `speech.js` | Web Speech TTS (Spanish voice) at adjustable rate — Slow 0.60× / Careful 0.75× / Natural− 0.90× / Native 1.00×, clamped, never above native — + SpeechRecognition (`es-ES`) pronunciation check; graceful fallback where unsupported |
 | `sw.js` / `manifest.webmanifest` | Offline precache + installable PWA |
