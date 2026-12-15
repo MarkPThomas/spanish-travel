@@ -1,0 +1,1 @@
+{"description":"Offline-first PWA: travel/mountaineering Spanish with SM-2 lite SRS. Vanilla JS, no build, no CDN.","name":"spanish-app","private":true,"scripts":{"serve":"python3 -m http.server 8000","test":"node --test tests/*.test.js"},"type":"module","version":"0.1.0"}

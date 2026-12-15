@@ -1,0 +1,296 @@
+// Proficiency profile + placement calibrator — pure module, no DOM/storage.
+//
+// Domains: the 8 vocab categories (travel…food, slang) + grammar +
+// listening + speaking. Each domain holds a 0–100 score.
+//
+// DECAY MODEL (documented, deliberately simple):
+//   effective(t) = floor + (peak − floor) · 2^(−daysSinceUse / halfLife)
+//   floor = 0.35 · peak   (a retained core that does not decay away)
+//   halfLife: vocab 45 d, grammar 60 d, listening/speaking 30 d
+// Rationale: unused vocabulary halves its above-floor excess in ~6 weeks;
+// grammar patterns are stickier; listening/speaking fluency rusts fastest.
+// Decay is computed on read from {peak, lastUsedAt} — never destructive —
+// and any practice first materializes the decayed score, then updates it,
+// so returning after a gap starts from where you actually are.
+// Scores are a study guide, not a CEFR certification; bands are "-ish".
+import { normalizeText } from "./speech.js";
+import { AREAS, AREA_LABELS, AREA_HALF_LIFE_DAYS, areasForFormat,
+  isHearingPrompt, isSpeakingResponse } from "./modality.js";
+
+export { AREAS, AREA_LABELS };
+
+export const DOMAINS = [
+  "travel", "mountain", "medical", "altitude", "transport", "lodging",
+  "food", "slang", "grammar", "listening", "speaking",
+];
+export const DOMAIN_LABELS = Object.fromEntries(
+  DOMAINS.map((d) => [d, d[0].toUpperCase() + d.slice(1)]));
+const DAY = 86400000;
+export const DECAY = {
+  floorRatio: 0.35,
+  halfLifeDays: { grammar: 60, listening: 30, speaking: 30 }, // vocab: 45
+  vocabHalfLifeDays: 45,
+};
+export const halfLife = (domain) =>
+  DECAY.halfLifeDays[domain] ?? DECAY.vocabHalfLifeDays;
+
+export const bandFor = (score) =>
+  score < 15 ? "A0-ish (starting)" : score < 35 ? "A1-ish"
+  : score < 55 ? "A2-ish" : score < 75 ? "B1-ish" : "B2-ish+";
+
+const emptyEntry = () => ({ peak: 0, lastUsedAt: null, evidence: 0 });
+export function emptyProfile(now = Date.now()) {
+  return {
+    version: 2, calibratedAt: null,
+    domains: Object.fromEntries(DOMAINS.map((d) => [d, emptyEntry()])),
+    // Three modality areas, tracked alongside the 11 domains.
+    areas: Object.fromEntries(AREAS.map((a) => [a, emptyEntry()])),
+    createdAt: now,
+  };
+}
+
+// Migration: pre-modality profiles (v1, no areas) derive area levels from
+// domains — hearing=listening, speaking=speaking, reading_writing=mean of
+// vocab+grammar. Derived once, then areas are tracked in their own right.
+export function ensureAreas(profile, now = Date.now()) {
+  const p = structuredClone(profile || emptyProfile(now));
+  if (!p.domains) p.domains = emptyProfile(now).domains;
+  if (p.areas && AREAS.every((a) => p.areas[a])) return p;
+  const rw = DOMAINS.filter((d) => d !== "listening" && d !== "speaking");
+  const mean = (ds) => ds.reduce((sum, d) => sum + (p.domains[d]?.peak || 0), 0) / ds.length;
+  const latest = (ds) => Math.max(0, ...ds.map((d) => p.domains[d]?.lastUsedAt || 0)) || null;
+  const evidence = (ds) => ds.reduce((sum, d) => sum + (p.domains[d]?.evidence || 0), 0);
+  p.areas = {
+    reading_writing: { peak: Math.round(mean(rw) * 10) / 10,
+      lastUsedAt: latest(rw), evidence: evidence(rw) },
+    hearing: { ...emptyEntry(), ...(p.domains.listening || {}) },
+    speaking: { ...emptyEntry(), ...(p.domains.speaking || {}) },
+  };
+  p.version = 2;
+  return p;
+}
+
+function decayed(entry, halfLifeDays, now) {
+  if (!entry || !entry.peak) return 0;
+  if (!entry.lastUsedAt) return Math.round(entry.peak);
+  const days = Math.max(0, (now - entry.lastUsedAt) / DAY);
+  const floor = DECAY.floorRatio * entry.peak;
+  return Math.round(floor + (entry.peak - floor) * 2 ** (-days / halfLifeDays));
+}
+export const effectiveScore = (profile, domain, now = Date.now()) =>
+  decayed(profile?.domains?.[domain], halfLife(domain), now);
+// Area decay: same model, area half-lives (RW 45 d, hearing/speaking 30 d).
+export const effectiveAreaScore = (profile, area, now = Date.now()) =>
+  decayed(ensureAreas(profile, now).areas[area], AREA_HALF_LIFE_DAYS[area] ?? 45, now);
+export const areaScores = (profile, now = Date.now()) =>
+  Object.fromEntries(AREAS.map((a) => [a, effectiveAreaScore(profile, a, now)]));
+
+export const daysSinceUse = (profile, domain, now = Date.now()) => {
+  const t = profile?.domains?.[domain]?.lastUsedAt;
+  return t ? Math.floor((now - t) / DAY) : null;
+};
+
+// One graded result. grade: again|hard|good|easy (or boolean correct).
+// Moves the decayed score toward 100 on success (bigger step when low),
+// down on failure; sets peak = new score and restarts the decay clock.
+function applyGrade(entry, halfLifeDays, grade, now) {
+  const cur = decayed(entry, halfLifeDays, now);
+  const step = { again: -0.12 * Math.max(cur, 20), hard: 0.03 * (100 - cur),
+    good: 0.08 * (100 - cur), easy: 0.12 * (100 - cur) }[grade]
+    ?? (grade ? 0.08 * (100 - cur) : -0.12 * Math.max(cur, 20));
+  return { peak: Math.round(Math.min(100, Math.max(0, cur + step)) * 10) / 10,
+    lastUsedAt: now, evidence: (entry?.evidence || 0) + 1 };
+}
+export function recordResult(profile, domain, grade, now = Date.now()) {
+  if (!DOMAINS.includes(domain)) return profile;
+  const p = ensureAreas(profile, now);
+  p.domains[domain] = applyGrade(p.domains[domain], halfLife(domain), grade, now);
+  return p;
+}
+export function recordAreaResult(profile, area, grade, now = Date.now()) {
+  if (!AREAS.includes(area)) return profile;
+  const p = ensureAreas(profile, now);
+  p.areas[area] = applyGrade(p.areas[area], AREA_HALF_LIFE_DAYS[area], grade, now);
+  return p;
+}
+
+// Which domains a graded card feeds: its category (vocab or grammar),
+// plus listening/speaking when the format's prompt/response exercised them
+// (hear-speak feeds both). Areas come from the modality matrix.
+export function domainsForCard(card, format) {
+  const out = [DOMAINS.includes(card.category) ? card.category : "travel"];
+  if (isHearingPrompt(format) && !out.includes("listening")) out.push("listening");
+  if (isSpeakingResponse(format) && !out.includes("speaking")) out.push("speaking");
+  return out;
+}
+export { areasForFormat };
+
+// Grade a reviewed card once: category/modality domains + modality areas.
+export function recordCardResult(profile, card, format, grade, now = Date.now()) {
+  let p = ensureAreas(profile, now);
+  for (const d of domainsForCard(card, format)) p = recordResult(p, d, grade, now);
+  for (const a of areasForFormat(format)) p = recordAreaResult(p, a, grade, now);
+  return p;
+}
+
+export const profileSummary = (profile, now = Date.now()) =>
+  DOMAINS.map((domain) => {
+    const score = effectiveScore(profile, domain, now);
+    return { domain, score, band: bandFor(score),
+      daysSinceUse: daysSinceUse(profile, domain, now),
+      evidence: profile?.domains?.[domain]?.evidence || 0 };
+  }).sort((a, b) => a.score - b.score);
+
+export const areaSummary = (profile, now = Date.now()) => {
+  const p = ensureAreas(profile, now);
+  return AREAS.map((area) => {
+    const score = effectiveAreaScore(p, area, now);
+    const t = p.areas[area]?.lastUsedAt;
+    return { area, label: AREA_LABELS[area], score, band: bandFor(score),
+      daysSinceUse: t ? Math.floor((now - t) / DAY) : null,
+      evidence: p.areas[area]?.evidence || 0 };
+  });
+};
+
+export const needsRecalibration = (profile, now = Date.now(), gapDays = 21) =>
+  !profile?.calibratedAt || (now - profile.calibratedAt) / DAY >= gapDays;
+
+// --- Calibrator -------------------------------------------------------------
+// ~20 adaptive items across all 11 domains. Per domain an ability θ starts
+// at 0; item difficulty 1–4 maps to b = (d − 2.5)·0.9; after each answer
+// θ += 0.9·(correct − P(correct)) (Elo/logistic update) and the next item
+// in that domain steps difficulty up on success, down on failure.
+// Domain score = clamp(50 + 25θ). Domains are visited round-robin,
+// grammar/listening/speaking first, so 20 items cover everything ≥1×.
+// Every item is tagged with its modality area: type=reading_writing,
+// listen=hearing, speak=speaking, so placement sets area levels too.
+const KIND_AREA = { type: "reading_writing", listen: "hearing", speak: "speaking" };
+const item = (domain, difficulty, kind, prompt, answer, say = null) =>
+  ({ domain, difficulty, kind, area: KIND_AREA[kind], prompt, answer, say });
+export const CALIBRATOR_BANK = [
+  item("travel", 1, "type", "Say in Spanish: hello", "hola"),
+  item("travel", 2, "type", "Say in Spanish: how much does it cost?", "cuanto cuesta"),
+  item("travel", 3, "type", "Say in Spanish: I don't understand", "no entiendo"),
+  item("travel", 4, "type", "Say in Spanish: can you repeat that more slowly?", "puede repetir mas despacio"),
+  item("mountain", 1, "type", "Say in Spanish: the mountain", "la montana"),
+  item("mountain", 2, "type", "Say in Spanish: the summit", "la cumbre"),
+  item("mountain", 3, "type", "Say in Spanish: the crevasse", "la grieta"),
+  item("mountain", 4, "type", "Say in Spanish: the headlamp", "la linterna frontal"),
+  item("medical", 1, "type", "Say in Spanish: the pharmacy", "la farmacia"),
+  item("medical", 2, "type", "Say in Spanish: I need a doctor", "necesito un medico"),
+  item("medical", 3, "type", "Say in Spanish: my head hurts", "me duele la cabeza"),
+  item("medical", 4, "type", "Say in Spanish: I have a fever and a cough", "tengo fiebre y tos"),
+  item("altitude", 1, "type", "Say in Spanish: altitude sickness (Ecuador)", "soroche"),
+  item("altitude", 2, "type", "Say in Spanish: what elevation are we at?", "a que altura estamos"),
+  item("altitude", 3, "type", "Say in Spanish: acclimatization", "la aclimatacion"),
+  item("altitude", 4, "type", "Say in Spanish: my oxygen saturation is low", "mi saturacion de oxigeno es baja"),
+  item("transport", 1, "type", "Say in Spanish: the bus", "el bus"),
+  item("transport", 2, "type", "Say in Spanish: the ticket", "el boleto"),
+  item("transport", 3, "type", "Say in Spanish: what time does it leave?", "a que hora sale"),
+  item("transport", 4, "type", "Say in Spanish: a one-way ticket to Mendoza", "un boleto de ida a mendoza"),
+  item("lodging", 1, "type", "Say in Spanish: the room", "la habitacion"),
+  item("lodging", 2, "type", "Say in Spanish: I have a reservation", "tengo una reserva"),
+  item("lodging", 3, "type", "Say in Spanish: is breakfast included?", "el desayuno esta incluido"),
+  item("lodging", 4, "type", "Say in Spanish: can I leave my backpack here?", "puedo dejar mi mochila aqui"),
+  item("food", 1, "type", "Say in Spanish: water, please", "agua por favor"),
+  item("food", 2, "type", "Say in Spanish: the check, please", "la cuenta por favor"),
+  item("food", 3, "type", "Say in Spanish: I'm hungry", "tengo hambre"),
+  item("food", 4, "type", "Say in Spanish: without tomato, please", "sin tomate por favor"),
+  item("slang", 1, "type", "In Ecuador, 'chévere' means… (one English word)", "great"),
+  item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
+  item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
+  item("slang", 4, "type", "In Chile, 'el colectivo' is a shared… (one English word)", "taxi"),
+  item("grammar", 1, "type", "Conjugate: tener, yo, present", "tengo"),
+  item("grammar", 2, "type", "Conjugate: querer, tú, present", "quieres"),
+  item("grammar", 3, "type", "Conjugate: ir, yo, preterite", "fui"),
+  item("grammar", 4, "type", "Conjugate: tener, vos, present (Argentina)", "tenes"),
+  item("listening", 1, "listen", "Listen, then type what you heard", "gracias", "Gracias."),
+  item("listening", 2, "listen", "Listen, then type what you heard", "donde esta el refugio", "¿Dónde está el refugio?"),
+  item("listening", 3, "listen", "Listen, then type what you heard", "salimos a las seis de la manana", "Salimos a las seis de la mañana."),
+  item("listening", 4, "listen", "Listen, then type what you heard", "el viento es muy fuerte en la cumbre", "El viento es muy fuerte en la cumbre."),
+  item("speaking", 1, "speak", "Say aloud: hello, good morning", "hola buenos dias"),
+  item("speaking", 2, "speak", "Say aloud: I need help, please", "necesito ayuda por favor"),
+  item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
+  item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
+];
+export const CALIBRATOR_LENGTH = 20;
+const VISIT_ORDER = ["grammar", "listening", "speaking",
+  "travel", "mountain", "medical", "altitude", "transport", "lodging", "food", "slang"];
+
+export function startCalibrator() {
+  return {
+    asked: 0, used: [],
+    theta: Object.fromEntries(DOMAINS.map((d) => [d, 0])),
+    counts: Object.fromEntries(DOMAINS.map((d) => [d, 0])),
+    target: Object.fromEntries(DOMAINS.map((d) => [d, 2])),
+    areaTheta: Object.fromEntries(AREAS.map((a) => [a, 0])),
+    areaCounts: Object.fromEntries(AREAS.map((a) => [a, 0])),
+  };
+}
+
+// Next adaptive item, or null when the placement is complete.
+export function nextCalibratorItem(state, bank = CALIBRATOR_BANK) {
+  if (state.asked >= CALIBRATOR_LENGTH) return null;
+  const domain = VISIT_ORDER
+    .filter((d) => bank.some((it, i) => it.domain === d && !state.used.includes(i)))
+    .sort((a, b) => state.counts[a] - state.counts[b]
+      || VISIT_ORDER.indexOf(a) - VISIT_ORDER.indexOf(b))[0];
+  if (!domain) return null;
+  const candidates = bank.map((it, i) => ({ it, i }))
+    .filter(({ it, i }) => it.domain === domain && !state.used.includes(i))
+    .sort((x, y) => Math.abs(x.it.difficulty - state.target[domain])
+      - Math.abs(y.it.difficulty - state.target[domain]));
+  return { ...candidates[0].it, index: candidates[0].i };
+}
+
+export const checkCalibratorAnswer = (it, attempt) => {
+  const a = normalizeText(attempt);
+  if (!a) return false;
+  const t = normalizeText(it.answer);
+  return a === t || (t.includes(a) && a.length >= 4) || a.includes(t);
+};
+
+export function answerCalibrator(state, it, correct) {
+  const s = structuredClone(state);
+  const b = (it.difficulty - 2.5) * 0.9;
+  const expected = 1 / (1 + Math.exp(-(s.theta[it.domain] - b)));
+  s.theta[it.domain] += 0.9 * ((correct ? 1 : 0) - expected);
+  s.counts[it.domain] += 1;
+  // Area ability from the same answer, damped (reading_writing sees many
+  // items; a smaller step keeps its theta on the same scale).
+  const area = it.area || KIND_AREA[it.kind] || "reading_writing";
+  if (s.areaTheta) {
+    const expA = 1 / (1 + Math.exp(-(s.areaTheta[area] - b)));
+    s.areaTheta[area] += 0.45 * ((correct ? 1 : 0) - expA);
+    s.areaCounts[area] += 1;
+  }
+  s.asked += 1;
+  s.used.push(it.index);
+  s.target[it.domain] = Math.min(4, Math.max(1,
+    s.target[it.domain] + (correct ? 1 : -1)));
+  return s;
+}
+
+// Placement result → profile. Unasked domains (bank gaps) inherit the mean
+// vocab θ discounted by 0.3; evidence resets to the items actually answered.
+export function profileFromCalibrator(state, now = Date.now()) {
+  const p = emptyProfile(now);
+  p.calibratedAt = now;
+  const vocab = DOMAINS.filter((d) => !["grammar", "listening", "speaking"].includes(d));
+  const meanVocab = vocab.reduce((sum, d) => sum + state.theta[d], 0) / vocab.length;
+  const toScore = (theta) => Math.round(Math.min(100, Math.max(0, 50 + 25 * theta)));
+  for (const d of DOMAINS) {
+    const theta = state.counts[d] ? state.theta[d] : meanVocab - 0.3;
+    p.domains[d] = { peak: toScore(theta), lastUsedAt: now, evidence: state.counts[d] };
+  }
+  // Area levels from area-tagged items; fall back to the matching domain
+  // theta for calibrator states saved before area tagging.
+  const fallback = { reading_writing: meanVocab,
+    hearing: state.theta.listening, speaking: state.theta.speaking };
+  for (const a of AREAS) {
+    const theta = state.areaCounts?.[a] ? state.areaTheta[a] : fallback[a];
+    p.areas[a] = { peak: toScore(theta), lastUsedAt: now,
+      evidence: state.areaCounts?.[a] || 0 };
+  }
+  return p;
+}

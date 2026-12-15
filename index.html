@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<title>Español de Montaña — Travel Spanish</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>🏔️ Español de Montaña</h1>
+  <p id="net-status" class="muted">Offline-first · works without signal</p>
+  <nav>
+    <button data-view="review" class="tab active">Review</button>
+    <button data-view="browse" class="tab">Browse</button>
+    <button data-view="grammar" class="tab">Grammar</button>
+    <button data-view="stats" class="tab">Profile</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-review">
+    <div class="row">
+      <label>Country focus
+        <select id="country-filter" aria-label="Country focus">
+          <option value="all">All countries</option>
+          <option value="EC">🇪🇨 Ecuador (+ general)</option>
+          <option value="CL">🇨🇱 Chile (+ general)</option>
+          <option value="AR">🇦🇷 Argentina (+ general)</option>
+          <option value="general">General only</option>
+        </select>
+      </label>
+      <label>Speech speed
+        <select class="tts-rate" aria-label="Speech speed">
+          <option value="0.6">Slow 0.60×</option>
+          <option value="0.75">Careful 0.75×</option>
+          <option value="0.9">Natural− 0.90×</option>
+          <option value="1">Native 1.00×</option>
+        </select>
+      </label>
+      <label><input type="checkbox" class="tts-auto"> Auto-advance speed as hearing improves</label>
+    </div>
+    <p class="muted">Three areas — Reading+Writing, Hearing, Speaking. New
+    cards start at recognition-select, then written English → written
+    Spanish → spoken Spanish; harder prompt→response combos (hear→speak, no
+    text) and faster speech unlock as cards mature. Speed never exceeds
+    native; young cards are spoken slower than your setting. Familiar
+    cards stay in the mix at harder modes — mature cards re-enter before
+    they're due as stretch reps, mostly pure generation (no options, no
+    text to lean on); a hint moves a rep back toward aided recall and
+    earns a little less interval.</p>
+    <p id="queue-info" class="muted"></p>
+    <article id="card" class="card">
+      <p><span id="card-category" class="badge"></span> <span id="card-country" class="badge"></span> <span id="card-format" class="badge"></span> <span id="card-area" class="badge"></span> <span id="card-mode" class="badge"></span> <span id="card-support" class="badge"></span></p>
+      <p id="card-prompt-label" class="muted"></p>
+      <p id="card-es" class="es"></p>
+      <p id="card-pron" class="muted"></p>
+      <div class="row">
+        <button id="btn-tts">🔊 Listen</button>
+        <button id="btn-mic">🎤 Say it</button>
+      </div>
+      <p id="mic-result" role="status"></p>
+      <div id="select-options" class="row" hidden></div>
+      <div class="row">
+        <button id="btn-hint">💡 Hint</button>
+        <span id="hint-text" class="muted" role="status"></span>
+      </div>
+      <div class="row">
+        <span class="muted">Mode:</span>
+        <button id="btn-easier">⬇ Easier</button>
+        <button id="btn-harder">⬆ Harder</button>
+      </div>
+      <label class="attempt">Generate it first — type your answer before revealing
+        <input id="attempt" type="text" autocomplete="off" autocapitalize="off"
+               placeholder="Your attempt (saying it aloud counts too)">
+      </label>
+      <div class="row" id="confidence" aria-label="How confident are you?">
+        <span class="muted">Confidence:</span>
+        <button data-conf="1">Guessing</button>
+        <button data-conf="2">Fairly sure</button>
+        <button data-conf="3">Certain</button>
+      </div>
+      <button id="btn-reveal" class="primary">Reveal answer</button>
+      <div id="answer" hidden>
+        <p id="attempt-feedback" role="status"></p>
+        <p id="card-answer-es" class="es"></p>
+        <p id="card-en" class="en"></p>
+        <p id="card-example" class="muted"></p>
+        <p id="card-note" class="note"></p>
+        <label class="attempt"><span id="elaboration-prompt"></span>
+          <textarea id="elaboration" rows="2"
+            placeholder="Your association / own sentence (saved with this card)"></textarea>
+        </label>
+        <div class="grades">
+          <button data-grade="again">Again</button>
+          <button data-grade="hard">Hard</button>
+          <button data-grade="good">Good</button>
+          <button data-grade="easy">Easy</button>
+        </div>
+      </div>
+    </article>
+    <div id="review-done" hidden>
+      <p>✅ Session done. Reflection (30 seconds): what felt hardest, and what
+      will you actually say out loud today? Feeling fluent ≠ being fluent —
+      the mixed, effortful reps are the ones that stick.</p>
+      <p id="calibration-summary" class="muted"></p>
+    </div>
+  </section>
+
+  <section id="view-browse" hidden>
+    <div class="row">
+      <input id="search" type="search" placeholder="Search Spanish or English…" aria-label="Search deck">
+      <select id="category-filter" aria-label="Category"><option value="">All categories</option></select>
+      <select id="browse-country" aria-label="Country">
+        <option value="all">All countries</option>
+        <option value="EC">🇪🇨 Ecuador (+ general)</option>
+        <option value="CL">🇨🇱 Chile (+ general)</option>
+        <option value="AR">🇦🇷 Argentina (+ general)</option>
+        <option value="general">General only</option>
+      </select>
+    </div>
+    <p id="browse-count" class="muted"></p>
+    <ul id="deck-list"></ul>
+  </section>
+
+  <section id="view-grammar" hidden>
+    <h2>Grammar for the trip</h2>
+    <p id="address-notes" class="muted"></p>
+    <div id="tense-notes"></div>
+    <div class="row">
+      <label>Verb <select id="grammar-verb" aria-label="Verb"></select></label>
+    </div>
+    <div id="grammar-tables"></div>
+    <p class="muted">Conjugation drills are mixed into Review sessions like
+    vocab cards (vos drills only appear under Argentina / All). Accents
+    count: <em>habla</em> ≠ <em>hablá</em>.</p>
+  </section>
+
+  <section id="view-stats" hidden>
+    <div id="stats-grid" class="stats"></div>
+    <h2>Proficiency by area</h2>
+    <p class="muted">Reading+Writing decays with a ~45-day half-life;
+    Hearing and Speaking ~30 days (same 35% retained-core floor). Drills
+    feed the area(s) their prompt→response combo exercises; hear→speak
+    feeds both Hearing and Speaking.</p>
+    <div id="profile-areas"></div>
+    <div class="row">
+      <label>Speech speed
+        <select class="tts-rate" aria-label="Speech speed">
+          <option value="0.6">Slow 0.60×</option>
+          <option value="0.75">Careful 0.75×</option>
+          <option value="0.9">Natural− 0.90×</option>
+          <option value="1">Native 1.00×</option>
+        </select>
+      </label>
+      <label><input type="checkbox" class="tts-auto"> Auto-advance as hearing improves</label>
+    </div>
+    <p id="tts-effective" class="muted" role="status"></p>
+    <h2>Proficiency by domain</h2>
+    <p class="muted">Scores decay when a domain goes unused (vocab halves its
+    excess over a 35% retained core in ~45 days; grammar ~60; listening and
+    speaking ~30). Practice resets the clock. Bands are a study guide, not
+    a certification.</p>
+    <p id="profile-msg" class="muted" role="status"></p>
+    <div id="profile-domains"></div>
+    <div class="row">
+      <button id="btn-calibrate" class="primary">🎯 Run placement (~20 items)</button>
+    </div>
+    <article id="calibrator" class="card" hidden>
+      <p id="cal-progress" class="muted"></p>
+      <p id="cal-prompt" class="en"></p>
+      <div class="row"><button id="btn-cal-listen" hidden>🔊 Play it</button></div>
+      <label class="attempt">Your answer
+        <input id="cal-attempt" type="text" autocomplete="off" autocapitalize="off">
+      </label>
+      <p id="cal-feedback" role="status"></p>
+      <div class="row">
+        <button id="btn-cal-check" class="primary">Check</button>
+        <button id="btn-cal-next" hidden>Next</button>
+      </div>
+    </article>
+    <h2>Trip lessons</h2>
+    <p class="muted">Rule-based plan from your itinerary (Ecuador Dec 17 →
+    Chile/Argentina → Portillo): activity vocab, country slang near arrival,
+    grammar arc, weakest domain riding along. Tap Study to run that lesson.</p>
+    <div id="lessons"></div>
+    <h2>Backup</h2>
+    <div class="row">
+      <button id="btn-export">⬇ Export progress (JSON)</button>
+      <label class="button">⬆ Import progress <input id="file-import" type="file" accept="application/json,.json" hidden></label>
+    </div>
+    <p id="backup-msg" role="status"></p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

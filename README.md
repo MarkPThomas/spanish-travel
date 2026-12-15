@@ -1,0 +1,81 @@
+# Español de Montaña — Travel Spanish PWA
+
+Offline-first Spanish flashcards for Mark's Ecuador / Argentina / Chile
+mountaineering trip (Dec 2026 – Jan 2027). Vanilla JS, **no build step, no CDN** —
+every asset is local, so it works with zero signal in the mountains.
+
+## Run it
+
+```sh
+npm run serve          # python3 -m http.server 8000
+# open http://localhost:8000  (service workers need http(s) or localhost)
+npm test               # node --test tests/*.test.js
+```
+
+On the Samsung phone: serve/host the folder over HTTPS (or sideload later),
+open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully offline.
+
+## What's here
+
+| File | Role |
+|---|---|
+| `index.html` / `styles.css` / `app.js` | UI: Review, Browse/Search, Grammar, Profile |
+| `deck.js` + `regional.js` | 300 vocab cards: 210 general (30 each travel/mountain/medical/altitude/transport/lodging/food; soroche→EC, puna→AR) + 90 country slang/lingo (30 each EC/CL/AR) with usage/register notes. Every card country-tagged general/EC/CL/AR |
+| `grammar.js` | Present/preterite/imperfect/ir+a future/commands, tú/vos/usted, regulars + ser/estar/ir/tener/querer/poder; 93 conjugation drill cards (vos = AR-tagged) in the same SRS/interleaving |
+| `profile.js` | Per-domain proficiency (8 vocab + grammar/listening/speaking) **and** per-area proficiency (Reading+Writing / Hearing / Speaking), exponential decay to a 35% floor (half-lives 45/60/30 d domains; 45/30/30 d areas), ~20-item adaptive placement calibrator with area-tagged items setting both |
+| `itinerary.js` + `AI-LESSONS.md` | Rule-based daily lesson assembler from itinerary legs (activity vocab, slang near arrival, grammar arc, weakest domain); AI pack generation design + guardrails |
+| `srs.js` | SM-2 lite, pure module (Again/Hard/Good/Easy; ease 1.3–2.8; Again relearns in ~10 min, then expanding intervals 1 d → 6 d → ease-scaled); per-card persisted stage/peakStage (lapse demotes one step), mode history, stretch-practice grading (success leaves schedule untouched) |
+| `modality.js` | Three-area modality matrix (11 prompt→response formats, tiers 1–4, prompt channels written/audio × ES/EN), response-mode ladder (recognition-select → written EN → written ES → spoken ES) with manual easier/harder override, mode-weighted SRS grades, SRS-stage difficulty ladder + proficiency unlock, TTS rate progression (stage offsets, auto-advance) |
+| `learn.js` | Make It Stick mechanics, pure module: interleaving (category + modality + aided/pure), three-bucket session composition (due : new : mature-stretch ≈ 3:1:1, mature not-due cards re-enter at tier 3–4 pure modes), stage-weighted format rotation, hints (first letter → shape → context, grade-discounted), cloze, generation check, calibration |
+| `LESSON-PLAN.md` | Principles → features, 10–15 min session structure, weekly trip rhythm, drill vs. mixed |
+| `store.js` | Progress in IndexedDB → localStorage → memory fallback; JSON export/import |
+| `speech.js` | Web Speech TTS (Spanish voice) at adjustable rate — Slow 0.60× / Careful 0.75× / Natural− 0.90× / Native 1.00×, clamped, never above native — + SpeechRecognition (`es-ES`) pronunciation check; graceful fallback where unsupported |
+| `sw.js` / `manifest.webmanifest` | Offline precache + installable PWA |
+
+Features (Make It Stick design — see LESSON-PLAN.md): interleaved sessions
+(categories mixed, no same-category runs; due + new + mature-stretch
+buckets spread through one queue so familiar cards stay in the mix at
+harder, mostly pure-generation modes instead of disappearing until due;
+aided-recall vs pure-generation badge per card, 💡 hints that discount
+the grade), rotating retrieval
+formats per card across three areas (Reading+Writing / Hearing /
+Speaking): recognition-select (multiple choice) → written English →
+written Spanish → spoken Spanish, delivered via written/audio prompts
+in either language (read→write, cloze, hear→type, read→speak, EN→ES
+production, hear→meaning, hear-English→write/speak Spanish, and
+hardest hear→speak with no
+text — unlocked easy→hard as each card's SRS stage rises (strong area
+unlocks a tier early, lapse demotes; current mode shown, ⬇/⬆ override;
+harder-mode success earns longer intervals, easy-mode failure costs
+more ease), TTS speed adjustable 0.6–1.0×
+with optional auto-advance as Hearing improves and slower speech for
+young cards, generation-first typed attempt checked on reveal, confidence tap
+before reveal with calibration tracking, per-card elaboration note with
+rotating relate-it prompts, failed cards re-queued later in the session,
+session-end reflection + calibration summary, country-focus filter
+(EC/CL/AR + general) respected by sessions and browse, grammar reference
+tables, decayed domain+area proficiency profile + placement calibrator, itinerary
+trip lessons, 🔊 TTS, 🎤 mic pronunciation check, progress stats,
+deck browse/search, export/import JSON (progress + profile + settings).
+
+Notes:
+- Speech recognition on Android Chrome generally needs network; the UI says so
+  and falls back to listen-and-repeat. TTS depends on an installed Spanish voice.
+- Food deck deliberately avoids beans/tomatoes.
+- Regional traps flagged on-card: *colectivo* = shared taxi (CL) vs bus
+  (AR); *ahorita* is elastic; *boludo/huevón* recognition-only.
+
+## Roadmap
+
+1. **Vocab (now)** — seed deck + SRS review loop; grow deck from trip encounters
+   (add-card UI, per-category new-card limits, leech handling).
+2. **Phrases** — sentence-pattern drills (¿Dónde está…? / Quiero… / Me duele…);
+   grammar drills + usted/vos shipped, patterns still to add.
+3. **Listening** — dictation + adjustable speed shipped (modality matrix);
+   next: number & price listening (altitudes, times, money).
+4. **Speaking** — hear→speak shadowing shipped; next: mic-check everywhere,
+   scenario role-plays: refugio check-in,
+   bus station, pharmacy, guide briefing, altitude-symptom report.
+5. **Sync (later)** — offline-first, sync-when-online: progress is already a
+   single JSON-able object (`store.js`), so a backend only needs last-write-wins
+   per card keyed by `lastReviewed`. No repo/backend created yet — pending Mark's call.

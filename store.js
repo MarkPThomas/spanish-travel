@@ -1,0 +1,74 @@
+// Progress storage: IndexedDB, falling back to localStorage, then memory.
+// Progress shape: { [cardId]: srsState }; profile shape: see profile.js.
+const DB_NAME = "spanish-app", STORE = "kv", KEY = "progress-v1",
+  PROFILE_KEY = "profile-v1", SETTINGS_KEY = "settings-v1";
+const memory = {};
+
+function idb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return reject(new Error("no-indexeddb"));
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(key = KEY) {
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE).objectStore(STORE).get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbPut(value, key = KEY) {
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(value, key);
+    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function loadKey(key) {
+  try { const v = await idbGet(key); if (v) return v; } catch { /* fall through */ }
+  try { const v = localStorage.getItem(key); if (v) return JSON.parse(v); } catch { /* fall through */ }
+  return memory[key] || null;
+}
+async function saveKey(key, value) {
+  memory[key] = value;
+  try { await idbPut(value, key); return "indexeddb"; } catch { /* fall through */ }
+  try { localStorage.setItem(key, JSON.stringify(value)); return "localstorage"; } catch { return "memory"; }
+}
+
+export const loadProgress = async () => (await loadKey(KEY)) || {};
+export const saveProgress = (progress) => saveKey(KEY, progress);
+export const loadProfile = () => loadKey(PROFILE_KEY);
+export const saveProfile = (profile) => saveKey(PROFILE_KEY, profile);
+// Settings: {ttsRate, autoAdvance} — normalized/clamped in modality.js.
+export const loadSettings = () => loadKey(SETTINGS_KEY);
+export const saveSettings = (settings) => saveKey(SETTINGS_KEY, settings);
+
+export function exportJSON(progress, profile = null, settings = null) {
+  return JSON.stringify({ app: "spanish-app", version: 3, exportedAt: new Date().toISOString(), progress, profile, settings }, null, 2);
+}
+
+export function importJSON(text) {
+  const data = JSON.parse(text);
+  const progress = data && data.progress ? data.progress : data;
+  if (!progress || typeof progress !== "object" || Array.isArray(progress))
+    throw new Error("invalid progress file");
+  for (const [id, st] of Object.entries(progress)) {
+    if (!st || typeof st !== "object" || typeof st.due !== "number" || typeof st.ease !== "number")
+      throw new Error(`invalid state for ${id}`);
+  }
+  return progress;
+}
+
+// v1 files have no profile; v2 adds profile; v3 adds settings (TTS rate).
+export function importBackup(text) {
+  const data = JSON.parse(text);
+  return { progress: importJSON(text),
+    profile: data && data.profile ? data.profile : null,
+    settings: data && data.settings ? data.settings : null };
+}
