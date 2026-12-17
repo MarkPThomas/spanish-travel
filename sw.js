@@ -1,11 +1,15 @@
-// Offline-first: precache the app shell, cache-first at runtime.
-const CACHE = "spanish-app-v6";
+// Offline-first: precache the app shell; network-first at runtime so a
+// refresh always gets the latest preview, cache is the offline fallback.
+// (Cache-first stranded the altitude app on stale shells, Dec 17 2026.)
+const CACHE = "spanish-app-v7";
 const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
-  "profile.js", "itinerary.js", "dialect.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
+  "profile.js", "itinerary.js", "dialect.js", "passage.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(ASSETS.map((a) => new Request(a, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
@@ -14,11 +18,18 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  const url = new URL(e.request.url);
+  // Never intercept extension or cross-origin requests: Cache.put rejects
+  // unsupported schemes (chrome-extension) as uncaught rejections.
+  if (!/^https?:$/.test(url.protocol) || url.origin !== self.location.origin) return;
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+    fetch(e.request, { cache: "no-cache" }).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+      }
       return res;
-    }).catch(() => caches.match("index.html")))
+    }).catch(() => caches.match(e.request)
+      .then((hit) => hit || caches.match("index.html")))
   );
 });

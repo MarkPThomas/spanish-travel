@@ -54,3 +54,19 @@ table.conj th,table.conj td{border:1px solid var(--line);padding:6px 10px;text-a
  .chip-ar{background:#172554;color:#bfdbfe}}
 #dialect-settings label{font-size:.9rem;color:var(--muted)}
 #dialect-share{vertical-align:middle}
+/* Passage verb layer: verbs read as marked text, not chrome buttons. */
+.passage{font-size:1.25rem;line-height:1.7}
+.passage-verb{font:inherit;padding:2px 4px;min-height:0;border:0;border-radius:6px;
+ background:transparent;color:#b91c1c;font-weight:700;
+ text-decoration:underline double;text-underline-offset:4px}
+.passage-verb:active{transform:none;background:#fee2e2}
+@media (prefers-color-scheme:dark){.passage-verb{color:#fca5a5}
+ .passage-verb:active{background:#450a0a}}
+#verb-dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);
+ color:var(--ink);max-width:min(92vw,480px);padding:20px}
+#verb-dialog::backdrop{background:rgb(0 0 0/.45)}
+#verb-dialog h3{margin:0 0 8px}
+table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
+ background:#e7efe9;font-weight:700}
+@media (prefers-color-scheme:dark){
+ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{background:#243028}}

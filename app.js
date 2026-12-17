@@ -1,6 +1,8 @@
 import { DECK, CATEGORIES } from "./deck.js";
 import { GRAMMAR_CARDS, VERB_LIST, TENSES, TENSE_LABELS, TENSE_NOTES,
   ADDRESS_NOTES, PERSON_LABELS, paradigm, checkConjugation } from "./grammar.js";
+import { MIDNIGHT_PASSAGE, PASSAGE_SEGMENTS, analysisById,
+  paradigmRows } from "./passage.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
   dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
@@ -404,6 +406,42 @@ function renderGrammar() {
 }
 verbSelect.addEventListener("change", renderGrammar);
 
+// Passage verb layer: curated midnight-arrival passage, each verb tappable
+// into its conjugation dialogue (infinitive, form, why, paradigm with the
+// passage form highlighted). Data/analyses live in passage.js.
+function renderPassage() {
+  $("#passage-text").innerHTML = PASSAGE_SEGMENTS.map((seg) => seg.verb
+    ? `<button type="button" class="passage-verb" data-verb="${seg.verb}"` +
+      ` aria-haspopup="dialog">${seg.text}</button>`
+    : seg.text).join("");
+  $("#passage-translation").textContent = MIDNIGHT_PASSAGE.translation;
+}
+function openVerbDialogue(id) {
+  const a = analysisById(id);
+  $("#verb-dialog-title").textContent =
+    `${a.surface} — ${a.infinitive} (${a.gloss})`;
+  $("#verb-dialog-form").textContent = a.form;
+  $("#verb-dialog-construction").textContent = a.construction;
+  $("#verb-dialog-why").textContent = a.why;
+  $("#verb-dialog-paradigm").innerHTML =
+    `<table class="conj">${paradigmRows(a).map((row) =>
+      `<tr${row.highlighted ? ' class="paradigm-hit"' : ""}>` +
+      `<th>${row.label}</th><td>${row.form}</td></tr>`).join("")}</table>`;
+  $("#verb-dialog-note").textContent = a.paradigmNote;
+  const dlg = $("#verb-dialog");
+  if (typeof dlg.showModal === "function") dlg.showModal();
+  else dlg.setAttribute("open", "");
+}
+$("#passage-text").addEventListener("click", (e) => {
+  const btn = e.target.closest(".passage-verb");
+  if (btn) openVerbDialogue(btn.dataset.verb);
+});
+$("#verb-dialog-close").addEventListener("click", () => {
+  const dlg = $("#verb-dialog");
+  if (typeof dlg.close === "function") dlg.close();
+  else dlg.removeAttribute("open");
+});
+
 // Profile: stats, decayed domain levels, calibrator, trip lessons, backup
 function renderStats() {
   const s = stats(ALL_CARDS, progress);
@@ -527,7 +565,7 @@ $("#file-import").addEventListener("change", async (e) => {
   settings = { ...normalizeSettings(savedSettings),
     dialect: normalizeDialectSettings(savedSettings?.dialect) };
   syncRateControls(); syncDialectControls();
-  setNet(); renderBrowse(); renderGrammar(); startSession();
+  setNet(); renderBrowse(); renderGrammar(); renderPassage(); startSession();
   if (needsRecalibration(profile))
     $("#queue-info").textContent += " · Tip: run the placement in Profile to set your levels.";
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
