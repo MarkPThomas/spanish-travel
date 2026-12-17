@@ -69,7 +69,7 @@ test("paradigm rows: regular -ar, irregulars, one highlight", () => {
   }
 });
 
-test("UI wiring: passage + dialogue in Grammar, SW v7 precaches passage.js", () => {
+test("UI wiring: passage + dialogue in Grammar, SW v8 precaches passage.js", () => {
   const html = read("index.html"), app = read("app.js"), sw = read("sw.js");
   for (const id of ["passage-text", "passage-translation", "verb-dialog",
     "verb-dialog-title", "verb-dialog-paradigm", "verb-dialog-close"])
@@ -78,7 +78,7 @@ test("UI wiring: passage + dialogue in Grammar, SW v7 precaches passage.js", () 
   assert.match(app, /from "\.\/passage\.js"/);
   assert.match(app, /renderPassage\(\); startSession/);
   assert.match(app, /openVerbDialogue\(btn\.dataset\.verb\)/);
-  assert.match(sw, /spanish-app-v7/);
+  assert.match(sw, /spanish-app-v8/);
   assert.ok(sw.includes('"passage.js"'));
   assert.match(sw, /network-first/);
   assert.match(sw, /chrome-extension|unsupported schemes/);

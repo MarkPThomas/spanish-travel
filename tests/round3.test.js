@@ -16,7 +16,7 @@ const ALL = [...DECK, ...GRAMMAR_CARDS];
 
 // --- Country-tagged vocab ---------------------------------------------------
 test("country counts: 90 regional added, soroche/puna retagged", () => {
-  assert.deepEqual(countryCounts(DECK), { general: 208, EC: 31, CL: 30, AR: 31 });
+  assert.deepEqual(countryCounts(DECK), { general: 328, EC: 31, CL: 30, AR: 31 });
   const slang = DECK.filter((c) => c.category === "slang");
   assert.equal(slang.length, 90);
   for (const c of slang) assert.ok(c.note.length > 10, `${c.id} needs register note`);
@@ -172,7 +172,7 @@ test("calibrator: 20 items, all domains covered, adaptive difficulty", () => {
   const wrong = runCalibrator(() => false);
   const wrongGrammar = wrong.items.filter((i) => i.domain === "grammar");
   assert.ok(wrongGrammar[1].difficulty < wrongGrammar[0].difficulty);
-  assert.equal(CALIBRATOR_BANK.length, 44);
+  assert.equal(CALIBRATOR_BANK.length, 60);
 });
 
 test("calibrator scoring: all-correct > mixed > all-wrong; sets profile", () => {

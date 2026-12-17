@@ -11,7 +11,7 @@ mixing, generating — lasts longer than learning that feels fluent
 |---|---|---|
 | **Retrieval practice** | Pulling an answer from memory beats rereading it; every recall strengthens the route | Every card demands an answer before reveal; failed cards return later in the same session for another retrieval, not a reread |
 | **Spaced practice** | Same total time, spread out, with expanding gaps; forgetting a little between reps is good | SM-2 lite schedule: ~10 min → 1 d → 6 d → ease-scaled expanding intervals (weeks, then months). Cramming a category in one sitting is deliberately impossible |
-| **Interleaving** | Mixing problem types/categories feels worse, performs better; forces choosing *which* knowledge applies | Session queue mixes all 7 categories (no same-category runs when avoidable) and mixes new cards through due cards instead of a new-card block |
+| **Interleaving** | Mixing problem types/categories feels worse, performs better; forces choosing *which* knowledge applies | Session queue mixes all 12 categories (no same-category runs when avoidable) and mixes new cards through due cards instead of a new-card block |
 | **Varied practice** | Same material, different formats/contexts → flexible, transferable knowledge | Each card rotates through the modality matrix (below) across reviews as it matures. Consecutive cards differ in format and area where the unlocked pool allows |
 | **Generation** | Trying to produce an answer before being shown it — even wrong — primes learning | Type/say your attempt first (input on every card); reveal then compares. A wrong guess followed by feedback beats passive reveal |
 | **Elaboration** | Relating new material to what you know, in your own words, builds retrieval routes | Per-card note field with rotating prompts (association, own trip sentence, pictured situation, link to another card), saved and reshown on return |
@@ -91,7 +91,7 @@ Rule of thumb: drill to *acquire* a performance for today, mix and space to
   tú/vos/usted, ser/estar/ir/tener/querer/poder. Conjugation drills ride
   the same interleaved SRS queue as vocab (vos drills only under
   Argentina); accents count. Reference tables in the Grammar tab.
-- **Proficiency profile**: per-domain scores (8 vocab domains, grammar,
+- **Proficiency profile**: per-domain scores (12 vocab domains, grammar,
   listening, speaking) from graded performance. Unused domains decay:
   `floor + (peak − floor)·2^(−days/half-life)`, floor = 35% of peak,
   half-life 45 d vocab / 60 d grammar / 30 d listening+speaking. Practice

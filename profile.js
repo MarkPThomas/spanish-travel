@@ -15,7 +15,7 @@
  */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
-// Domains: the 8 vocab categories (travel…food, slang) + grammar +
+// Domains: the 12 vocab categories (travel…dates, slang) + grammar +
 // listening + speaking. Each domain holds a 0–100 score.
 //
 // DECAY MODEL (documented, deliberately simple):
@@ -37,7 +37,8 @@ export { AREAS, AREA_LABELS };
 /** @type {string[]} */
 export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
-  "food", "slang", "grammar", "listening", "speaking",
+  "food", "colors", "counting", "weather", "dates",
+  "slang", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
@@ -66,7 +67,7 @@ export function emptyProfile(now = Date.now()) {
   return {
     version: 2, calibratedAt: null,
     domains: Object.fromEntries(DOMAINS.map((d) => [d, emptyEntry()])),
-    // Three modality areas, tracked alongside the 11 domains.
+    // Three modality areas, tracked alongside the 15 domains.
     areas: Object.fromEntries(AREAS.map((a) => [a, emptyEntry()])),
     createdAt: now,
   };
@@ -80,9 +81,18 @@ export function emptyProfile(now = Date.now()) {
 export function ensureAreas(profile, now = Date.now()) {
   const p = structuredClone(profile || emptyProfile(now));
   if (!p.domains) p.domains = emptyProfile(now).domains;
+  // Backfill domains added after the profile was saved (e.g. the Dec 17
+  // topical sets) so summaries/grading never see a missing key.
+  for (const d of DOMAINS) if (!p.domains[d]) p.domains[d] = emptyEntry();
   if (p.areas && AREAS.every((a) => p.areas[a])) return p;
   const rw = DOMAINS.filter((d) => d !== "listening" && d !== "speaking");
-  const mean = (ds) => ds.reduce((sum, d) => sum + (p.domains[d]?.peak || 0), 0) / ds.length;
+  // Mean over domains with evidence only: a newly added empty domain must
+  // not drag a migrated profile's reading_writing level toward zero.
+  const mean = (ds) => {
+    const seen = ds.filter((d) => (p.domains[d]?.evidence || 0) > 0);
+    const use = seen.length ? seen : ds;
+    return use.reduce((sum, d) => sum + (p.domains[d]?.peak || 0), 0) / use.length;
+  };
   const latest = (ds) => Math.max(0, ...ds.map((d) => p.domains[d]?.lastUsedAt || 0)) || null;
   const evidence = (ds) => ds.reduce((sum, d) => sum + (p.domains[d]?.evidence || 0), 0);
   p.areas = {
@@ -213,7 +223,7 @@ export const needsRecalibration = (profile, now = Date.now(), gapDays = 21) =>
   !profile?.calibratedAt || (now - profile.calibratedAt) / DAY >= gapDays;
 
 // --- Calibrator -------------------------------------------------------------
-// ~20 adaptive items across all 11 domains. Per domain an ability θ starts
+// ~20 adaptive items across all 15 domains. Per domain an ability θ starts
 // at 0; item difficulty 1–4 maps to b = (d − 2.5)·0.9; after each answer
 // θ += 0.9·(correct − P(correct)) (Elo/logistic update) and the next item
 // in that domain steps difficulty up on success, down on failure.
@@ -258,6 +268,22 @@ export const CALIBRATOR_BANK = [
   item("food", 2, "type", "Say in Spanish: the check, please", "la cuenta por favor"),
   item("food", 3, "type", "Say in Spanish: I'm hungry", "tengo hambre"),
   item("food", 4, "type", "Say in Spanish: without tomato, please", "sin tomate por favor"),
+  item("colors", 1, "type", "Say in Spanish: red", "rojo"),
+  item("colors", 2, "type", "Say in Spanish: the blue sky", "el cielo azul"),
+  item("colors", 3, "type", "Say in Spanish: a yellow tent", "una tienda amarilla"),
+  item("colors", 4, "type", "Say in Spanish: what color is your jacket?", "de que color es tu chaqueta"),
+  item("counting", 1, "type", "Say in Spanish: five", "cinco"),
+  item("counting", 2, "type", "Say in Spanish: fifteen", "quince"),
+  item("counting", 3, "type", "Say in Spanish: twenty-one", "veintiuno"),
+  item("counting", 4, "type", "Say in Spanish: five thousand meters", "cinco mil metros"),
+  item("weather", 1, "type", "Say in Spanish: it's sunny", "hace sol"),
+  item("weather", 2, "type", "Say in Spanish: it's raining", "esta lloviendo"),
+  item("weather", 3, "type", "Say in Spanish: the fog", "la niebla"),
+  item("weather", 4, "type", "Say in Spanish: it's going to snow tonight", "va a nevar esta noche"),
+  item("dates", 1, "type", "Say in Spanish: Monday", "lunes"),
+  item("dates", 2, "type", "Say in Spanish: January", "enero"),
+  item("dates", 3, "type", "Say in Spanish: the weekend", "el fin de semana"),
+  item("dates", 4, "type", "Say in Spanish: what's today's date?", "que fecha es hoy"),
   item("slang", 1, "type", "In Ecuador, 'chévere' means… (one English word)", "great"),
   item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
   item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
@@ -278,7 +304,8 @@ export const CALIBRATOR_BANK = [
 export const CALIBRATOR_LENGTH = 20;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
-  "travel", "mountain", "medical", "altitude", "transport", "lodging", "food", "slang"];
+  "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
+  "colors", "counting", "weather", "dates", "slang"];
 
 /** @returns {CalibratorState} */
 export function startCalibrator() {

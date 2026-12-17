@@ -29,8 +29,8 @@ import { isDue, isNew } from "./srs.js";
 
 /** @type {Record<string, string[]>} */
 export const ACTIVITY_CATEGORIES = {
-  climb: ["mountain", "altitude", "medical"],
-  hike: ["mountain", "altitude"],
+  climb: ["mountain", "altitude", "medical", "weather"],
+  hike: ["mountain", "altitude", "weather"],
   ski: ["mountain", "transport"],
   bus: ["transport", "travel"],
   flight: ["transport", "travel"],
