@@ -16,7 +16,7 @@ const ALL = [...DECK, ...GRAMMAR_CARDS];
 
 // --- Country-tagged vocab ---------------------------------------------------
 test("country counts: 90 regional added, soroche/puna retagged", () => {
-  assert.deepEqual(countryCounts(DECK), { general: 475, EC: 31, CL: 30, AR: 31 });
+  assert.deepEqual(countryCounts(DECK), { general: 514, EC: 31, CL: 30, AR: 31 });
   const slang = DECK.filter((c) => c.category === "slang");
   assert.equal(slang.length, 90);
   for (const c of slang) assert.ok(c.note.length > 10, `${c.id} needs register note`);

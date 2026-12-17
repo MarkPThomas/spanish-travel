@@ -28,7 +28,7 @@ test("every verb is in exactly one group, matching its regularity+ending", () =>
   assert.throws(() => verbGroupLabel("bailar"), /unknown verb/);
 });
 
-test("UI wiring: grouped index + optgroup selector + group badge, SW v11", () => {
+test("UI wiring: grouped index + optgroup selector + group badge, SW v12", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -37,5 +37,5 @@ test("UI wiring: grouped index + optgroup selector + group badge, SW v11", () =>
   assert.match(app, /<optgroup label="\$\{group\.label\}">/);
   assert.match(app, /data-verb="\$\{v\}"/);
   assert.match(app, /verbGroupLabel\(verb\)/);
-  assert.match(sw, /spanish-app-v11/);
+  assert.match(sw, /spanish-app-v12/);
 });

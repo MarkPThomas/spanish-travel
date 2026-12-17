@@ -16,12 +16,12 @@ const byCat = (cat) => DECK.filter((c) => c.category === cat);
 
 test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
   const sizes = { colors: 30, counting: 35, weather: 31, dates: 33,
-    animals: 31, sports: 30, architecture: 31, mountaineering: 30, food: 33 };
+    animals: 31, sports: 30, architecture: 31, mountaineering: 69, food: 33 };
   for (const cat of [...TOPICS, "food"]) {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 567);
+  assert.equal(DECK.length, 606);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -140,7 +140,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v11/);
+  assert.match(sw, /spanish-app-v12/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
