@@ -8,16 +8,50 @@ import { DOMAINS, domainsForCard, CALIBRATOR_BANK,
 import { ACTIVITY_CATEGORIES } from "../itinerary.js";
 
 // Topical vocab sets (Dec 17, 2026): nouns + verbs by topic.
-// Food was already a topical set; colors/counting/weather/dates are new.
-const TOPICS = ["colors", "counting", "weather", "dates"];
+// Food was already a topical set; colors/counting/weather/dates and
+// animals/sports/architecture/mountaineering are new (Dec 17, 2026).
+const TOPICS = ["colors", "counting", "weather", "dates",
+  "animals", "sports", "architecture", "mountaineering"];
 const byCat = (cat) => DECK.filter((c) => c.category === cat);
 
-test("topical sets: 30 cards each, food included, all in CATEGORIES", () => {
+test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
+  const sizes = { colors: 30, counting: 35, weather: 31, dates: 33,
+    animals: 31, sports: 30, architecture: 31, mountaineering: 30, food: 33 };
   for (const cat of [...TOPICS, "food"]) {
-    assert.equal(byCat(cat).length, 30, `${cat} should have 30 cards`);
+    assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 420);
+  assert.equal(DECK.length, 567);
+});
+
+// Dec 17, 2026 audit: every general category carries common nouns AND
+// at least three explicit infinitive verbs (slang is regional phrases,
+// not a topic set). Verb supplements were appended, never swapped in,
+// so existing card ids/progress are untouched.
+const VERBS = {
+  travel: ["viajar", "llegar", "salir"],
+  mountain: ["caminar", "acampar", "cruzar"],
+  medical: ["toser", "estornudar", "curarse"],
+  altitude: ["aclimatarse", "respirar", "subir", "bajar", "descansar"],
+  transport: ["facturar el equipaje", "alquilar un coche", "conducir"],
+  lodging: ["registrar la entrada", "guardar el equipaje", "pagar con tarjeta"],
+  food: ["comer", "beber", "pedir"],
+  colors: ["pintar", "teñir", "combinar"],
+  counting: ["contar", "sumar", "restar"],
+  weather: ["llover", "nevar", "soplar"],
+  dates: ["empezar", "terminar", "durar"],
+  animals: ["volar", "ladrar", "cazar"],
+  sports: ["ganar", "perder", "correr", "nadar", "esquiar", "entrenar"],
+  architecture: ["construir", "diseñar", "restaurar"],
+  mountaineering: ["escalar", "asegurar", "rapelar", "encordarse"],
+};
+test("audit: every general category has nouns and >=3 common verbs", () => {
+  for (const [cat, verbs] of Object.entries(VERBS)) {
+    const es = byCat(cat).map((c) => c.es);
+    for (const v of verbs) assert.ok(es.includes(v), `${cat} missing verb ${v}`);
+    const nouns = es.filter((w) => /^(el|la|los|las) /.test(w));
+    assert.ok(nouns.length >= 3, `${cat} needs common nouns, has ${nouns.length}`);
+  }
 });
 
 test("topical cards are complete, unique, and general Spanish", () => {
@@ -106,5 +140,35 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v8/);
+  assert.match(sw, /spanish-app-v9/);
+});
+
+test("animals/sports/architecture/mountaineering cover their cores", () => {
+  const es = (cat) => byCat(cat).map((c) => c.es);
+  for (const w of ["el perro", "el gato", "la llama", "el cóndor",
+                   "la mariposa", "las huellas", "volar", "ladrar"])
+    assert.ok(es("animals").includes(w), `animals missing ${w}`);
+  for (const w of ["el deporte", "el fútbol", "ganar", "perder", "correr",
+                   "nadar", "esquiar", "la bicicleta", "entrenar", "la lesión"])
+    assert.ok(es("sports").includes(w), `sports missing ${w}`);
+  for (const w of ["la arquitectura", "la iglesia", "la catedral", "la plaza",
+                   "la torre", "la cúpula", "la fachada", "colonial",
+                   "construir", "el museo"])
+    assert.ok(es("architecture").includes(w), `architecture missing ${w}`);
+  for (const w of ["el montañismo", "escalar", "la escalada en roca",
+                   "asegurar", "el mosquetón", "rapelar", "la fisura",
+                   "la arista", "el largo", "dar la vuelta", "encordarse"])
+    assert.ok(es("mountaineering").includes(w), `mountaineering missing ${w}`);
+  // Mountaineering complements mountain (gear/terrain): no shared es.
+  const mountain = new Set(es("mountain"));
+  for (const w of es("mountaineering"))
+    assert.ok(!mountain.has(w), `${w} duplicated in mountain`);
+});
+
+test("new topics ride along on matching itinerary lessons", () => {
+  assert.ok(ACTIVITY_CATEGORIES.climb.includes("mountaineering"));
+  assert.ok(ACTIVITY_CATEGORIES.hike.includes("mountaineering"));
+  assert.ok(ACTIVITY_CATEGORIES.hike.includes("animals"));
+  assert.ok(ACTIVITY_CATEGORIES.ski.includes("sports"));
+  assert.ok(ACTIVITY_CATEGORIES.city.includes("architecture"));
 });

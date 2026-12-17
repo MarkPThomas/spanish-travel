@@ -29,15 +29,15 @@ import { isDue, isNew } from "./srs.js";
 
 /** @type {Record<string, string[]>} */
 export const ACTIVITY_CATEGORIES = {
-  climb: ["mountain", "altitude", "medical", "weather"],
-  hike: ["mountain", "altitude", "weather"],
-  ski: ["mountain", "transport"],
+  climb: ["mountain", "mountaineering", "altitude", "medical", "weather"],
+  hike: ["mountain", "mountaineering", "altitude", "weather", "animals"],
+  ski: ["mountain", "sports", "transport"],
   bus: ["transport", "travel"],
   flight: ["transport", "travel"],
   drive: ["transport", "travel"],
   hotel: ["lodging", "food"],
   refugio: ["lodging", "mountain", "food"],
-  city: ["travel", "food", "transport"],
+  city: ["travel", "food", "transport", "architecture"],
   market: ["food", "travel"],
   food: ["food"],
   pharmacy: ["medical", "travel"],

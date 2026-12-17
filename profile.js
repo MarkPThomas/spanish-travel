@@ -15,7 +15,7 @@
  */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
-// Domains: the 12 vocab categories (travel…dates, slang) + grammar +
+// Domains: the 16 vocab categories (travel…mountaineering, slang) + grammar +
 // listening + speaking. Each domain holds a 0–100 score.
 //
 // DECAY MODEL (documented, deliberately simple):
@@ -38,6 +38,7 @@ export { AREAS, AREA_LABELS };
 export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
   "food", "colors", "counting", "weather", "dates",
+  "animals", "sports", "architecture", "mountaineering",
   "slang", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
@@ -67,7 +68,7 @@ export function emptyProfile(now = Date.now()) {
   return {
     version: 2, calibratedAt: null,
     domains: Object.fromEntries(DOMAINS.map((d) => [d, emptyEntry()])),
-    // Three modality areas, tracked alongside the 15 domains.
+    // Three modality areas, tracked alongside the 19 domains.
     areas: Object.fromEntries(AREAS.map((a) => [a, emptyEntry()])),
     createdAt: now,
   };
@@ -223,12 +224,13 @@ export const needsRecalibration = (profile, now = Date.now(), gapDays = 21) =>
   !profile?.calibratedAt || (now - profile.calibratedAt) / DAY >= gapDays;
 
 // --- Calibrator -------------------------------------------------------------
-// ~20 adaptive items across all 15 domains. Per domain an ability θ starts
+// 22 adaptive items across all 19 domains. Per domain an ability θ starts
 // at 0; item difficulty 1–4 maps to b = (d − 2.5)·0.9; after each answer
 // θ += 0.9·(correct − P(correct)) (Elo/logistic update) and the next item
 // in that domain steps difficulty up on success, down on failure.
 // Domain score = clamp(50 + 25θ). Domains are visited round-robin,
-// grammar/listening/speaking first, so 20 items cover everything ≥1×.
+// grammar/listening/speaking first, so 22 items cover everything ≥1×
+// with a second item for each priority domain.
 // Every item is tagged with its modality area: type=reading_writing,
 // listen=hearing, speak=speaking, so placement sets area levels too.
 /** @type {Record<string, string>} */
@@ -284,6 +286,22 @@ export const CALIBRATOR_BANK = [
   item("dates", 2, "type", "Say in Spanish: January", "enero"),
   item("dates", 3, "type", "Say in Spanish: the weekend", "el fin de semana"),
   item("dates", 4, "type", "Say in Spanish: what's today's date?", "que fecha es hoy"),
+  item("animals", 1, "type", "Say in Spanish: the dog", "el perro"),
+  item("animals", 2, "type", "Say in Spanish: the condor", "el condor"),
+  item("animals", 3, "type", "Say in Spanish: the butterfly", "la mariposa"),
+  item("animals", 4, "type", "Say in Spanish: we saw tracks in the snow", "vimos huellas en la nieve"),
+  item("sports", 1, "type", "Say in Spanish: soccer", "el futbol"),
+  item("sports", 2, "type", "Say in Spanish: to run", "correr"),
+  item("sports", 3, "type", "Say in Spanish: the training", "el entrenamiento"),
+  item("sports", 4, "type", "Say in Spanish: we won the game", "ganamos el partido"),
+  item("architecture", 1, "type", "Say in Spanish: the church", "la iglesia"),
+  item("architecture", 2, "type", "Say in Spanish: the tower", "la torre"),
+  item("architecture", 3, "type", "Say in Spanish: the facade", "la fachada"),
+  item("architecture", 4, "type", "Say in Spanish: the colonial neighborhood", "el barrio colonial"),
+  item("mountaineering", 1, "type", "Say in Spanish: to climb", "escalar"),
+  item("mountaineering", 2, "type", "Say in Spanish: the carabiner", "el mosqueton"),
+  item("mountaineering", 3, "type", "Say in Spanish: the crack", "la fisura"),
+  item("mountaineering", 4, "type", "Say in Spanish: we have to turn around", "hay que dar la vuelta"),
   item("slang", 1, "type", "In Ecuador, 'chévere' means… (one English word)", "great"),
   item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
   item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
@@ -301,11 +319,12 @@ export const CALIBRATOR_BANK = [
   item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
 ];
-export const CALIBRATOR_LENGTH = 20;
+export const CALIBRATOR_LENGTH = 22;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
-  "colors", "counting", "weather", "dates", "slang"];
+  "colors", "counting", "weather", "dates",
+  "animals", "sports", "architecture", "mountaineering", "slang"];
 
 /** @returns {CalibratorState} */
 export function startCalibrator() {

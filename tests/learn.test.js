@@ -63,7 +63,9 @@ test("buildSession: interleaved categories, new capped, formats tagged", () => {
   let runs = 0;
   for (let i = 1; i < session.length; i++)
     if (session[i].card.category === session[i-1].card.category) runs++;
-  assert.ok(runs <= 20, `same-category adjacencies ${runs} (due block is single-category)`);
+  // 30 single-category due + 10 separators => >=19 adjacencies;
+  // fresh travel verb supplements add one more legitimately.
+  assert.ok(runs <= 21, `same-category adjacencies ${runs} (due block is single-category)`);
   const cats = new Set(session.map(s => s.card.category));
   assert.ok(cats.size >= 5, "new cards drawn across categories");
 });

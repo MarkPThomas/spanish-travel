@@ -462,7 +462,7 @@ function renderStats() {
       <span>${r.score} · ${r.band}${r.daysSinceUse === null ? " · unused"
         : r.daysSinceUse > 0 ? ` · ${r.daysSinceUse}d ago` : " · today"}</span></div>`).join("");
   $("#profile-msg").textContent = !profile.calibratedAt
-    ? "No placement yet — run the ~20-item calibrator to set your levels."
+    ? "No placement yet — run the 22-item calibrator to set your levels."
     : needsRecalibration(profile)
       ? "It's been 3+ weeks since placement — scores have decayed; re-running the calibrator re-anchors them."
       : `Placement ${new Date(profile.calibratedAt).toLocaleDateString()}. Weakest: ${DOMAIN_LABELS[rows[0].domain]} (${rows[0].score}).`;
