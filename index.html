@@ -15,6 +15,7 @@
   <p id="net-status" class="muted">Offline-first · works without signal</p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
+    <button data-view="match" class="tab">Match</button>
     <button data-view="browse" class="tab">Browse</button>
     <button data-view="grammar" class="tab">Grammar</button>
     <button data-view="stats" class="tab">Profile</button>
@@ -132,6 +133,35 @@
       the mixed, effortful reps are the ones that stick.</p>
       <p id="calibration-summary" class="muted"></p>
     </div>
+  </section>
+
+  <section id="view-match" hidden>
+    <h2>Match the strips</h2>
+    <p class="muted">Drag each Spanish strip onto its English match — or
+    tap a Spanish strip, then tap its translation. Aided recall: all the
+    answers are in front of you, so this doesn't change your review
+    intervals.</p>
+    <div class="row">
+      <label>Vocab set
+        <select id="match-category" aria-label="Match vocab set">
+          <option value="">All vocab</option>
+        </select>
+      </label>
+      <label>Pairs
+        <select id="match-size" aria-label="Pairs per round">
+          <option value="5">5</option>
+          <option value="6" selected>6</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+      <button id="btn-match-new" class="primary">New round</button>
+    </div>
+    <p id="match-score" class="muted" role="status"></p>
+    <div id="match-board" class="match-board">
+      <div id="match-es" class="match-col" aria-label="Spanish strips"></div>
+      <div id="match-en" class="match-col" aria-label="English strips"></div>
+    </div>
+    <p id="match-done" role="status" hidden></p>
   </section>
 
   <section id="view-browse" hidden>

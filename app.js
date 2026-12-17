@@ -4,6 +4,8 @@ import { GRAMMAR_CARDS, VERB_GROUPS, verbGroupLabel, TENSES, TENSE_LABELS,
   checkConjugation } from "./grammar.js";
 import { MIDNIGHT_PASSAGE, PASSAGE_SEGMENTS, analysisById,
   paradigmRows } from "./passage.js";
+import { buildRound, createMatchState, attemptMatch, matchScore }
+  from "./match.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
   dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
@@ -53,7 +55,7 @@ addEventListener("online", setNet); addEventListener("offline", setNet);
 function showView(view) {
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "browse", "grammar", "stats"])
+  for (const v of ["review", "match", "browse", "grammar", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
 }
@@ -387,6 +389,111 @@ $("#search").addEventListener("input", renderBrowse);
 filter.addEventListener("change", renderBrowse);
 $("#browse-country").addEventListener("change", renderBrowse);
 
+// Match — index-card strips, Spanish onto English. Drag with mouse or
+// finger, or tap a Spanish strip then tap its translation (also the
+// keyboard path: strips are buttons). Aided recall, so no SRS change.
+const matchCategory = $("#match-category");
+for (const c of CATEGORIES.filter((c) => c !== "slang"))
+  matchCategory.insertAdjacentHTML("beforeend",
+    `<option value="${c}">${c}</option>`);
+let matchState = null;
+function newMatchRound() {
+  matchState = createMatchState(buildRound(DECK, {
+    category: matchCategory.value,
+    size: Number($("#match-size").value),
+  }));
+  renderMatch();
+}
+function renderMatch() {
+  const strip = (p, lang) => {
+    const matched = matchState.matched.has(p.id);
+    const selected = lang === "es" && matchState.selected === p.id;
+    return `<button class="strip strip-${lang}${matched ? " matched" : ""}` +
+      `${selected ? " selected" : ""}" data-match-${lang}="${p.id}"` +
+      `${matched ? " disabled" : ""} aria-pressed="${selected}">` +
+      `${lang === "es" ? p.es : p.en}${matched ? " ✓" : ""}</button>`;
+  };
+  $("#match-es").innerHTML =
+    matchState.round.spanish.map((p) => strip(p, "es")).join("");
+  $("#match-en").innerHTML =
+    matchState.round.english.map((p) => strip(p, "en")).join("");
+  $("#match-score").textContent = matchScore(matchState);
+  const done = $("#match-done");
+  const finished = matchState.matched.size === matchState.round.pairs.length;
+  done.hidden = !finished;
+  if (finished)
+    done.textContent = matchState.mistakes === 0
+      ? "✅ Perfect round — every strip matched first try. New round?"
+      : `✅ Round done with ${matchState.mistakes} ` +
+        `mistake${matchState.mistakes === 1 ? "" : "s"}. New round?`;
+  wireMatchStrips();
+}
+function tryMatch(esId, enId) {
+  const { correct, already } = attemptMatch(matchState, esId, enId);
+  renderMatch();
+  if (!correct && !already) {
+    // Flash the two strips that don't belong together.
+    for (const sel of [`[data-match-es="${esId}"]`,
+                       `[data-match-en="${enId}"]`]) {
+      const el = document.querySelector(sel);
+      if (el) { el.classList.add("wrong");
+        setTimeout(() => el.classList.remove("wrong"), 600); }
+    }
+  }
+}
+function wireMatchStrips() {
+  document.querySelectorAll("[data-match-es]").forEach((el) => {
+    el.addEventListener("click", () => {
+      if (el.dataset.dragged) { delete el.dataset.dragged; return; }
+      matchState.selected =
+        matchState.selected === el.dataset.matchEs
+          ? null : el.dataset.matchEs;
+      renderMatch();
+    });
+    // Pointer drag: strip follows the finger/cursor; dropping on an
+    // English strip attempts the pair. Movement under the slop is a tap.
+    el.addEventListener("pointerdown", (e) => {
+      if (el.disabled) return;
+      const startX = e.clientX, startY = e.clientY;
+      let dragging = false;
+      el.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const dx = ev.clientX - startX, dy = ev.clientY - startY;
+        if (!dragging && Math.hypot(dx, dy) < 6) return;
+        dragging = true;
+        el.classList.add("dragging");
+        el.style.transform = `translate(${dx}px, ${dy}px) rotate(-1.5deg)`;
+      };
+      const up = (ev) => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+        el.removeEventListener("pointercancel", up);
+        el.classList.remove("dragging");
+        el.style.transform = "";
+        if (!dragging) return;
+        el.dataset.dragged = "1"; // swallow the click after a drag
+        el.style.visibility = "hidden";
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        el.style.visibility = "";
+        const target = under?.closest?.("[data-match-en]");
+        if (target && !target.disabled)
+          tryMatch(el.dataset.matchEs, target.dataset.matchEn);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+    });
+  });
+  document.querySelectorAll("[data-match-en]").forEach((el) =>
+    el.addEventListener("click", () => {
+      if (matchState.selected)
+        tryMatch(matchState.selected, el.dataset.matchEn);
+    }));
+}
+$("#btn-match-new").addEventListener("click", newMatchRound);
+matchCategory.addEventListener("change", newMatchRound);
+$("#match-size").addEventListener("change", newMatchRound);
+
 // Grammar reference
 $("#address-notes").textContent = ADDRESS_NOTES;
 $("#tense-notes").innerHTML = TENSES.map((t) =>
@@ -584,7 +691,8 @@ $("#file-import").addEventListener("change", async (e) => {
   settings = { ...normalizeSettings(savedSettings),
     dialect: normalizeDialectSettings(savedSettings?.dialect) };
   syncRateControls(); syncDialectControls();
-  setNet(); renderBrowse(); renderGrammar(); renderPassage(); startSession();
+  setNet(); renderBrowse(); renderGrammar(); renderPassage();
+  newMatchRound(); startSession();
   if (needsRecalibration(profile))
     $("#queue-info").textContent += " · Tip: run the placement in Profile to set your levels.";
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

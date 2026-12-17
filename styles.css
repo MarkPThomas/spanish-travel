@@ -75,3 +75,37 @@ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
  background:#e7efe9;font-weight:700}
 @media (prefers-color-scheme:dark){
  table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{background:#243028}}
+/* Match: index-card strips — ruled lines, red margin rule, slight tilt.
+   Spanish strips drag (touch-action none so the finger drags the strip,
+   not the page); matched pairs lock green, wrong pairs flash/shake. */
+.match-board{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+.match-col{display:flex;flex-direction:column;gap:10px}
+.strip{position:relative;text-align:left;font-weight:600;min-height:52px;
+ padding:10px 12px 10px 22px;border-radius:4px;color:#1c2420;
+ background:
+  linear-gradient(90deg,transparent 15px,#e8a0a0 15px,#e8a0a0 16px,transparent 16px),
+  repeating-linear-gradient(#fffdf4,#fffdf4 25px,#c9d8e8 26px);
+ border:1px solid #d8d2bd;box-shadow:0 2px 4px rgb(0 0 0/.14);
+ touch-action:none;user-select:none;-webkit-user-select:none}
+.strip-es{cursor:grab}
+.strip-es:nth-child(odd){transform:rotate(-.6deg)}
+.strip-es:nth-child(even){transform:rotate(.5deg)}
+.strip-en:nth-child(odd){transform:rotate(.5deg)}
+.strip-en:nth-child(even){transform:rotate(-.5deg)}
+.strip.selected{outline:3px solid var(--accent);outline-offset:1px}
+.strip.dragging{z-index:5;cursor:grabbing;box-shadow:0 10px 18px rgb(0 0 0/.28)}
+.strip.matched{background:
+  linear-gradient(90deg,transparent 15px,#9fc5a8 15px,#9fc5a8 16px,transparent 16px),
+  repeating-linear-gradient(#e7efe9,#e7efe9 25px,#b9d2c0 26px);
+ border-color:var(--accent);color:var(--accent);cursor:default;opacity:.85}
+.strip.wrong{animation:strip-shake .45s;border-color:#b91c1c;color:#b91c1c}
+@keyframes strip-shake{20%{transform:translateX(-5px)}45%{transform:translateX(5px)}
+ 70%{transform:translateX(-3px)}90%{transform:translateX(2px)}}
+#match-done{font-weight:600}
+@media (prefers-color-scheme:dark){
+ .strip{color:#e8ebe9;border-color:#4a524c;background:
+  linear-gradient(90deg,transparent 15px,#8a4a4a 15px,#8a4a4a 16px,transparent 16px),
+  repeating-linear-gradient(#262c28,#262c28 25px,#3a454e 26px)}
+ .strip.matched{color:#a7d7b5;background:
+  linear-gradient(90deg,transparent 15px,#3f6b4c 15px,#3f6b4c 16px,transparent 16px),
+  repeating-linear-gradient(#243028,#243028 25px,#33503c 26px)}}
