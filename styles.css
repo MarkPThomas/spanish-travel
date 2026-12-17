@@ -62,6 +62,11 @@ table.conj th,table.conj td{border:1px solid var(--line);padding:6px 10px;text-a
 .passage-verb:active{transform:none;background:#fee2e2}
 @media (prefers-color-scheme:dark){.passage-verb{color:#fca5a5}
  .passage-verb:active{background:#450a0a}}
+/* Verb index: regular/irregular x -ar/-er/-ir, tap to select. */
+.verb-group{margin:6px 0}
+.verb-chip{padding:4px 12px;min-height:36px;border-radius:999px}
+.verb-chip[aria-pressed="true"]{background:var(--accent);color:#fff;
+ border-color:var(--accent)}
 #verb-dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);
  color:var(--ink);max-width:min(92vw,480px);padding:20px}
 #verb-dialog::backdrop{background:rgb(0 0 0/.45)}

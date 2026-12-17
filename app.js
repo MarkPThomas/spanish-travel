@@ -1,6 +1,7 @@
 import { DECK, CATEGORIES } from "./deck.js";
-import { GRAMMAR_CARDS, VERB_LIST, TENSES, TENSE_LABELS, TENSE_NOTES,
-  ADDRESS_NOTES, PERSON_LABELS, paradigm, checkConjugation } from "./grammar.js";
+import { GRAMMAR_CARDS, VERB_GROUPS, verbGroupLabel, TENSES, TENSE_LABELS,
+  TENSE_NOTES, ADDRESS_NOTES, PERSON_LABELS, paradigm,
+  checkConjugation } from "./grammar.js";
 import { MIDNIGHT_PASSAGE, PASSAGE_SEGMENTS, analysisById,
   paradigmRows } from "./passage.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
@@ -391,11 +392,29 @@ $("#address-notes").textContent = ADDRESS_NOTES;
 $("#tense-notes").innerHTML = TENSES.map((t) =>
   `<p><strong>${TENSE_LABELS[t]}.</strong> ${TENSE_NOTES[t]}</p>`).join("");
 const verbSelect = $("#grammar-verb");
-for (const v of VERB_LIST)
-  verbSelect.insertAdjacentHTML("beforeend", `<option value="${v}">${v}</option>`);
+for (const group of VERB_GROUPS)
+  verbSelect.insertAdjacentHTML("beforeend",
+    `<optgroup label="${group.label}">` +
+    group.verbs.map((v) => `<option value="${v}">${v}</option>`).join("") +
+    `</optgroup>`);
+// Visible index of the same groups; tapping a verb selects it below.
+$("#verb-groups").innerHTML = VERB_GROUPS.map((group) => `
+  <p class="verb-group"><strong>${group.label}:</strong>
+  ${group.verbs.map((v) =>
+    `<button type="button" class="verb-chip" data-verb="${v}" aria-pressed="false">${v}</button>`).join(" ")}</p>`).join("");
+$("#verb-groups").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-verb]");
+  if (!btn) return;
+  verbSelect.value = btn.dataset.verb;
+  renderGrammar();
+});
 function renderGrammar() {
   const verb = verbSelect.value;
-  $("#grammar-tables").innerHTML = TENSES.map((tense) => `
+  document.querySelectorAll("#verb-groups [data-verb]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.verb === verb)));
+  $("#grammar-tables").innerHTML =
+    `<p><span class="badge">${verbGroupLabel(verb)}</span></p>` +
+    TENSES.map((tense) => `
     <h3>${verb} — ${TENSE_LABELS[tense]}</h3>
     <table class="conj">${paradigm(verb, tense).map(({ person, form }) =>
       `<tr><th>${PERSON_LABELS[person]}${person === "vos"

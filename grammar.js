@@ -112,6 +112,29 @@ export const VERBS = {
 };
 /** @type {string[]} */
 export const VERB_LIST = Object.keys(VERBS);
+
+// Verb index: regular vs irregular, each split by infinitive ending.
+// Derived from VERBS so a verb can never land in the wrong group or be
+// dropped from the index when the verb set grows.
+/** @type {string[]} */
+export const VERB_ENDINGS = ["ar", "er", "ir"];
+/** @param {string} verb @returns {string} */
+export function verbGroupLabel(verb) {
+  const v = VERBS[verb];
+  if (!v) throw new Error(`unknown verb: ${verb}`);
+  return `${v.regular ? "Regular" : "Irregular"} -${verb.slice(-2)}`;
+}
+/** @type {Array<{id: string, label: string, regular: boolean,
+ *   ending: string, verbs: string[]}>} */
+export const VERB_GROUPS = [true, false].flatMap((regular) =>
+  VERB_ENDINGS.map((ending) => ({
+    id: `${regular ? "regular" : "irregular"}-${ending}`,
+    label: `${regular ? "Regular" : "Irregular"} -${ending}`,
+    regular,
+    ending,
+    verbs: VERB_LIST.filter((verb) =>
+      Boolean(VERBS[verb].regular) === regular && verb.endsWith(ending)),
+  })));
 /** @type {string[]} */
 const COMMAND_PERSONS = ["tu", "vos", "usted"];
 
