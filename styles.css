@@ -52,7 +52,7 @@ table.conj th,table.conj td{border:1px solid var(--line);padding:6px 10px;text-a
 #dialect-settings label{font-size:.9rem;color:var(--muted)}
 #dialect-share{vertical-align:middle}
 /* Passage verb layer: verbs read as marked text, not chrome buttons. */
-.passage{font-size:1.25rem;line-height:1.7}
+.passage{font-size:1.125rem;line-height:1.65}
 .passage-verb{font:inherit;padding:2px 4px;min-height:0;border:0;border-radius:6px;
  background:transparent;color:#b91c1c;font-weight:700;
  text-decoration:underline double;text-underline-offset:4px}

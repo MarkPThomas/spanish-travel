@@ -99,7 +99,7 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v17 precaches read.js", 
   assert.match(app, /from "\.\/ocr\.js"/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /safe\(renderIgPosts\);/);
-  assert.match(sw, /spanish-app-v43/);
+  assert.match(sw, /spanish-app-v44/);
   assert.ok(sw.includes('"read.js"'));
 });
 
@@ -128,4 +128,6 @@ test("word detail is a tooltip always above the word, no scroll-away", () => {
   assert.match(app, /tooltipAbove\(btn\.getBoundingClientRect\(\)/);
   assert.match(css, /\.read-detail\{position:absolute/);
   assert.match(css, /\.read-detail::after/);
+  // Interactive passage text a tad smaller than the old 1.25rem.
+  assert.match(css, /\.passage\{font-size:1\.125rem;line-height:1\.65\}/);
 });
