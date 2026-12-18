@@ -142,7 +142,7 @@ test("UI wiring: compact toggles, one answer surface, auto-advance, SW v35", () 
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v37/);
+  assert.match(sw, /spanish-app-v38/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -172,6 +172,13 @@ test("next-question difficulty: step mode easier/harder, clamped", () => {
   assert.equal(difficultyDragPending(0, DIFFICULTY_DRAG_STEP_PX / 2, 0, 4), 0.5);
   assert.equal(difficultyDragPending(0, 9999, 0, 4), 4);
   assert.equal(difficultyDragPending(0, -9999, -2, 4), -2);
+  // Sensitivity (Mark: couldn't drag min to max on screen): the full
+  // four-step range fits in a 64px swipe, within the center-to-edge
+  // distance of the 138px dial, in both directions.
+  assert.ok(DIFFICULTY_DRAG_STEP_PX * 4 <= 64,
+    `full range ${DIFFICULTY_DRAG_STEP_PX * 4}px exceeds one swipe`);
+  assert.equal(difficultyDragPending(0, 64, 0, 4), 4); // min -> max
+  assert.equal(difficultyDragPending(4, -64, 0, 4), 0); // max -> min
   assert.equal(snapDifficultyPending(1.6), 2);
   assert.equal(snapDifficultyPending(-0.4), -0);
   // Dual needles in UI: full black current + blue future, dragged

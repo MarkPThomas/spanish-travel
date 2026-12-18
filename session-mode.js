@@ -80,7 +80,11 @@ export function modeDifficulty(mode) {
 // blue future needle harder, right-to-left moves it easier. The future
 // needle follows the drag continuously (animated), then snaps to the
 // nearest whole difficulty step and sticks when the press ends.
-export const DIFFICULTY_DRAG_STEP_PX = 28;
+// Sensitivity: 16px per step puts the full four-step min-to-max range
+// in a 64px swipe — inside the center-to-edge distance of the 138px
+// dial, so either extreme is reachable in one drag from where the
+// finger naturally lands (28px/step needed 112px and ran off the dial).
+export const DIFFICULTY_DRAG_STEP_PX = 16;
 
 /** Fractional pending step while dragging, clamped to the mode range.
  *  @param {number} startPending @param {number} deltaX
