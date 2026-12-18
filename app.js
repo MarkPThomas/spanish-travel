@@ -33,7 +33,7 @@ import { normalizeSessionMode, normalizeRandomize, rollSessionMode,
   difficultyBreakdown, difficultyText,
   difficultyRange, planNextDifficulty, nextDifficultyLabel,
   difficultyDragPending,
-  snapDifficultyPending,
+  snapDifficultyPending, normalizeWordDifficultyTarget,
   formatForSessionMode, scoreAttempt, emptyScore, applyScore, scoreText,
   recordModeResult, modeAnalyticsSummary, modeLessonAdvice,
   SESSION_MODE_LABELS } from "./session-mode.js";
@@ -58,7 +58,27 @@ let selectedOption = null;
 let spokenAttempt = "";
 let currentResult = null;
 let sessionScore = emptyScore();
-let pendingNextDifficulty = null; // queued next WORD difficulty 1-4 (fractional mid-drag)
+// Queued next WORD difficulty 1-4 (fractional mid-drag). Restored
+// synchronously from localStorage at module init: the settings copy
+// lives in async IndexedDB, so a service-worker update reload right
+// after dragging (or before that save landed) reset the target to 1
+// on the next word (Mark, Dec 18: chose 4, next word 2, next reset 1).
+const DIFFICULTY_TARGET_KEY = "spanish-word-difficulty-target";
+const storedDifficultyTarget = () => {
+  try {
+    return normalizeWordDifficultyTarget(
+      localStorage.getItem(DIFFICULTY_TARGET_KEY));
+  } catch { return null; }
+};
+let pendingNextDifficulty = storedDifficultyTarget();
+function persistDifficultyTarget() {
+  if (pendingNextDifficulty === null) return;
+  try {
+    localStorage.setItem(DIFFICULTY_TARGET_KEY,
+      String(pendingNextDifficulty));
+  } catch {}
+  updateSettings({ wordDifficultyTarget: pendingNextDifficulty });
+}
 let difficultyDrag = null; // {pointerId, startX, startTarget} while dragging
 let autoAdvanceTimer = null;
 let countryFilter = "all"; // browse/lesson country; review uses dialect focus
@@ -287,9 +307,10 @@ function externalDifficultyCandidate(target, queuedPlan) {
   const inSession = new Set(session.map((e) => e.card.id));
   if (current) inSession.add(current.card.id);
   const focus = settings.dialect.focusCountry;
-  const pool = filterByCountry(ALL_CARDS, focus !== "none" ? focus : "all")
+  const filtered = filterByCountry(ALL_CARDS, focus !== "none" ? focus : "all")
     .filter((c) => !reviewCategory || c.category === reviewCategory)
     .filter((c) => !inSession.has(c.id));
+  const searchPool = (pool) => {
   let best = null;
   for (const card of pool) {
     const state = progress[card.id];
@@ -305,6 +326,18 @@ function externalDifficultyCandidate(target, queuedPlan) {
             (rank[2] === best.rank[2] && rank[3] < best.rank[3]))))))
       best = { card, state, stage, total, rank };
   }
+  return best;
+  };
+  const best = searchPool(filtered);
+  if (best?.total === target) return best;
+  // A word at the chosen difficulty anywhere in the deck beats a
+  // closer-but-wrong word inside the category/country filter:
+  // choosing 4 must bring a 4, not land on 2 (Mark, Dec 18).
+  const anywhere = searchPool(
+    ALL_CARDS.filter((c) => !inSession.has(c.id)));
+  if (anywhere && (!best ||
+      Math.abs(anywhere.total - target) < Math.abs(best.total - target)))
+    return anywhere;
   return best;
 }
 function externalDifficultyEntry(candidate) {
@@ -373,7 +406,7 @@ function syncNextDifficultyControls() {
     difficultyDrag = null;
     if (pendingNextDifficulty !== null) {
       pendingNextDifficulty = snapDifficultyPending(pendingNextDifficulty);
-      updateSettings({ wordDifficultyTarget: pendingNextDifficulty });
+      persistDifficultyTarget();
     }
     dial.classList.remove("dragging");
     syncNextDifficultyControls();
@@ -416,7 +449,7 @@ function syncNextDifficultyControls() {
     else return;
     e.preventDefault();
     pendingNextDifficulty = snapDifficultyPending(pendingNextDifficulty);
-    updateSettings({ wordDifficultyTarget: pendingNextDifficulty });
+    persistDifficultyTarget();
     syncNextDifficultyControls();
   });
 }
@@ -720,6 +753,9 @@ async function advanceAfterResult() {
     session.splice(Math.min(4, session.length), 0,
       { ...done, retried: true, stretch: false, bucket: "due", effectiveMode: null });
   // Auto-advance can land mid-drag: stick the blue needle first.
+  if (pendingNextDifficulty === null)
+    pendingNextDifficulty = storedDifficultyTarget() ??
+      settings.wordDifficultyTarget ?? null;
   if (pendingNextDifficulty !== null)
     pendingNextDifficulty = snapDifficultyPending(pendingNextDifficulty);
   difficultyDrag = null;

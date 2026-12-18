@@ -220,7 +220,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v51", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v52", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -254,7 +254,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v51",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v51/);
+  assert.match(sw, /spanish-app-v52/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -312,8 +312,20 @@ test("next-word difficulty: dial picks word only, never the mode", () => {
     { delivery: "reading", recall: "aided", response: "choose" }, 4).word, 4);
   assert.equal(difficultyBreakdown("new",
     { delivery: "reading", recall: "aided", response: "choose" }, 4).points, 4);
-  assert.equal((app.match(/pendingNextDifficulty = null;/g) || []).length, 1); // declaration only, never cleared
+  assert.doesNotMatch(app, /pendingNextDifficulty = null;/); // never cleared
   assert.match(app, /wordDifficultyTarget: pendingNextDifficulty/);
+  // Regression (Mark, Dec 18): chose 4, next word went to 2, next reset
+  // to 1. Target now also persists synchronously in localStorage and
+  // is restored at module init / on advance, so an SW-update reload
+  // or an unlanded async settings save cannot reset it; and the
+  // pull-in search widens to the whole deck so a real 4 arrives.
+  assert.match(app, /spanish-word-difficulty-target/);
+  assert.match(app, /let pendingNextDifficulty = storedDifficultyTarget\(\);/);
+  assert.match(app, /localStorage\.setItem\(DIFFICULTY_TARGET_KEY/);
+  assert.match(app, /pendingNextDifficulty = storedDifficultyTarget\(\) \?\?/);
+  assert.match(app, /ALL_CARDS\.filter\(\(c\) => !inSession\.has\(c\.id\)\)/);
+  assert.equal(nextDifficultyLabel(2, 4, { total: 1 }),
+    "Word 2/4 · Next target 4/4"); // next never resets to 1
   assert.match(app, /session\[0\]\.targetDifficulty = target;/);
   assert.match(app, /current\.targetDifficulty \?\? null/);
   assert.match(app, /nextDifficultyLabel\(currentTotal, pendingNextDifficulty, plan\)/);
