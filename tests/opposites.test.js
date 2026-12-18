@@ -61,7 +61,7 @@ test("hard mode: shown Spanish, answer its opposite; accents/agreement forgiven"
   assert.equal(oppositesHardScore(state), "1/6 correct · 2 answered");
 });
 
-test("UI wiring: mode selector, pairs + hard panels, SW v26 precaches opposites.js", () => {
+test("UI wiring: mode selector, pairs + hard panels, SW v27 precaches opposites.js", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -73,6 +73,6 @@ test("UI wiring: mode selector, pairs + hard panels, SW v26 precaches opposites.
   assert.match(app, /from "\.\/opposites\.js"/);
   assert.match(app, /buildOppositesRound/);
   assert.match(app, /buildOppositesHardRound/);
-  assert.match(sw, /spanish-app-v26/);
+  assert.match(sw, /spanish-app-v27/);
   assert.match(sw, /"opposites\.js"/);
 });

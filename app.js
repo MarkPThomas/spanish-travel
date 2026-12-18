@@ -8,6 +8,8 @@ import { buildRound, createMatchState, attemptMatch, matchScore }
   from "./match.js";
 import { buildOppositesRound, buildOppositesHardRound, answerOpposite,
   nextOpposite, oppositesHardScore } from "./opposites.js";
+import { buildFillBlankRound, answerFillBlank, nextFillBlank,
+  fillBlankScore } from "./fillblank.js";
 import { IG_AUTHORS, IG_POSTS, analyzePassage } from "./read.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
@@ -458,12 +460,18 @@ for (const c of CATEGORIES.filter((c) => !["slang", "cussing", "idioms"].include
     `<option value="${c}">${c}</option>`);
 let matchState = null;
 let oppositesHardState = null;
+let fillBlankState = null;
+let fillBlankChoice = "";
 const matchMode = () => $("#match-mode").value;
 function newMatchRound() {
   const mode = matchMode(), size = Number($("#match-size").value);
-  $("#match-category-label").hidden = mode !== "translation";
-  $("#match-board").hidden = mode === "opposites-hard";
+  const fillMode = mode === "fill-easy" || mode === "fill-hard";
+  $("#match-category-label").hidden = mode !== "translation" && !fillMode;
+  $("#match-size-label").textContent = fillMode || mode === "opposites-hard"
+    ? "Questions" : "Pairs";
+  $("#match-board").hidden = mode === "opposites-hard" || fillMode;
   $("#opposites-hard").hidden = mode !== "opposites-hard";
+  $("#fill-blank").hidden = !fillMode;
   $("#match-done").hidden = true;
   if (mode === "translation") {
     $("#match-title").textContent = "Match the strips";
@@ -481,6 +489,19 @@ function newMatchRound() {
       "tap its opposite. Aided recall: every answer is in front of you.";
     matchState = createMatchState(buildOppositesRound({ size }));
     renderMatch();
+  } else if (fillMode) {
+    const easy = mode === "fill-easy";
+    $("#match-title").textContent =
+      `Fill in the blank — ${easy ? "easy" : "hard"}`;
+    $("#match-instructions").textContent = easy
+      ? "Choose the Spanish word or phrase that completes each sentence, " +
+        "then submit. Aided recall: the answer is among the options."
+      : "No options: write the missing Spanish word or phrase from scratch, " +
+        "then submit.";
+    fillBlankState = buildFillBlankRound(DECK, {
+      category: matchCategory.value, size, mode: easy ? "easy" : "hard" });
+    fillBlankChoice = "";
+    renderFillBlank();
   } else {
     $("#match-title").textContent = "Opposites — hard";
     $("#match-instructions").textContent =
@@ -525,6 +546,72 @@ function submitOpposite() {
   next.hidden = false;
   next.textContent = oppositesHardState.index >=
     oppositesHardState.questions.length - 1 ? "Finish" : "Next";
+  next.focus();
+}
+function renderFillBlank() {
+  const q = fillBlankState.questions[fillBlankState.index];
+  $("#match-score").textContent = fillBlankScore(fillBlankState);
+  const input = $("#fill-answer"), submit = $("#btn-fill-submit"),
+    next = $("#btn-fill-next"), listen = $("#btn-fill-listen"),
+    feedback = $("#fill-feedback"), options = $("#fill-options");
+  if (!q) {
+    $("#fill-prompt").textContent = "Round done";
+    $("#fill-meta").textContent = "";
+    options.innerHTML = "";
+    input.hidden = submit.hidden = next.hidden = listen.hidden = true;
+    feedback.textContent = fillBlankState.correct ===
+      fillBlankState.questions.length
+      ? "✅ Perfect round — every blank completed. New round?"
+      : `✅ Round done: ${fillBlankScore(fillBlankState)}. New round?`;
+    return;
+  }
+  $("#fill-prompt").textContent = q.prompt;
+  $("#fill-meta").textContent = `${q.category} · ${q.en}`;
+  const easy = fillBlankState.mode === "easy";
+  options.hidden = !easy;
+  options.innerHTML = easy ? q.options.map((option) =>
+    `<button type="button" data-fill-option="${option.replace(/"/g, "&quot;")}" ` +
+    `aria-pressed="${option === fillBlankChoice}"` +
+    `${option === fillBlankChoice ? ' class="selected"' : ""}>${option}</button>`
+  ).join("") : "";
+  options.querySelectorAll("[data-fill-option]").forEach((button) =>
+    button.addEventListener("click", () => {
+      if (fillBlankState.locked) return;
+      fillBlankChoice = button.dataset.fillOption;
+      renderFillBlank();
+    }));
+  input.hidden = easy;
+  input.value = ""; input.disabled = false;
+  submit.hidden = false;
+  submit.disabled = easy && !fillBlankChoice;
+  next.hidden = true; listen.hidden = true;
+  feedback.textContent = "";
+  if (!easy) input.focus();
+}
+function submitFillBlank() {
+  if (!fillBlankState || fillBlankState.locked) return;
+  const response = fillBlankState.mode === "easy"
+    ? fillBlankChoice : $("#fill-answer").value;
+  if (!response.trim()) return;
+  const { correct, question: q } = answerFillBlank(fillBlankState, response);
+  $("#match-score").textContent = fillBlankScore(fillBlankState);
+  $("#fill-feedback").textContent = correct
+    ? `✅ ${q.sentence} (${q.es} = ${q.en})`
+    : `❌ ${q.sentence} (${q.es} = ${q.en})`;
+  $("#fill-answer").disabled = true;
+  $("#btn-fill-submit").hidden = true;
+  $("#btn-fill-listen").hidden = false;
+  document.querySelectorAll("[data-fill-option]").forEach((button) => {
+    button.disabled = true;
+    if (button.dataset.fillOption === q.answer)
+      button.classList.add("correct");
+    else if (button.dataset.fillOption === response)
+      button.classList.add("wrong");
+  });
+  const next = $("#btn-fill-next");
+  next.hidden = false;
+  next.textContent = fillBlankState.index >=
+    fillBlankState.questions.length - 1 ? "Finish" : "Next";
   next.focus();
 }
 function renderMatch() {
@@ -621,6 +708,18 @@ $("#opposites-answer").addEventListener("keydown", (e) => {
 });
 $("#btn-opposites-next").addEventListener("click", () => {
   nextOpposite(oppositesHardState); renderOppositesHard();
+});
+$("#btn-fill-submit").addEventListener("click", submitFillBlank);
+$("#fill-answer").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") submitFillBlank();
+});
+$("#btn-fill-next").addEventListener("click", () => {
+  nextFillBlank(fillBlankState); fillBlankChoice = ""; renderFillBlank();
+});
+$("#btn-fill-listen").addEventListener("click", () => {
+  const q = fillBlankState?.questions[fillBlankState.index];
+  if (q && fillBlankState.locked)
+    speak(q.sentence, ttsLocale(settings.dialect), currentRate());
 });
 $("#btn-opposites-listen").addEventListener("click", () => {
   const q = oppositesHardState?.questions[oppositesHardState.index];

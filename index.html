@@ -170,6 +170,8 @@
           <option value="translation">Translation match</option>
           <option value="opposites-pairs">Opposites — pairs</option>
           <option value="opposites-hard">Opposites — hard (type it)</option>
+          <option value="fill-easy">Fill in the blank — easy (choose)</option>
+          <option value="fill-hard">Fill in the blank — hard (write it)</option>
         </select>
       </label>
       <label id="match-category-label">Vocab set
@@ -177,8 +179,8 @@
           <option value="">All vocab</option>
         </select>
       </label>
-      <label>Pairs
-        <select id="match-size" aria-label="Pairs per round">
+      <label><span id="match-size-label">Pairs</span>
+        <select id="match-size" aria-label="Pairs or questions per round">
           <option value="5">5</option>
           <option value="6" selected>6</option>
           <option value="8">8</option>
@@ -205,6 +207,22 @@
         <button id="btn-opposites-next" hidden>Next</button>
       </div>
       <p id="opposites-feedback" role="status"></p>
+    </div>
+    <div id="fill-blank" hidden>
+      <p id="fill-prompt" lang="es"></p>
+      <p id="fill-meta" class="muted"></p>
+      <div id="fill-options" class="fill-options" role="group"
+        aria-label="Answer choices"></div>
+      <div class="row">
+        <input id="fill-answer" type="text" autocomplete="off"
+          autocapitalize="none" placeholder="Write the missing word…"
+          aria-label="Write the missing Spanish word or phrase">
+        <button id="btn-fill-submit" class="primary">Submit answer</button>
+        <button id="btn-fill-listen" type="button" hidden
+          aria-label="Listen to the completed sentence">🔊</button>
+        <button id="btn-fill-next" hidden>Next</button>
+      </div>
+      <p id="fill-feedback" role="status"></p>
     </div>
   </section>
 

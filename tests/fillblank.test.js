@@ -1,0 +1,82 @@
+// Fill in the blank: easy options + hard write-from-scratch.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DECK, CATEGORIES } from "../deck.js";
+import { buildFillBlankRound, answerFillBlank, nextFillBlank,
+  checkFillBlank, fillBlankScore } from "../fillblank.js";
+
+const seeded = (seed = 42) => () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
+const GENERAL = CATEGORIES.filter((c) =>
+  !["slang", "cussing", "idioms"].includes(c));
+
+test("easy: sentence blank with four unique options incl. the answer", () => {
+  const state = buildFillBlankRound(DECK,
+    { size: 8, mode: "easy", rng: seeded(7) });
+  assert.equal(state.questions.length, 8);
+  for (const q of state.questions) {
+    assert.match(q.prompt, /_____/);
+    assert.ok(!q.prompt.startsWith("_____  ("),
+      "no English-cue fallback prompts");
+    assert.equal(q.sentence, q.prompt.replace("_____", q.answer));
+    assert.equal(q.options.length, 4);
+    assert.equal(new Set(q.options.map((o) => o.toLowerCase())).size, 4);
+    assert.ok(q.options.includes(q.answer));
+    // Capitalization matches the answer, so case cannot give it away.
+    const cap = /^[A-ZÁÉÍÓÚÑ]/.test(q.answer);
+    assert.ok(q.options.every((o) => /^[A-ZÁÉÍÓÚÑ]/.test(o) === cap));
+  }
+  const first = state.questions[0];
+  assert.equal(answerFillBlank(state, first.answer).correct, true);
+  // Locked: re-answering cannot change the score.
+  assert.equal(answerFillBlank(state, "nada").correct, false);
+  assert.equal(state.correct, 1);
+  nextFillBlank(state);
+  const wrong = state.questions[1].options.find((o) =>
+    o !== state.questions[1].answer);
+  assert.equal(answerFillBlank(state, wrong).correct, false);
+  assert.equal(fillBlankScore(state), "1/8 correct · 2 answered");
+});
+
+test("hard: write from scratch; accents/article/agreement forgiven", () => {
+  assert.equal(checkFillBlank("miércoles", "miercoles"), true);
+  assert.equal(checkFillBlank("la almohada", "almohada"), true);
+  assert.equal(checkFillBlank("empinado", "empinada"), true);
+  assert.equal(checkFillBlank("empinado", "empinados"), true);
+  assert.equal(checkFillBlank("seco", "mojado"), false);
+  assert.equal(checkFillBlank("seco", ""), false);
+  const state = buildFillBlankRound(DECK,
+    { category: "weather", size: 6, mode: "hard", rng: seeded(3) });
+  assert.equal(state.questions.length, 6);
+  assert.ok(state.questions.every((q) => q.category === "weather"));
+  assert.equal(answerFillBlank(state, state.questions[0].answer).correct,
+    true);
+});
+
+test("every general vocab set can field a full 8-question round", () => {
+  for (const category of GENERAL) {
+    const state = buildFillBlankRound(DECK,
+      { category, size: 8, mode: "easy", rng: seeded(11) });
+    assert.equal(state.questions.length, 8, category);
+    assert.ok(state.questions.every((q) => q.category === category));
+  }
+});
+
+test("UI wiring: easy/hard modes, options + typed answer, SW v27", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  assert.match(html, /value="fill-easy"/);
+  assert.match(html, /value="fill-hard"/);
+  assert.match(html, /id="fill-options"/);
+  assert.match(html, /id="fill-answer"/);
+  assert.match(html, /id="btn-fill-submit"/);
+  assert.match(app, /from "\.\/fillblank\.js"/);
+  assert.match(app, /buildFillBlankRound/);
+  assert.match(app, /answerFillBlank/);
+  assert.match(sw, /spanish-app-v27/);
+  assert.match(sw, /"fillblank\.js"/);
+});
