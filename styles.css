@@ -164,6 +164,18 @@ nav{flex-wrap:wrap}
 .review-card .es{font-size:clamp(1.65rem,8vw,2rem);margin:8px 0 2px}
 .review-card .row{margin:8px 0}
 #select-options:not([hidden]){display:flex}
+.challenge-head{display:flex;align-items:flex-start;gap:10px}
+.challenge-head #card-prompt-label{flex:1;margin-top:14px}
+.difficulty-dial{flex:0 0 92px;text-align:center;color:var(--muted);
+ font-size:.78rem;font-weight:600;line-height:1.1}
+.difficulty-dial svg{display:block;width:92px;height:54px}
+.dial-seg{fill:none;stroke-width:9;stroke-linecap:butt}
+.dial-1{stroke:#22c55e}.dial-2{stroke:#eab308}
+.dial-3{stroke:#f97316}.dial-4{stroke:#dc2626}
+#difficulty-needle{stroke:var(--ink);stroke-width:3;stroke-linecap:round;
+ transition:transform .25s ease}
+.dial-hub{fill:var(--ink)}
+.difficulty-dial text{fill:var(--muted);font-size:9px;font-weight:700}
 #card-es{min-height:1.2em}
 .review-card .attempt{margin:8px 0}
 .review-actions{margin-top:12px}

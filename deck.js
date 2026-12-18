@@ -1234,6 +1234,25 @@ const RAW = {
 /** @type {string[]} */
 export const CATEGORIES = [...Object.keys(RAW), "slang", "cussing", "idioms"];
 
+// Category hierarchy for pickers: groups alphabetical, categories
+// alphabetical within each group. CATEGORIES itself stays in deck order
+// (ids/session interleaving do not depend on picker order); every deck
+// category plus grammar appears exactly once here.
+/** @type {Array<{label: string, categories: string[]}>} */
+export const CATEGORY_GROUPS = [
+  { label: "Body & health",
+    categories: ["body", "bones", "feelings", "medical"] },
+  { label: "Everyday life",
+    categories: ["architecture", "colors", "counting", "dates", "directions",
+      "food", "geometry", "lodging", "manmade", "sports", "transport",
+      "travel", "units", "vehicles"] },
+  { label: "Language & register",
+    categories: ["cussing", "grammar", "idioms", "slang"] },
+  { label: "Outdoors & mountains",
+    categories: ["altitude", "animals", "fauna", "flora", "mountain",
+      "mountaineering", "nature", "weather"] },
+];
+
 // Two general-deck cards are really regional: soroche is the Ecuador/Peru
 // word, la puna the Argentina/Chile one (tagged AR for Aconcagua; note says
 // Chile too). Everything else in RAW is general Spanish.

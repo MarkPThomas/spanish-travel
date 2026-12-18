@@ -1,4 +1,4 @@
-import { DECK, CATEGORIES } from "./deck.js";
+import { DECK, CATEGORIES, CATEGORY_GROUPS } from "./deck.js";
 import { GRAMMAR_CARDS, VERB_GROUPS, verbGroupLabel, TENSES, TENSE_LABELS,
   TENSE_NOTES, ADDRESS_NOTES, PERSON_LABELS, paradigm,
   checkConjugation } from "./grammar.js";
@@ -77,12 +77,22 @@ function startSession() {
     { ...sessionOpts(), category: reviewCategory });
   nextCard();
 }
-const reviewCategorySelect = $("#review-category");
-for (const c of [...CATEGORIES, "grammar"]) {
-  const n = ALL_CARDS.filter((card) => card.category === c).length;
-  reviewCategorySelect.insertAdjacentHTML("beforeend",
-    `<option value="${c}">${c} (${n})</option>`);
+// Category pickers share one hierarchy: alphabetical groups, categories
+// alphabetical inside each group (deck.js CATEGORY_GROUPS).
+function populateCategorySelect(select, { include = null, counts = false } = {}) {
+  for (const group of CATEGORY_GROUPS) {
+    const categories = group.categories.filter((c) => !include || include(c));
+    if (!categories.length) continue;
+    const options = categories.map((c) => {
+      const n = counts ? ALL_CARDS.filter((card) => card.category === c).length : null;
+      return `<option value="${c}">${c}${counts ? ` (${n})` : ""}</option>`;
+    }).join("");
+    select.insertAdjacentHTML("beforeend",
+      `<optgroup label="${group.label}">${options}</optgroup>`);
+  }
 }
+const reviewCategorySelect = $("#review-category");
+populateCategorySelect(reviewCategorySelect, { counts: true });
 reviewCategorySelect.addEventListener("change", () => {
   reviewCategory = reviewCategorySelect.value;
   startSession();
@@ -211,6 +221,15 @@ function renderCard() {
     `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(settings.ttsRate)}`;
   $("#card-mode").textContent =
     `Mode ${current.modeOrder}/4: ${RESPONSE_MODES[current.modeOrder - 1].label}`;
+  // Difficulty dial: visible indicator of this card's format tier (1-4),
+  // needle centered in its arc segment; Easier/Harder moves it.
+  const difficulty = Math.min(4, Math.max(1, current.difficulty || 1));
+  $("#difficulty-label").textContent = `Difficulty ${difficulty}/4`;
+  $("#difficulty-dial").setAttribute("aria-label",
+    `Difficulty ${difficulty} of 4: ${FORMAT_LABELS[format]}`);
+  $("#difficulty-dial").title = FORMAT_LABELS[format];
+  $("#difficulty-needle").setAttribute("transform",
+    `rotate(${-67.5 + (difficulty - 1) * 45} 50 48)`);
   $("#card-support").textContent = SUPPORT_LABELS[current.support]
     + (current.stretch ? " · ⭐ mature stretch" : "");
   $("#btn-easier").disabled = stepFormat(format, -1) === format;
@@ -426,8 +445,7 @@ document.querySelectorAll("[data-grade]").forEach((btn) =>
 
 // Browse / search (vocab + slang + grammar drills)
 const filter = $("#category-filter");
-for (const c of [...CATEGORIES, "grammar"])
-  filter.insertAdjacentHTML("beforeend", `<option value="${c}">${c}</option>`);
+populateCategorySelect(filter);
 function renderBrowse() {
   const q = $("#search").value.toLowerCase().trim();
   const cat = filter.value;
@@ -461,9 +479,10 @@ $("#browse-country").addEventListener("change", renderBrowse);
 // finger, or tap a Spanish strip then tap its translation (also the
 // keyboard path: strips are buttons). Aided recall, so no SRS change.
 const matchCategory = $("#match-category");
-for (const c of CATEGORIES.filter((c) => !["slang", "cussing", "idioms"].includes(c)))
-  matchCategory.insertAdjacentHTML("beforeend",
-    `<option value="${c}">${c}</option>`);
+populateCategorySelect(matchCategory, {
+  include: (c) => CATEGORIES.includes(c) &&
+    !["slang", "cussing", "idioms"].includes(c),
+});
 let matchState = null;
 let oppositesHardState = null;
 let fillBlankState = null;

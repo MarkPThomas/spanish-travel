@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DOUBLE_TAP_MS, isDoubleTap } from "../learn.js";
+import { CATEGORIES, CATEGORY_GROUPS } from "../deck.js";
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 const html = read("index.html"), app = read("app.js"), css = read("styles.css");
@@ -35,7 +36,7 @@ test("flashcard answer submission is explicit for chosen or typed answers", () =
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v29/);
+  assert.match(sw, /spanish-app-v30/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
@@ -50,6 +51,40 @@ test("double-tap/click on the same list choice auto-submits", () => {
   assert.match(app, /lastOptionTap = submit \? null : \{ option: b\.dataset\.option, at: now \};\s+if \(submit\) \$\("#btn-reveal"\)\.click\(\);/);
   assert.match(app, /confidence = 3; hintsUsed = 0; lastOptionTap = null;/);
   assert.match(css, /#select-options button\{touch-action:manipulation;user-select:none;-webkit-user-select:none;/);
+});
+
+test("categories: alphabetical hierarchy in every picker", () => {
+  const labels = CATEGORY_GROUPS.map((g) => g.label);
+  assert.deepEqual(labels, [...labels].sort(), "groups alphabetical");
+  for (const group of CATEGORY_GROUPS)
+    assert.deepEqual(group.categories, [...group.categories].sort(),
+      `${group.label} categories alphabetical`);
+  const grouped = CATEGORY_GROUPS.flatMap((g) => g.categories);
+  assert.deepEqual([...grouped].sort(), [...CATEGORIES, "grammar"].sort(),
+    "every category exactly once");
+  assert.equal(new Set(grouped).size, grouped.length);
+  // One shared optgroup populator for Review, Browse, and Match pickers.
+  assert.match(app, /function populateCategorySelect\(select/);
+  assert.match(app, /<optgroup label="\$\{group\.label\}">/);
+  assert.match(app, /populateCategorySelect\(reviewCategorySelect, \{ counts: true \}\);/);
+  assert.match(app, /populateCategorySelect\(filter\);/);
+  assert.match(app, /populateCategorySelect\(matchCategory, \{/);
+});
+
+test("difficulty indicator dial is visible on the flashcard", () => {
+  const challenge = html.slice(html.indexOf('id="challenge"'), html.indexOf('id="answer"'));
+  assert.ok(challenge.indexOf('id="difficulty-dial"') <
+    challenge.indexOf('id="card-es"'), "dial visible before the word");
+  assert.ok(challenge.indexOf('id="difficulty-dial"') <
+    challenge.indexOf('class="card-details"'), "dial not hidden in a fold");
+  assert.match(html, /id="difficulty-needle"/);
+  assert.match(html, /id="difficulty-label">Difficulty 1\/4<\/span>/);
+  assert.match(app, /const difficulty = Math\.min\(4, Math\.max\(1, current\.difficulty \|\| 1\)\);/);
+  assert.match(app, /`Difficulty \$\{difficulty\}\/4`/);
+  assert.match(app, /rotate\(\$\{-67\.5 \+ \(difficulty - 1\) \* 45\} 50 48\)/);
+  assert.match(css, /\.difficulty-dial\{flex:0 0 92px/);
+  assert.match(css, /#difficulty-needle\{[^}]*transition:transform/);
+  assert.match(sw, /spanish-app-v30/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -94,7 +129,7 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
   // Page scrolls once to the card top on each swap instead.
   assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v29/);
+  assert.match(sw, /spanish-app-v30/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -116,5 +151,5 @@ test("word and choices are first and visible in the challenge", () => {
   // A stale shell without the Options fold cannot throw before render.
   assert.match(app, /function setOptionsSummary\(text\) \{\s+const summary = document\.querySelector\("\.card-options summary"\);\s+if \(summary\) summary\.textContent = text;/);
   assert.doesNotMatch(app, /querySelector\("\.card-options summary"\)\.textContent/);
-  assert.match(sw, /spanish-app-v29/);
+  assert.match(sw, /spanish-app-v30/);
 });

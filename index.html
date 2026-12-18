@@ -91,7 +91,23 @@
     <p id="queue-info" class="muted queue-info"></p>
     <article id="card" class="card review-card" aria-label="Flashcard">
       <div id="challenge">
-      <p id="card-prompt-label" class="muted"></p>
+      <div class="challenge-head">
+        <p id="card-prompt-label" class="muted"></p>
+        <div id="difficulty-dial" class="difficulty-dial" role="img"
+             aria-label="Difficulty 1 of 4">
+          <svg viewBox="0 0 100 58" aria-hidden="true" focusable="false">
+            <path d="M12 48 A38 38 0 0 1 23.1 21.1" class="dial-seg dial-1"/>
+            <path d="M23.1 21.1 A38 38 0 0 1 50 10" class="dial-seg dial-2"/>
+            <path d="M50 10 A38 38 0 0 1 76.9 21.1" class="dial-seg dial-3"/>
+            <path d="M76.9 21.1 A38 38 0 0 1 88 48" class="dial-seg dial-4"/>
+            <line id="difficulty-needle" x1="50" y1="48" x2="50" y2="17"
+                  transform="rotate(-67.5 50 48)"/>
+            <circle cx="50" cy="48" r="4" class="dial-hub"/>
+            <text x="10" y="57">1</text><text x="86" y="57">4</text>
+          </svg>
+          <span id="difficulty-label">Difficulty 1/4</span>
+        </div>
+      </div>
       <p id="card-es" class="es"></p>
       <p id="card-dialect" class="muted"></p>
       <p id="card-pron" class="muted"></p>
