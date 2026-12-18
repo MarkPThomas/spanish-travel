@@ -6,7 +6,8 @@
  *   areas: string[], difficulty: number, label: string, mode?: string,
  *   modeOrder?: number, promptChannel?: string, promptLang?: string,
  *   support?: string, generation?: string}} FormatMeta
- * @typedef {{ttsRate: number, autoAdvance: boolean}} ModalitySettings
+ * @typedef {{ttsRate: number, autoAdvance: boolean,
+ *   sessionMode: import('./session-mode.js').SessionMode}} ModalitySettings
  * @typedef {import('./srs.js').CardState} CardState
  */
 // Three-area modality design — pure module, no DOM/storage.
@@ -51,6 +52,7 @@
 // ceiling toward native as hearing proficiency rises. See speech.js for
 // the labelled levels and clamping.
 import { clampRate, DEFAULT_RATE } from "./speech.js";
+import { DEFAULT_SESSION_MODE, normalizeSessionMode } from "./session-mode.js";
 import { STAGES, stageFor } from "./srs.js";
 export { STAGES, stageFor };
 
@@ -237,11 +239,13 @@ export function stepFormat(format, direction) {
 // when auto-advance is on. Per-card rate subtracts a stage offset so
 // new/young cards are heard slower than mature ones; clamped 0.6–1.0×.
 /** @type {ModalitySettings} */
-export const DEFAULT_SETTINGS = { ttsRate: DEFAULT_RATE, autoAdvance: true };
+export const DEFAULT_SETTINGS = { ttsRate: DEFAULT_RATE, autoAdvance: true,
+  sessionMode: { ...DEFAULT_SESSION_MODE } };
 /** @type {(s?: Partial<ModalitySettings>|null) => ModalitySettings} */
 export const normalizeSettings = (s) => ({
   ttsRate: clampRate(s?.ttsRate ?? DEFAULT_RATE),
   autoAdvance: s?.autoAdvance !== false,
+  sessionMode: normalizeSessionMode(s?.sessionMode),
 });
 /** @param {number|null|undefined} score @returns {number} */
 export function suggestedRateForHearing(score) {

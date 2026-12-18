@@ -1,0 +1,150 @@
+// @ts-check
+/**
+ * @typedef {{delivery: string, recall: string, response: string}} SessionMode
+ * @typedef {{earned: number, possible: number, correct: number,
+ *   partial: number, missed: number, streak: number}} ScoreCounter
+ */
+// Session modes — pure module, no DOM/storage.
+//
+// The flashcard session is controlled by three orthogonal toggles the
+// learner can flip mid-session:
+//   delivery  reading | listening   (how the prompt arrives)
+//   recall    aided | generation    (Spanish shown/heard -> meaning, or
+//                                    meaning given -> produce Spanish)
+//   response  choose | write | speak (exactly one answer surface)
+// Generation is production from scratch, so it cannot be answered from a
+// list: choosing Generation moves a Choose response to Write. Aided
+// recall may use any response. Difficulty is the sum of the word's SRS
+// stage, the delivery, the recall type, and the response mode, and the
+// session score counter awards that many points scaled by how well the
+// answer matched (partial credit for near writing/speaking).
+import { compareTranscript, normalizeText } from "./speech.js";
+
+export const DELIVERIES = ["reading", "listening"];
+export const RECALLS = ["aided", "generation"];
+export const RESPONSES = ["choose", "write", "speak"];
+/** @type {SessionMode} */
+export const DEFAULT_SESSION_MODE = { delivery: "reading", recall: "aided", response: "choose" };
+export const SESSION_MODE_LABELS = {
+  reading: "Reading", listening: "Listening",
+  aided: "Aided recall", generation: "Generation",
+  choose: "Choose", write: "Write", speak: "Speak",
+};
+
+/** @param {Partial<SessionMode>|null|undefined} mode @returns {SessionMode} */
+export function normalizeSessionMode(mode) {
+  const delivery = DELIVERIES.includes(mode?.delivery || "")
+    ? /** @type {string} */ (mode?.delivery) : DEFAULT_SESSION_MODE.delivery;
+  const recall = RECALLS.includes(mode?.recall || "")
+    ? /** @type {string} */ (mode?.recall) : DEFAULT_SESSION_MODE.recall;
+  let response = RESPONSES.includes(mode?.response || "")
+    ? /** @type {string} */ (mode?.response) : DEFAULT_SESSION_MODE.response;
+  // No list to lean on in generation: production is written or spoken.
+  if (recall === "generation" && response === "choose") response = "write";
+  return { delivery, recall, response };
+}
+
+// Word difficulty comes from the card's SRS stage; each harder delivery,
+// recall type, and response adds its step. Total 1 (new word, read,
+// aided, choose) to 8 (mature word, heard, generated, spoken).
+export const WORD_DIFFICULTY = { new: 1, young: 2, learning: 3, mature: 4 };
+export const DELIVERY_DIFFICULTY = { reading: 0, listening: 1 };
+export const RECALL_DIFFICULTY = { aided: 0, generation: 1 };
+export const RESPONSE_DIFFICULTY = { choose: 0, write: 1, speak: 2 };
+export const MAX_DIFFICULTY = 8;
+
+/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode */
+export function difficultyBreakdown(stage, mode) {
+  const m = normalizeSessionMode(mode);
+  const word = WORD_DIFFICULTY[stage] ?? 1;
+  const delivery = DELIVERY_DIFFICULTY[m.delivery];
+  const recall = RECALL_DIFFICULTY[m.recall];
+  const response = RESPONSE_DIFFICULTY[m.response];
+  return { word, delivery, recall, response,
+    total: word + delivery + recall + response, max: MAX_DIFFICULTY, mode: m };
+}
+
+/** @param {ReturnType<typeof difficultyBreakdown>} d @returns {string} */
+export const difficultyText = (d) =>
+  `Word ${d.word} · ${SESSION_MODE_LABELS[d.mode.delivery]} +${d.delivery} · ` +
+  `${SESSION_MODE_LABELS[d.mode.recall]} +${d.recall} · ` +
+  `${SESSION_MODE_LABELS[d.mode.response]} +${d.response}`;
+
+// Closest existing drill format, for profile areas/domains and the SRS
+// grade weight. The session-mode label shown to the learner is built
+// from the toggles themselves, not from this mapping.
+/** @param {Partial<SessionMode>|null|undefined} mode @returns {string} */
+export function formatForSessionMode(mode) {
+  const m = normalizeSessionMode(mode);
+  if (m.recall === "generation")
+    return m.delivery === "listening"
+      ? (m.response === "speak" ? "hear-en-speak" : "hear-en-write")
+      : (m.response === "speak" ? "speak" : "en-es");
+  if (m.delivery === "listening")
+    return m.response === "speak" ? "hear-speak" : "hear-mean";
+  return m.response === "choose" ? "select"
+    : m.response === "speak" ? "read-speak" : "es-en";
+}
+
+// --- Dynamic scoring -------------------------------------------------------
+// No "how hard was that?" self-grade: the answer itself is scored.
+// Choose is exact-or-not. Writing/speaking from scratch earn partial
+// credit for a near match (similarity to the best target), so a typo or
+// a mostly-right spoken form counts for something without counting as
+// known. Hints shave the score. The derived SRS grade follows the score.
+const round2 = (/** @type {number} */ n) => Math.round(n * 100) / 100;
+
+/** @param {{targets: string[], attempt: string, response?: string,
+ *   recall?: string, hints?: number, accentOnly?: boolean}} args
+ *  @returns {{attempted: boolean, score: number, outcome: string,
+ *    grade: string, exact: boolean}} */
+export function scoreAttempt({ targets, attempt, response = "write",
+  recall = "aided", hints = 0, accentOnly = false }) {
+  const a = normalizeText(attempt);
+  if (!a) return { attempted: false, score: 0, outcome: "missed",
+    grade: "again", exact: false };
+  const clean = (targets || []).map((t) => normalizeText(t)).filter(Boolean);
+  const exact = clean.includes(a);
+  let score = 0;
+  if (exact) score = accentOnly ? 0.75 : 1;
+  else if (response !== "choose") {
+    for (const t of clean) {
+      const contained = (t.includes(a) && a.length >= 4) || a.includes(t);
+      const similar = compareTranscript(t, a).score;
+      score = Math.max(score, contained ? Math.max(0.85, similar) : similar);
+    }
+    if (score < 0.45) score = 0; // unrelated answer: no partial credit
+    else score = Math.min(score, 0.94); // near is partial, never full
+  }
+  score = round2(Math.max(0, score - 0.1 * Math.max(0, hints)));
+  const outcome = score >= 0.95 ? "correct" : score >= 0.45 ? "partial" : "missed";
+  const grade = score >= 0.95
+    ? (recall === "generation" || response !== "choose" ? "easy" : "good")
+    : score >= 0.7 ? "good" : score >= 0.45 ? "hard" : "again";
+  return { attempted: true, score, outcome, grade, exact: exact && !accentOnly };
+}
+
+/** @returns {ScoreCounter} */
+export const emptyScore = () => ({ earned: 0, possible: 0, correct: 0,
+  partial: 0, missed: 0, streak: 0 });
+
+/** @param {ScoreCounter} counter @param {number} score 0..1
+ *  @param {number} points difficulty points on offer
+ *  @returns {ScoreCounter} */
+export function applyScore(counter, score, points) {
+  const c = { ...emptyScore(), ...(counter || {}) };
+  const outcome = score >= 0.95 ? "correct" : score >= 0.45 ? "partial" : "missed";
+  c.earned = round2(c.earned + score * points);
+  c.possible += points;
+  c[outcome] += 1;
+  c.streak = outcome === "missed" ? 0 : c.streak + 1;
+  return c;
+}
+
+/** @param {ScoreCounter} counter @returns {string} */
+export const scoreText = (counter) => {
+  const c = { ...emptyScore(), ...(counter || {}) };
+  const earned = Number.isInteger(c.earned) ? String(c.earned) : c.earned.toFixed(1);
+  return `Score ${earned}/${c.possible} · ${c.correct}✓ ${c.partial}◐ ${c.missed}✗` +
+    (c.streak > 1 ? ` · streak ${c.streak}` : "");
+};

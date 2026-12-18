@@ -25,11 +25,12 @@ mixing, generating — lasts longer than learning that feels fluent
    first: yesterday's and last week's material before anything new. No
    review-the-list first; recall cold.
 2. **Interleaved core (~8–10 min)** — due + new mixed across categories and
-   formats. Generate before reveal, tap confidence honestly, grade honestly
-   (Again is information, not failure — it reschedules and re-queues).
+   formats. Set the session-mode toggles (delivery/recall/response) to
+   the stretch you want and flip them as you go; answers are scored
+   dynamically with partial credit, so just answer and move.
 3. **Elaboration moments (woven in)** — when a card returns or clicks, spend
    20 seconds on the relate-it prompt. Not every card; the ones with a hook.
-4. **Reflection close (~1 min)** — read the calibration line, name the
+4. **Reflection close (~1 min)** — read the final score, name the
    hardest item and one phrase you'll say aloud today. Then go say it to a
    human — real conversation is retrieval practice with stakes.
 

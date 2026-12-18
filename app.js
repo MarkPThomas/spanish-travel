@@ -22,15 +22,17 @@ import { emptyProfile, ensureAreas, recordCardResult, profileSummary,
 import { DEFAULT_ITINERARY, assembleLessons, lessonForDate } from "./itinerary.js";
 import { review, applyStretchResult, stats } from "./srs.js";
 import { buildSession, sessionComposition, interleave, assignFormats,
-  clozeFor, checkAttempt, hintFor, MAX_HINT_LEVEL, selectOptions, isDoubleTap,
-  recordCalibration, calibrationSummary, elaborationPrompt, FORMAT_LABELS } from "./learn.js";
+  hintFor, MAX_HINT_LEVEL, selectOptions, isDoubleTap,
+  elaborationPrompt } from "./learn.js";
+import { normalizeSessionMode, difficultyBreakdown, difficultyText,
+  formatForSessionMode, scoreAttempt, emptyScore, applyScore, scoreText,
+  SESSION_MODE_LABELS } from "./session-mode.js";
 import { loadProgress, saveProgress, loadProfile, saveProfile,
   loadSettings, saveSettings, exportJSON, importBackup } from "./store.js";
-import { speak, listenOnce, compareTranscript, recognitionAvailable,
+import { speak, listenOnce, recognitionAvailable,
   ttsAvailable, rateLabel } from "./speech.js";
-import { AREA_LABELS, FORMAT_MATRIX, RESPONSE_MODES, SUPPORT_LABELS,
-  isAudioPrompt, normalizeSettings, effectiveRate, rateForCard, stepFormat,
-  effectiveGradeWeight } from "./modality.js";
+import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
+  from "./modality.js";
 
 const ALL_CARDS = [...DECK, ...GRAMMAR_CARDS];
 const byId = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
@@ -39,9 +41,13 @@ let progress = {};
 let profile = emptyProfile();
 let session = [];
 let current = null; // {card, format}
-let confidence = null;
 let hintsUsed = 0;
 let lastOptionTap = null;
+let selectedOption = null;
+let spokenAttempt = "";
+let currentResult = null;
+let sessionScore = emptyScore();
+let autoAdvanceTimer = null;
 let countryFilter = "all"; // browse/lesson country; review uses dialect focus
 // settings: {ttsRate, autoAdvance, dialect:{focusCountry, regionalShare,
 // variantDisplay, drillTarget}} — standard (Castilian) base always.
@@ -68,11 +74,13 @@ function showView(view) {
 document.querySelectorAll(".tab").forEach((tab) =>
   tab.addEventListener("click", () => showView(tab.dataset.view)));
 
-// Review — Make It Stick session: interleaved categories/countries, rotating
-// retrieval formats, generation before reveal, confidence + elaboration.
-// Grammar drills and country slang ride the same queue and SRS.
+// Review — interleaved categories/countries under learner-controlled
+// session modes (delivery / recall / response toggles), dynamically
+// scored with partial credit. Grammar drills and slang ride the queue.
 let reviewCategory = ""; // "" = mixed across categories
 function startSession() {
+  sessionScore = emptyScore();
+  syncSessionModeControls();
   session = buildSession(ALL_CARDS, progress, Date.now(), 10,
     { ...sessionOpts(), category: reviewCategory });
   nextCard();
@@ -115,14 +123,14 @@ function syncRateControls() {
 async function updateSettings(patch) {
   settings = { ...normalizeSettings({ ...settings, ...patch }),
     dialect: normalizeDialectSettings(patch.dialect || settings.dialect) };
-  syncRateControls(); syncDialectControls();
+  syncRateControls(); syncDialectControls(); syncSessionModeControls();
   await saveSettings(settings);
   // Re-tag queued cards with new per-card rates without losing position.
   const hearing = areaScores(profile).hearing;
   for (const entry of session)
     entry.ttsRate = rateForCard(settings, hearing, entry.stage);
   if (current) $("#card-area").textContent =
-    `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(settings.ttsRate)}`;
+    `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`;
 }
 document.querySelectorAll(".tts-rate").forEach((btn) =>
   btn.addEventListener("click", async () => {
@@ -166,16 +174,42 @@ $("#dialect-target").addEventListener("change", (e) =>
   updateDialect({ drillTarget: e.target.value }));
 $("#dialect-display").addEventListener("change", (e) =>
   updateDialect({ variantDisplay: e.target.value }));
+function syncSessionModeControls() {
+  const mode = normalizeSessionMode(settings.sessionMode);
+  document.querySelectorAll("[data-session-mode]").forEach((btn) => {
+    const active = mode[btn.dataset.sessionMode] === btn.dataset.value;
+    btn.setAttribute("aria-pressed", String(active));
+    // Generation is production from scratch — no list to choose from.
+    btn.disabled = btn.dataset.sessionMode === "response" &&
+      btn.dataset.value === "choose" && mode.recall === "generation";
+    if (btn.disabled) btn.title = "Generation is written or spoken, not chosen";
+    else btn.removeAttribute("title");
+  });
+  $("#session-score").textContent = scoreText(sessionScore);
+}
+document.querySelectorAll("[data-session-mode]").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    const mode = normalizeSessionMode({ ...settings.sessionMode,
+      [btn.dataset.sessionMode]: btn.dataset.value });
+    await updateSettings({ sessionMode: mode });
+    // Flip the current challenge in place (unless already answered —
+    // then the new mode starts with the next card).
+    if (current && !currentResult) renderCard();
+  }));
 function nextCard() {
+  clearTimeout(autoAdvanceTimer);
   current = session[0] || null;
+  currentResult = null;
   $("#card").hidden = !current;
   $("#review-done").hidden = !!current;
   const comp = sessionComposition(session);
+  const mode = normalizeSessionMode(settings.sessionMode);
   $("#queue-info").textContent = current
     ? `${reviewCategory ? reviewCategory + " only · " : "All categories · "}` +
       `${session.length} card(s) left (${comp.new} new · ${comp.due} due · ` +
-      `${comp.stretch} mature stretch · ${comp.pure} pure / ${comp.aided} aided) · ` +
-      `${dialectSummary(settings.dialect)} · ${comp.regionalTarget} regional / ${comp.standardTarget} standard reps · mixed on purpose`
+      `${comp.stretch} mature stretch) · ${SESSION_MODE_LABELS[mode.delivery]} / ` +
+      `${SESSION_MODE_LABELS[mode.recall]} / ${SESSION_MODE_LABELS[mode.response]} · ` +
+      `${dialectSummary(settings.dialect)}`
     : "";
   if (!current) {
     $("#review-done-text").textContent = reviewCategory
@@ -184,61 +218,80 @@ function nextCard() {
       : "✅ Session done. Reflection (30 seconds): what felt hardest, and " +
         "what will you actually say out loud today? Feeling fluent ≠ being " +
         "fluent — the mixed, effortful reps are the ones that stick.";
-    const cal = calibrationSummary(progress);
-    $("#calibration-summary").textContent = cal
-      ? `Calibration over ${cal.n} rated recall(s): ${Math.round(cal.accuracy * 100)}% correct, ` +
-        `average confidence ${cal.meanConf}/3 — ${cal.verdict}.`
-      : "";
+    $("#session-score-summary").textContent =
+      `Final ${scoreText(sessionScore).toLowerCase()}.`;
     return;
   }
   renderCard();
 }
-function setOptionsSummary(text) {
-  const summary = document.querySelector(".card-options summary");
-  if (summary) summary.textContent = text;
+// Answer targets for the current mode: aided recall answers with the
+// meaning, generation (and grammar) with the Spanish form.
+function answerTargets() {
+  const { card } = current;
+  const promptCard = current.promptCard || card;
+  if (card.kind === "grammar")
+    return [current.dialect?.targetForm || promptCard.es];
+  if (current.sessionMode.recall === "aided")
+    return card.en.split("/").map((s) => s.trim()).filter(Boolean);
+  return [...new Set([promptCard.es, current.dialect?.standardForm,
+    current.dialect?.targetForm].filter(Boolean))];
+}
+function grammarOptions(card) {
+  const correct = current.dialect?.targetForm || card.es;
+  const forms = [...new Set(paradigm(card.verb, card.tense)
+    .map((r) => r.form).filter((f) => f !== correct))];
+  const seed = [...card.id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  const distractors = forms.slice(seed % Math.max(1, forms.length))
+    .concat(forms).slice(0, 3);
+  return [correct, ...distractors]
+    .sort((a, b) => ((seed + a.length * 7) % 5) - ((seed + b.length * 7) % 5));
 }
 function renderCard() {
-  const { card, format } = current;
+  const { card } = current;
   const promptCard = current.promptCard || card;
-  confidence = 3; hintsUsed = 0; lastOptionTap = null;
+  const mode = normalizeSessionMode(settings.sessionMode);
+  const format = formatForSessionMode(mode);
+  const breakdown = difficultyBreakdown(current.stage, mode);
+  Object.assign(current, { sessionMode: mode, format,
+    difficulty: breakdown.total, difficultyBreakdown: breakdown,
+    support: mode.recall === "aided" ? "aided" : "pure" });
+  hintsUsed = 0; lastOptionTap = null; selectedOption = null;
+  spokenAttempt = ""; currentResult = null;
+  clearTimeout(autoAdvanceTimer);
   // Core challenge first: a stale/mixed shell must never leave the word
   // and choices blank because secondary fold/badge UI is absent.
   $("#challenge").hidden = false;
   $("#answer").hidden = true;
   $("#btn-reveal").hidden = false;
-  $("#grade-actions").hidden = true;
+  $("#btn-next").hidden = true;
   $("#hint-text").textContent = "";
   $("#btn-hint").disabled = false;
-  document.querySelectorAll("[data-conf]").forEach((b) => b.classList.toggle("active", b.dataset.conf === "3"));
   $("#attempt").value = "";
-  setOptionsSummary("Options · confidence: Certain");
   $("#card-category").textContent = card.category;
   $("#card-country").textContent = current.dialect?.target === "regional"
     ? `◆ ${FOCUS_LABELS[settings.dialect.focusCountry]} form`
     : "Standard form";
-  $("#card-format").textContent = FORMAT_LABELS[format];
+  $("#card-format").textContent =
+    `${SESSION_MODE_LABELS[mode.delivery]} → ${SESSION_MODE_LABELS[mode.response]}`;
   $("#card-area").textContent =
-    `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(settings.ttsRate)}`;
-  $("#card-mode").textContent =
-    `Mode ${current.modeOrder}/4: ${RESPONSE_MODES[current.modeOrder - 1].label}`;
-  // Difficulty dial: visible indicator of this card's format tier (1-4),
-  // needle centered in its arc segment; Easier/Harder moves it.
-  const difficulty = Math.min(4, Math.max(1, current.difficulty || 1));
-  $("#difficulty-label").textContent = `Difficulty ${difficulty}/4`;
+    `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`;
+  $("#card-mode").textContent = difficultyText(breakdown);
+  // Difficulty dial: word stage + delivery + recall + response, 1-8.
+  $("#difficulty-label").textContent = `Difficulty ${breakdown.total}/8`;
   $("#difficulty-dial").setAttribute("aria-label",
-    `Difficulty ${difficulty} of 4: ${FORMAT_LABELS[format]}`);
-  $("#difficulty-dial").title = FORMAT_LABELS[format];
+    `Difficulty ${breakdown.total} of 8: ${difficultyText(breakdown)}`);
+  $("#difficulty-dial").title = difficultyText(breakdown);
   $("#difficulty-needle").setAttribute("transform",
-    `rotate(${-67.5 + (difficulty - 1) * 45} 50 48)`);
-  $("#card-support").textContent = SUPPORT_LABELS[current.support]
+    `rotate(${-67.5 + (breakdown.total - 1) * (135 / 7)} 50 48)`);
+  $("#card-support").textContent = SESSION_MODE_LABELS[mode.recall]
     + (current.stretch ? " · ⭐ mature stretch" : "");
-  $("#btn-easier").disabled = stepFormat(format, -1) === format;
-  $("#btn-harder").disabled = stepFormat(format, 1) === format;
+  // Exactly one answer surface: options, typed entry, or speaking —
+  // never entry alongside visible options.
   const optsEl = $("#select-options");
-  optsEl.hidden = format !== "select";
-  optsEl.innerHTML = format === "select"
-    ? (current.options || selectOptions(card, session.map((e) => e.card),
-        progress[card.id]))
+  optsEl.hidden = mode.response !== "choose";
+  optsEl.innerHTML = mode.response === "choose"
+    ? (card.kind === "grammar" ? grammarOptions(card)
+        : selectOptions(card, session.map((e) => e.card), progress[card.id]))
         .map((o) => `<button type="button" aria-pressed="false" data-option="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")
     : "";
   optsEl.querySelectorAll("[data-option]").forEach((b) =>
@@ -246,7 +299,7 @@ function renderCard() {
       const now = Date.now();
       const submit = isDoubleTap(lastOptionTap, b.dataset.option, now) &&
         !$("#btn-reveal").hidden;
-      $("#attempt").value = b.dataset.option;
+      selectedOption = b.dataset.option;
       optsEl.querySelectorAll("[data-option]").forEach((x) => {
         x.classList.toggle("active", x === b);
         x.setAttribute("aria-pressed", String(x === b));
@@ -254,110 +307,105 @@ function renderCard() {
       lastOptionTap = submit ? null : { option: b.dataset.option, at: now };
       if (submit) $("#btn-reveal").click();
     }));
+  $("#attempt-wrap").hidden = mode.response !== "write";
+  $("#attempt-label").textContent = card.kind === "grammar" ||
+      mode.recall === "generation"
+    ? "Your answer — write it in Spanish" : "Your answer — write the English meaning";
+  $("#btn-mic").hidden = mode.response !== "speak";
+  $("#btn-tts").textContent = mode.delivery === "listening" ? "🔊 Replay" : "🔊 Listen";
+  const answerLang = card.kind === "grammar" || mode.recall === "generation"
+    ? "Spanish" : "English";
   $("#card-prompt-label").textContent = card.kind === "grammar"
-    ? `Conjugate: ${card.prompt}` +
-      (current.dialect?.target === "regional" ? " — regional (vos) form" : "")
-    : {
-      select: "What does this mean? Tap the answer; double-tap to submit.",
-      "es-en": "What does this mean? (type it)",
-      "en-es": "How do you say this in Spanish? (type it)",
-      listen: "Tap Listen, then type what you heard.",
-      "hear-mean": "Tap Listen, then type the English meaning — no transcript.",
-      "read-speak": "Read it aloud in Spanish (mic check optional).",
-      speak: "Say this in Spanish, out loud (mic check optional).",
-      "hear-speak": "Tap Listen, then say it back in Spanish — no text to lean on.",
-      "hear-en-write": "Tap Listen (English), then write it in Spanish.",
-      "hear-en-speak": "Tap Listen (English), then say it in Spanish.",
-      cloze: "Fill the blank — say the whole phrase.",
-    }[format];
-  $("#card-es").textContent =
-    format === "select" || format === "es-en" || format === "read-speak" ? promptCard.es :
-    isAudioPrompt(format) ? "🎧" :
-    format === "cloze" ? clozeFor(promptCard).prompt :
-    card.kind === "grammar" ? card.prompt : card.en;
-  $("#card-pron").textContent = ["select", "es-en", "read-speak"].includes(format) ? promptCard.pronunciation : "";
-  $("#card-dialect").textContent = current.dialect?.target === "regional"
-    ? `◆ Drilling the ${FOCUS_LABELS[settings.dialect.focusCountry]} form — standard: ${current.dialect.standardForm}`
-    : current.dialect?.chips?.length
-      ? `Standard form · ${current.dialect.chips.map((c) => `${c.countryLabel}: ${c.form}`).join(" · ")}`
-      : "";
+    ? `Conjugate${mode.delivery === "reading" ? `: ${card.prompt}` : ""}` +
+      (current.dialect?.target === "regional" ? " — regional (vos) form" : "") +
+      ` · ${mode.response === "choose" ? "tap the form; double-tap to submit"
+        : mode.response === "write" ? "write the form" : "say the form"}`
+    : mode.recall === "aided"
+      ? mode.response === "choose"
+        ? "What does this mean? Tap the answer; double-tap to submit."
+        : `What does this mean? ${mode.response === "write" ? "Write" : "Say"} it in ${answerLang}.`
+      : `How do you say this in Spanish? ${mode.response === "write" ? "Write" : "Say"} it from scratch.`;
+  $("#card-es").textContent = mode.delivery === "listening" ? "🎧"
+    : card.kind === "grammar" ? card.prompt
+    : mode.recall === "aided" ? promptCard.es : card.en;
+  $("#card-pron").textContent = mode.delivery === "reading" &&
+    mode.recall === "aided" && card.kind !== "grammar"
+    ? promptCard.pronunciation : "";
+  $("#card-dialect").textContent = mode.delivery === "listening" ? ""
+    : current.dialect?.target === "regional" && mode.recall === "aided"
+      ? `◆ Drilling the ${FOCUS_LABELS[settings.dialect.focusCountry]} form — standard: ${current.dialect.standardForm}`
+      : current.dialect?.chips?.length && mode.recall === "aided"
+        ? `Standard form · ${current.dialect.chips.map((c) => `${c.countryLabel}: ${c.form}`).join(" · ")}`
+        : "";
   $("#challenge").hidden = false;
   $("#answer").hidden = true;
   $("#btn-reveal").hidden = false;
-  $("#grade-actions").hidden = true;
+  $("#btn-next").hidden = true;
   $("#card").scrollIntoView({ block: "start" });
-  $("#mic-result").textContent = recognitionAvailable()
-    ? "" : "🎤 Speech recognition isn't available in this browser — listen and repeat aloud instead.";
+  $("#mic-result").textContent = mode.response !== "speak" ? ""
+    : recognitionAvailable()
+      ? `🎤 Tap Say it and answer in ${answerLang} — it submits when heard.`
+      : "🎤 Speech recognition isn't available in this browser — say it aloud, then submit to reveal.";
   $("#btn-mic").disabled = !recognitionAvailable();
   $("#btn-tts").disabled = !ttsAvailable();
-  if (isAudioPrompt(format)) speakPrompt();
+  if (mode.delivery === "listening") speakPrompt();
 }
 function speakPrompt(rate = current.ttsRate) {
-  const meta = FORMAT_MATRIX[current.format];
-  if (meta.promptLang === "en")
-    speak(current.card.en.split("/")[0], "en-US", rate);
-  else speak((current.promptCard || current.card).es, ttsLocale(settings.dialect), rate);
-}
-// Manual mode override: step easier/harder than the auto-assigned format;
-// the grade is then weighted by the mode actually used.
-function overrideMode(direction) {
-  if (!current) return;
-  const format = stepFormat(current.format, direction);
-  if (format === current.format) return;
-  const meta = FORMAT_MATRIX[format];
-  Object.assign(current, { format, area: meta.area,
-    difficulty: meta.difficulty, mode: meta.mode, modeOrder: meta.modeOrder,
-    promptChannel: meta.promptChannel, support: meta.support,
-    generation: meta.support,
-    options: format === "select"
-      ? selectOptions(current.card, session.map((e) => e.card),
-          progress[current.card.id]) : null });
-  renderCard();
+  const { card, sessionMode: mode } = current;
+  if (card.kind === "grammar")
+    speak(card.prompt, ttsLocale(settings.dialect), rate);
+  else if (mode.recall === "generation")
+    speak(card.en.split("/")[0], "en-US", rate);
+  else speak((current.promptCard || card).es, ttsLocale(settings.dialect), rate);
 }
 $("#btn-hint").addEventListener("click", () => {
   if (!current || hintsUsed >= MAX_HINT_LEVEL) return;
   hintsUsed += 1;
-  const hint = hintFor(current.promptCard || current.card, current.format, hintsUsed);
+  const pseudoFormat = current.card.kind === "grammar" ||
+    current.sessionMode.recall === "generation" ? "en-es" : "es-en";
+  const hint = hintFor(current.promptCard || current.card, pseudoFormat, hintsUsed);
   $("#hint-text").textContent = hint
     ? `${hint.label}: ${hint.text}  (hint ${hintsUsed}/${MAX_HINT_LEVEL} — earns a little less)`
     : "";
   if (hintsUsed >= MAX_HINT_LEVEL) $("#btn-hint").disabled = true;
 });
-$("#btn-easier").addEventListener("click", () => overrideMode(-1));
-$("#btn-harder").addEventListener("click", () => overrideMode(1));
-document.querySelectorAll("[data-conf]").forEach((btn) =>
-  btn.addEventListener("click", () => {
-    confidence = Number(btn.dataset.conf);
-    document.querySelectorAll("[data-conf]").forEach((b) =>
-      b.classList.toggle("active", b === btn));
-    setOptionsSummary(`Options · confidence: ${btn.textContent}`);
-  }));
 $("#attempt").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !$("#btn-reveal").hidden) {
     e.preventDefault();
     $("#btn-reveal").click();
   }
 });
-$("#btn-reveal").addEventListener("click", () => {
-  if (!current) return;
-  const { card, format } = current;
+// Dynamic scoring: the answer is graded by how well it matched, never
+// by asking how hard it felt. Exact list answers auto-advance; partial
+// and missed answers stay up with the correct form and a Next button.
+$("#btn-reveal").addEventListener("click", async () => {
+  if (!current || currentResult) return;
+  const { card, format, sessionMode: mode } = current;
   const promptCard = current.promptCard || card;
-  let feedback;
-  if (card.kind === "grammar" && current.dialect?.target !== "regional"
-      && !["es-en", "select", "hear-mean"].includes(format)) {
-    const check = checkConjugation(card.verb, card.tense, card.person, $("#attempt").value);
-    feedback = !check.attempted
-      ? "No typed attempt — next time generate an answer first, even a guess. Effortful recall is the point."
-      : check.correct ? "✅ Your attempt matched."
-      : check.accentOnly ? `⚠️ Right form, wrong accent — it's “${check.answer}”. Accents change meaning (habla ≠ hablá).`
-      : "❌ Not quite — compare below, then say the correct form aloud.";
-  } else {
-    const check = checkAttempt(format, promptCard, $("#attempt").value);
-    feedback = !check.attempted
-      ? "No typed attempt — next time generate an answer first, even a guess. Effortful recall is the point."
-      : check.correct ? "✅ Your attempt matched." : "❌ Not quite — compare below, then say the correct form aloud.";
-  }
-  $("#attempt-feedback").textContent = feedback;
+  const attempt = mode.response === "choose" ? (selectedOption || "")
+    : mode.response === "speak" ? spokenAttempt : $("#attempt").value;
+  let accentOnly = false;
+  if (card.kind === "grammar" && attempt)
+    accentOnly = checkConjugation(card.verb, card.tense, card.person, attempt)
+      .accentOnly && current.dialect?.target !== "regional";
+  const result = scoreAttempt({ targets: answerTargets(), attempt,
+    response: mode.response, recall: mode.recall, hints: hintsUsed, accentOnly });
+  currentResult = result;
+  const points = current.difficulty;
+  const earned = Math.round(result.score * points * 10) / 10;
+  sessionScore = applyScore(sessionScore, result.score, points);
+  syncSessionModeControls();
+  const answerShown = answerTargets()[0];
+  $("#attempt-feedback").textContent = !result.attempted
+    ? `✗ No answer — 0/${points} pts. It was “${answerShown}”.`
+    : result.outcome === "correct"
+      ? `✅ Correct — +${earned}/${points} pts.`
+      : result.outcome === "partial"
+        ? `◐ Partial credit — +${earned}/${points} pts. ` +
+          (accentOnly ? "Right form, wrong accent — accents change meaning. "
+            : `You ${mode.response === "speak" ? "said" : "wrote"} “${attempt}”. `) +
+          `Full answer: “${answerShown}”.`
+        : `✗ Not quite — 0/${points} pts. It was “${answerShown}”.`;
   // Standard form primary, regular styling; regional variants as chips
   // with country tag + color, tap/hover for usage/register (title +
   // aria-label + note line — color is never the only indicator).
@@ -402,46 +450,56 @@ $("#btn-reveal").addEventListener("click", () => {
   $("#challenge").hidden = true;
   $("#answer").hidden = false;
   $("#btn-reveal").hidden = true;
-  $("#grade-actions").hidden = false;
+  $("#btn-next").hidden = false;
   $("#card").scrollIntoView({ block: "start" });
+  // Record the dynamically derived grade; harder modes earn more.
+  const weight = Math.round((0.85 + 0.075 * (points - 1)) *
+    (hintsUsed ? Math.max(0.6, 0.85 ** hintsUsed) : 1) * 100) / 100;
+  const modeOpts = { format, hints: hintsUsed };
+  const st = current.stretch
+    ? applyStretchResult(progress[card.id], result.grade, Date.now(), weight, modeOpts)
+    : review(progress[card.id], result.grade, Date.now(), weight, modeOpts);
+  progress[card.id] = st;
+  profile = recordCardResult(profile, card, format, result.grade);
+  await Promise.all([saveProgress(progress), saveProfile(profile)]);
+  if (result.outcome === "correct" && mode.response === "choose")
+    autoAdvanceTimer = setTimeout(advanceAfterResult, 1100);
 });
+async function advanceAfterResult() {
+  if (!current || !currentResult) return;
+  clearTimeout(autoAdvanceTimer);
+  const note = $("#elaboration").value.trim();
+  if (note && progress[current.card.id]?.note !== note) {
+    progress[current.card.id] = { ...progress[current.card.id], note };
+    await saveProgress(progress);
+  }
+  const done = current;
+  session.shift();
+  // Failed recall returns later this session (retrieval again, not rereading).
+  if (currentResult.grade === "again" && !done.retried)
+    session.splice(Math.min(4, session.length), 0,
+      { ...done, retried: true, stretch: false, bucket: "due" });
+  nextCard();
+}
+$("#btn-next").addEventListener("click", advanceAfterResult);
 $("#btn-tts").addEventListener("click", () => current && speakPrompt(settings.ttsRate));
 $("#btn-mic").addEventListener("click", async () => {
-  if (!current) return;
-  $("#mic-result").textContent = "🎤 Listening… say it in Spanish";
+  if (!current || currentResult) return;
+  const spanish = current.card.kind === "grammar" ||
+    current.sessionMode.recall === "generation";
+  $("#mic-result").textContent =
+    `🎤 Listening… answer in ${spanish ? "Spanish" : "English"}`;
   try {
-    const heard = await listenOnce(ttsLocale(settings.dialect));
-    const { score, verdict } = compareTranscript((current.promptCard || current.card).es, heard);
-    const label = { great: "✅ ¡Muy bien!", close: "👍 Close", "keep-trying": "💪 Keep trying", "no-match": "🔁 Try again" }[verdict];
-    $("#mic-result").textContent = `${label} Heard: “${heard}” (${Math.round(score * 100)}% match)`;
+    spokenAttempt = await listenOnce(
+      spanish ? ttsLocale(settings.dialect) : "en-US");
+    $("#mic-result").textContent = `🎤 Heard: “${spokenAttempt}”`;
+    $("#btn-reveal").click(); // spoken answers submit when heard
   } catch (err) {
     $("#mic-result").textContent = err.message === "unsupported"
-      ? "🎤 Speech recognition isn't available here — listen and repeat aloud."
+      ? "🎤 Speech recognition isn't available here — say it aloud, then submit to reveal."
       : "🎤 Didn't catch that — tap Say it and try again.";
   }
 });
-document.querySelectorAll("[data-grade]").forEach((btn) =>
-  btn.addEventListener("click", async () => {
-    if (!current) return;
-    const { card, format } = current;
-    const weight = effectiveGradeWeight(format, hintsUsed);
-    const modeOpts = { format, hints: hintsUsed };
-    let st = current.stretch
-      ? applyStretchResult(progress[card.id], btn.dataset.grade, Date.now(), weight, modeOpts)
-      : review(progress[card.id], btn.dataset.grade, Date.now(), weight, modeOpts);
-    if (confidence) st = recordCalibration(st, confidence, btn.dataset.grade !== "again");
-    const note = $("#elaboration").value.trim();
-    if (note) st.note = note;
-    progress[card.id] = st;
-    profile = recordCardResult(profile, card, format, btn.dataset.grade);
-    await Promise.all([saveProgress(progress), saveProfile(profile)]);
-    session.shift();
-    // Failed recall returns later this session (retrieval again, not rereading).
-    if (btn.dataset.grade === "again" && !current.retried)
-      session.splice(Math.min(4, session.length), 0,
-        { ...current, retried: true, stretch: false, bucket: "due" });
-    nextCard();
-  }));
 
 // Browse / search (vocab + slang + grammar drills)
 const filter = $("#category-filter");
@@ -1108,7 +1166,7 @@ $("#file-import").addEventListener("change", async (e) => {
     if (backup.profile) profile = ensureAreas(backup.profile);
     if (backup.settings) settings = { ...normalizeSettings(backup.settings),
       dialect: normalizeDialectSettings(backup.settings.dialect) };
-    syncRateControls(); syncDialectControls(); renderBrowse(); renderGrammar();
+    syncRateControls(); syncDialectControls(); syncSessionModeControls(); renderBrowse(); renderGrammar();
     await Promise.all([saveProgress(progress), saveProfile(profile), saveSettings(settings)]);
     $("#backup-msg").textContent = "✅ Progress imported.";
     renderStats(); startSession();
@@ -1128,7 +1186,7 @@ $("#file-import").addEventListener("change", async (e) => {
   // match (e.g. mixed-version shell) must never blank the flashcard
   // word and choices, so the session starts no matter what.
   const safe = (fn) => { try { fn(); } catch { /* secondary UI only */ } };
-  safe(syncRateControls); safe(syncDialectControls); safe(setNet);
+  safe(syncRateControls); safe(syncDialectControls); safe(syncSessionModeControls); safe(setNet);
   safe(renderBrowse); safe(renderGrammar); safe(renderPassage);
   safe(renderIgPosts); safe(newMatchRound);
   startSession();

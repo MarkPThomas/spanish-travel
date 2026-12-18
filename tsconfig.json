@@ -25,6 +25,7 @@
     "dialect.js",
     "sync.js",
     "speech.js",
+    "session-mode.js",
     "store.js"
   ],
   "exclude": ["app.js", "sync-ui.js", "sw.js", "tests", "node_modules"]

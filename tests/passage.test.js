@@ -78,7 +78,7 @@ test("UI wiring: passage + dialogue in Grammar, SW v17 precaches passage.js", ()
   assert.match(app, /from "\.\/passage\.js"/);
   assert.match(app, /safe\(renderPassage\);/); assert.match(app, /startSession\(\);/);
   assert.match(app, /openVerbDialogue\(btn\.dataset\.verb\)/);
-  assert.match(sw, /spanish-app-v30/);
+  assert.match(sw, /spanish-app-v31/);
   assert.ok(sw.includes('"passage.js"'));
   assert.match(sw, /network-first/);
   assert.match(sw, /chrome-extension|unsupported schemes/);

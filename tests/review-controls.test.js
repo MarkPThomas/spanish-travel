@@ -6,15 +6,15 @@ import { CATEGORIES, CATEGORY_GROUPS } from "../deck.js";
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 const html = read("index.html"), app = read("app.js"), css = read("styles.css");
-const mock = read("preview/mock-native.js"), sw = read("sw.js");
+const sw = read("sw.js");
 
-test("preview footer reserves its real height instead of hiding the app", () => {
-  assert.match(mock, /position:fixed;bottom:0/);
-  assert.match(mock, /getBoundingClientRect\(\)\.height/);
-  assert.match(mock, /document\.body\.style\.paddingBottom/);
-  assert.match(mock, /scrollPaddingBottom/);
-  assert.match(mock, /ResizeObserver/);
-  assert.match(mock, /addEventListener\('resize', reserveBarSpace\)/);
+test("no sticky footer: altitude mock-native bar is not in the language app", () => {
+  // The bar Mark saw (Alt ft / Snapshot / Test notification) was the
+  // altitude app's preview mock carried into this app; it is gone, and
+  // nothing in the Spanish shell is fixed/sticky to the viewport bottom.
+  assert.doesNotMatch(html + app + css, /mock-native|Mock native|mn-alt|mn-snap/);
+  assert.doesNotMatch(css, /position:\s*(fixed|sticky)/);
+  assert.doesNotMatch(html, /position:fixed/);
 });
 
 test("speech speed is tappable buttons and a manual choice plays exactly", () => {
@@ -27,16 +27,18 @@ test("speech speed is tappable buttons and a manual choice plays exactly", () =>
   assert.match(css, /\.tts-rate\.active/);
 });
 
-test("flashcard answer submission is explicit for chosen or typed answers", () => {
+test("flashcard submission is dynamic-scored, no self-grade interruption", () => {
   assert.match(html, /id="btn-reveal" class="primary">Submit answer<\/button>/);
-  assert.match(html, /choose above or type it, then submit/);
-  assert.match(html, /How did you do\? Tap one to continue\./);
+  assert.match(html, /id="btn-next" class="primary" hidden>Next card<\/button>/);
+  assert.doesNotMatch(html, /How did you do|data-grade|data-conf|confidence/);
+  assert.match(app, /scoreAttempt\(\{ targets: answerTargets\(\)/);
+  assert.match(app, /applyScore\(sessionScore, result\.score, points\)/);
   assert.match(app, /aria-pressed="false" data-option=/);
   assert.match(app, /x\.setAttribute\("aria-pressed", String\(x === b\)\)/);
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v30/);
+  assert.match(sw, /spanish-app-v31/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
@@ -46,10 +48,10 @@ test("double-tap/click on the same list choice auto-submits", () => {
   assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1500), true);
   assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1501), false);
   assert.equal(isDoubleTap({ option: "water", at: 1000 }, "fire", 1100), false);
-  assert.match(app, /select: "What does this mean\? Tap the answer; double-tap to submit\."/);
+  assert.match(app, /What does this mean\? Tap the answer; double-tap to submit\./);
   assert.match(app, /const submit = isDoubleTap\(lastOptionTap, b\.dataset\.option, now\) &&\s+!\$\("#btn-reveal"\)\.hidden;/);
   assert.match(app, /lastOptionTap = submit \? null : \{ option: b\.dataset\.option, at: now \};\s+if \(submit\) \$\("#btn-reveal"\)\.click\(\);/);
-  assert.match(app, /confidence = 3; hintsUsed = 0; lastOptionTap = null;/);
+  assert.match(app, /hintsUsed = 0; lastOptionTap = null; selectedOption = null;/);
   assert.match(css, /#select-options button\{touch-action:manipulation;user-select:none;-webkit-user-select:none;/);
 });
 
@@ -78,13 +80,13 @@ test("difficulty indicator dial is visible on the flashcard", () => {
   assert.ok(challenge.indexOf('id="difficulty-dial"') <
     challenge.indexOf('class="card-details"'), "dial not hidden in a fold");
   assert.match(html, /id="difficulty-needle"/);
-  assert.match(html, /id="difficulty-label">Difficulty 1\/4<\/span>/);
-  assert.match(app, /const difficulty = Math\.min\(4, Math\.max\(1, current\.difficulty \|\| 1\)\);/);
-  assert.match(app, /`Difficulty \$\{difficulty\}\/4`/);
-  assert.match(app, /rotate\(\$\{-67\.5 \+ \(difficulty - 1\) \* 45\} 50 48\)/);
+  assert.match(html, /id="difficulty-label">Difficulty 1\/8<\/span>/);
+  assert.match(app, /difficultyBreakdown\(current\.stage, mode\)/);
+  assert.match(app, /`Difficulty \$\{breakdown\.total\}\/8`/);
+  assert.match(app, /rotate\(\$\{-67\.5 \+ \(breakdown\.total - 1\) \* \(135 \/ 7\)\} 50 48\)/);
   assert.match(css, /\.difficulty-dial\{flex:0 0 92px/);
   assert.match(css, /#difficulty-needle\{[^}]*transition:transform/);
-  assert.match(sw, /spanish-app-v30/);
+  assert.match(sw, /spanish-app-v31/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -115,13 +117,13 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   // Per-card essentials visible; badges/options/answer extras expandable.
   assert.match(html, /<article id="card" class="card review-card"/);
   assert.match(html, /<details class="card-details"><summary>Card details<\/summary>/);
-  assert.match(html, /<details class="card-options"><summary>Options · confidence: Certain<\/summary>/);
   assert.match(html, /<details class="answer-details"><summary>Example, variants & note<\/summary>/);
   assert.ok(html.indexOf('id="card-en"') < html.indexOf('class="answer-details"'));
   assert.ok(html.indexOf('id="card-example"') > html.indexOf('class="answer-details"'));
-  // Certain is the definite default, known or not.
-  assert.match(html, /<button data-conf="3" class="active">Certain<\/button>/);
-  assert.match(app, /confidence = 3; hintsUsed = 0;/);
+  // Session mode toggles + score counter sit above the card, flippable
+  // mid-session without opening the settings fold.
+  assert.ok(html.indexOf('class="session-modes"') < html.indexOf('id="card"'));
+  assert.match(html, /id="session-score"/);
   // No frame, fixed height, sticky card, or inner scroll anywhere.
   assert.doesNotMatch(html + css + app, /review-frame|card-body/);
   assert.doesNotMatch(css, /\.review-card\{[^}]*overflow/);
@@ -129,7 +131,7 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
   // Page scrolls once to the card top on each swap instead.
   assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v30/);
+  assert.match(sw, /spanish-app-v31/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -145,11 +147,10 @@ test("word and choices are first and visible in the challenge", () => {
   // Render unhides the challenge before secondary UI and populates both
   // the prompt word and (for select cards) the choice buttons.
   assert.match(app, /Core challenge first[\s\S]*?\$\("#challenge"\)\.hidden = false;/);
-  assert.match(app, /optsEl\.hidden = format !== "select";/);
+  assert.match(app, /optsEl\.hidden = mode\.response !== "choose";/);
+  assert.match(app, /\$\("#attempt-wrap"\)\.hidden = mode\.response !== "write";/);
+  assert.match(app, /\$\("#btn-mic"\)\.hidden = mode\.response !== "speak";/);
   assert.match(app, /\$\("#card-es"\)\.textContent =/);
   assert.match(css, /#select-options:not\(\[hidden\]\)\{display:flex\}/);
-  // A stale shell without the Options fold cannot throw before render.
-  assert.match(app, /function setOptionsSummary\(text\) \{\s+const summary = document\.querySelector\("\.card-options summary"\);\s+if \(summary\) summary\.textContent = text;/);
-  assert.doesNotMatch(app, /querySelector\("\.card-options summary"\)\.textContent/);
-  assert.match(sw, /spanish-app-v30/);
+  assert.match(sw, /spanish-app-v31/);
 });

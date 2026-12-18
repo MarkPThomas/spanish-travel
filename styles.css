@@ -13,9 +13,6 @@ button:active{transform:scale(.98)}
 .es{font-size:2rem;font-weight:700;margin:12px 0 4px}
 .en{font-size:1.3rem;font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
-.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
-.grades button[data-grade="again"]{border-color:#b91c1c;color:#b91c1c}
-.grades button[data-grade="easy"]{border-color:var(--accent);color:var(--accent)}
 #btn-reveal{width:100%;margin-top:12px}
 input[type=search],select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;flex:1;min-width:140px;background:var(--card)}
 #deck-list{list-style:none;padding:0}
@@ -27,7 +24,6 @@ input[type=search],select{font:inherit;padding:10px;border:1px solid var(--line)
 @media (prefers-color-scheme:dark){:root{--bg:#141816;--ink:#e8ebe9;--card:#1e2421;--line:#333b36;--muted:#9aa69e}}
 .attempt{display:block;text-align:left;margin:12px 0;font-size:.9rem;color:var(--muted)}
 .attempt input,.attempt textarea{width:100%;font:inherit;padding:10px;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-#confidence button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 #attempt-feedback{font-weight:600}
 .note{text-align:left;background:#e7efe9;border-radius:10px;padding:8px 12px}
 .note:empty{display:none}
@@ -152,10 +148,10 @@ nav{flex-wrap:wrap}
    the card; per-card essentials stay visible and secondary material is
    expandable, so challenge -> submit -> result -> next fits one view. */
 [hidden]{display:none!important}
-.session-settings,.card-details,.card-options,.answer-details{
+.session-settings,.card-details,.answer-details{
  border:1px solid var(--line);border-radius:12px;background:var(--card);
  padding:10px 14px;margin:10px 0;text-align:left}
-.session-settings summary,.card-details summary,.card-options summary,
+.session-settings summary,.card-details summary,
 .answer-details summary{cursor:pointer;color:var(--muted);font-weight:600}
 .queue-info{margin:8px 2px}
 .review-card{padding:18px;scroll-margin-top:8px}
@@ -180,6 +176,16 @@ nav{flex-wrap:wrap}
 .review-card .attempt{margin:8px 0}
 .review-actions{margin-top:12px}
 .review-actions #btn-reveal{margin-top:0}
-#grade-actions p{margin:0}
-#grade-actions .grades{margin-top:8px}
 @media (max-width:640px){.review-card{padding:14px}}
+
+/* Session mode toggles: compact segmented controls above the card,
+   flippable mid-session; score counter rides with them. */
+.session-modes{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
+ justify-content:center;margin:10px 0 2px}
+.mode-group{display:flex;align-items:center;gap:4px}
+.mode-group>span{color:var(--muted);font-size:.8rem;font-weight:600}
+.mode-group button{padding:6px 10px;min-height:38px;border-radius:999px;font-size:.9rem}
+.mode-group button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mode-group button:disabled{opacity:.45;cursor:not-allowed}
+.session-score{margin:0;font-weight:700;color:var(--accent)}
+.review-actions #btn-next{width:100%}

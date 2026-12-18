@@ -138,9 +138,11 @@ test("rate levels labelled, clamped 0.6-1.0, never above native", () => {
   assert.equal(rateForLevel("bogus"), 0.75);
   assert.equal(levelForRate(0.62).id, "slow");
   assert.equal(levelForRate(0.97).id, "native");
+  const mode = { delivery: "reading", recall: "aided", response: "choose" };
   assert.deepEqual(normalizeSettings({ ttsRate: 2, autoAdvance: false }),
-    { ttsRate: 1.0, autoAdvance: false });
-  assert.deepEqual(normalizeSettings(null), { ttsRate: 0.75, autoAdvance: true });
+    { ttsRate: 1.0, autoAdvance: false, sessionMode: mode });
+  assert.deepEqual(normalizeSettings(null),
+    { ttsRate: 0.75, autoAdvance: true, sessionMode: mode });
 });
 
 test("auto-advance raises ceiling with hearing, never lowers user setting", () => {
