@@ -158,6 +158,156 @@ test("tooltip definitions restored for inflected OCR forms", () => {
     app.indexOf("Category: ${esc(c.category)}"));
 });
 
+test("OCR definitions: broad lexicon + morphology, corpus fully defined", () => {
+  const cases = [
+    // Function words / demonstratives / pronouns / question words.
+    ["esto", "function", /this/], ["eso", "function", /that/],
+    ["estas", "function", /these/], ["esos", "function", /those/],
+    ["aquella", "function", /that over there/],
+    ["mío", "function", /mine/], ["conmigo", "function", /with me/],
+    ["algo", "function", /something/], ["nada", "function", /nothing/],
+    ["alguien", "function", /someone/], ["nadie", "function", /nobody/],
+    ["cualquiera", "function", /any/], ["quién", "function", /who/],
+    ["cuál", "function", /which/], ["así", "function", /like this/],
+    ["todavía", "function", /still/], ["despacio", "function", /slowly/],
+    ["dentro", "function", /inside/], ["encima", "function", /on top/],
+    ["ojalá", "function", /hopefully/], ["quizás", "function", /perhaps/],
+    ["además", "function", /besides/], ["sus", "function", /their/],
+    // Stem changes and orthographic alternations.
+    ["duele", "verb", /hurt/], ["empieza", "verb", /begin/],
+    ["calienta", "verb", /heat/], ["cuesta", "verb", /cost/],
+    ["huele", "verb", /smell/], ["mide", "verb", /measure/],
+    ["compite", "verb", /compete/], ["pide", "verb", /ask for/],
+    ["repite", "verb", /repeat/], ["sonríe", "verb", /smile/],
+    ["tiñe", "verb", /dye/], ["construye", "verb", /build/],
+    ["construyeron", "verb", /build/], ["cayó", "verb", /fall/],
+    ["leyeron", "verb", /read/], ["busqué", "verb", /look for/],
+    ["llegué", "verb", /arrive/], ["empecé", "verb", /begin/],
+    ["conozco", "verb", /know/], ["elijo", "verb", /choose/],
+    ["sigo", "verb", /follow/],
+    // Future, conditional, subjunctive, vos.
+    ["hablaré", "verb", /speak/], ["comerá", "verb", /eat/],
+    ["vivirá", "verb", /live/], ["hablaría", "verb", /speak/],
+    ["comería", "verb", /eat/], ["tendrá", "verb", /have/],
+    ["diría", "verb", /say/], ["podrá", "verb", /able/],
+    ["coma", "verb", /eat/], ["hable", "verb", /speak/],
+    ["hables", "verb", /speak/], ["comamos", "verb", /eat/],
+    ["haga", "verb", /do/], ["diga", "verb", /say/],
+    ["sepa", "verb", /know/], ["salga", "verb", /leave/],
+    ["venga", "verb", /come/], ["ponga", "verb", /put/],
+    ["traiga", "verb", /bring/], ["oiga", "verb", /hear/],
+    ["tenés", "verb", /have/], ["querés", "verb", /want/],
+    ["andá", "verb", /go/], ["mirá", "verb", /look/],
+    // Irregular preterites, gerunds, participles, imperatives.
+    ["hubo", "verb", /have|there/], ["dije", "verb", /say/],
+    ["traje", "verb", /bring/], ["conduje", "verb", /drive/],
+    ["anduve", "verb", /walk/], ["supe", "verb", /know/],
+    ["vine", "verb", /come/], ["diciendo", "verb", /say/],
+    ["viniendo", "verb", /come/], ["pudiendo", "verb", /able/],
+    ["durmiendo", "verb", /sleep/], ["pidiendo", "verb", /ask for/],
+    ["siguiendo", "verb", /follow/], ["leyendo", "verb", /read/],
+    ["oyendo", "verb", /hear/], ["cayendo", "verb", /fall/],
+    ["trayendo", "verb", /bring/], ["yendo", "verb", /go/],
+    ["hecho", "verb", /do/], ["puesto", "verb", /put/],
+    ["escrito", "verb", /write/], ["abierto", "verb", /open/],
+    ["vuelto", "verb", /return/], ["muerto", "verb", /die/],
+    ["resuelto", "verb", /solve/], ["descubierto", "verb", /discover/],
+    ["mantén", "verb", /maintain/],
+    // Attached clitic pronouns.
+    ["ponte", "verb", /put/], ["pásame", "verb", /pass/],
+    ["dame", "verb", /give/], ["dime", "verb", /say/],
+    ["lléveme", "verb", /carry/], ["estírate", "verb", /stretch/],
+    ["levantarme", "verb", /lift/], ["conocerle", "verb", /know/],
+    ["diciéndole", "verb", /say/], ["golpearlo", "verb", /hit/],
+    ["verte", "verb", /see/], ["aclimatarnos", "verb", /acclimatize/],
+    ["orientarme", "verb", /orient/], ["relajarme", "verb", /relax/],
+    // OCR ñ loss.
+    ["montana", "noun", /mountain/], ["nino", "noun", /child/],
+    ["senor", "noun", /man/], ["manana", "function", /tomorrow|morning/],
+    // Numbers, diminutives, superlatives, -mente, prefixes.
+    ["sesenta", "noun", /60/], ["veintitrés", "noun", /23/],
+    ["doscientos", "noun", /200/], ["ochenta", "noun", /80/],
+    ["quinientos", "noun", /500/], ["trescientos", "noun", /300/],
+    ["veintiocho", "noun", /28/], ["casita", "noun", /little.*casa/],
+    ["perrito", "noun", /little.*perro/],
+    ["momentito", "noun", /little.*momento/],
+    ["despacito", "adverb", /slowly/],
+    ["chiquito", "noun", /little.*chico/],
+    ["altísimo", "adjective", /very/],
+    ["grandísima", "adjective", /very/],
+    ["buenísimo", "adjective", /very/],
+    ["riquísima", "adjective", /very/],
+    ["orgullosamente", "adverb", /orgulloso/],
+    ["desconocido", "adjective", /unknown/],
+    ["imposible", "adjective", /impossible/],
+    ["irregular", "adjective", /irregular/],
+    ["rehacer", "verb", /redo/], ["releer", "verb", /again/],
+    // Everyday lemmas outside the deck + places + English fallback.
+    ["persona", "noun", /person/], ["hombre", "noun", /man/],
+    ["mujer", "noun", /woman/], ["familia", "noun", /family/],
+    ["madre", "noun", /mother/], ["pueblo", "noun", /town/],
+    ["tienda", "noun", /shop|tent/], ["hora", "noun", /hour/],
+    ["clima", "noun", /weather/], ["primavera", "noun", /spring/],
+    ["otoño", "noun", /autumn/], ["invierno", "noun", /winter/],
+    ["verano", "noun", /summer/], ["humildad", "noun", /humility/],
+    ["guardaparque", "noun", /park ranger/],
+    ["ecuador", "noun", /Ecuador/], ["quito", "noun", /Quito/],
+    ["summit", "noun", /English.*cumbre/],
+    ["mountains", "noun", /English.*montañas/],
+    ["climbing", "noun", /English.*escalada/],
+    ["unforgettable", "adjective", /English.*inolvidable/],
+    ["ASEGUIM", "noun", /Mountain Guides/],
+  ];
+  for (const [word, kind, definition] of cases) {
+    const token = analyzeToken(word);
+    assert.equal(token.kind, kind, word);
+    assert.match(token.definition || "", definition, word);
+  }
+  // False-positive guards: neutral words are not slang/idiom cards,
+  // and huele is oler, not huir via a phantom clitic.
+  assert.equal(analyzeToken("casa").definition, "house / home");
+  assert.equal(analyzeToken("estar").definition, "to be (state/place)");
+  assert.equal(analyzeToken("huele").lemma, "oler");
+  assert.equal(analyzeToken("pásame").lemma, "pasar");
+  // Every token in every deck example sentence carries a definition:
+  // the app's own corpus was 621/5889 definitionless before this round.
+  const corpus = analyzePassage(DECK.map((c) => c.example || "").join(" "))
+    .filter((s) => s.token);
+  assert.ok(corpus.length > 5000);
+  assert.deepEqual(corpus.filter((s) => !s.token.definition)
+    .map((s) => s.text), []);
+  // Realistic bilingual caption text, not deck-curated.
+  for (const text of [
+    "Una jornada increíble en la cordillera, compartiendo con grandes " +
+      "amigos y disfrutando de cada momento. Salimos de madrugada, " +
+      "caminamos despacito por la morrena y llegamos a la cumbre " +
+      "cuando el sol tiñó las montañas de oro.",
+    "Después de varios días de aclimatación, el grupo alcanzó el " +
+      "campamento alto. Hubo viento fuerte, nieve dura y " +
+      "temperaturas bajo cero, pero la vista desde arriba fue " +
+      "espectacular. Mañana intentaremos la cumbre si el pronóstico " +
+      "mejora; si no, bajaremos al refugio.",
+    "Qué lindo volver a estos lugares que nos enseñan paciencia, " +
+      "humildad y respeto por la montaña. Cada paso cuenta, cada " +
+      "respiración importa y cada compañero suma.",
+    "The strength of the team, the silence of the mountains and " +
+      "the first light over the glacier made this summit " +
+      "unforgettable. Congratulations to everyone who joined.",
+    "Estábamos cansadísimos, pero contentos. La casita del refugio " +
+      "estaba calentita, la sopa estaba riquísima y afuera nevaba " +
+      "despacito. Hoy toca descansar, hidratarse y dormir temprano.",
+  ]) {
+    const tokens = analyzePassage(text).filter((s) => s.token);
+    assert.deepEqual(tokens.filter((s) => !s.token.definition)
+      .map((s) => s.text), [], text);
+  }
+  // Hashtags/handles define as names instead of going blank.
+  const tagged = analyzePassage("Llega a Quito #mountainlife @octavio.s.o")
+    .filter((s) => s.token);
+  assert.deepEqual(tagged.filter((s) => !s.token.definition)
+    .map((s) => s.text), []);
+});
+
 test("flashcard category mode: session stays in the chosen category", () => {
   const all = [...DECK, ...GRAMMAR_CARDS];
   for (const category of ["colors", "mountaineering", "cussing", "grammar"]) {
@@ -185,7 +335,7 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v17 precaches read.js", 
   assert.match(app, /from "\.\/ocr\.js"/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /safe\(renderIgPosts\);/);
-  assert.match(sw, /spanish-app-v52/);
+  assert.match(sw, /spanish-app-v53/);
   assert.ok(sw.includes('"read.js"'));
 });
 

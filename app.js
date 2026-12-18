@@ -1258,7 +1258,7 @@ function openReadDetail(i) {
   $("#read-detail-title").textContent = seg.text;
   $("#read-detail-kind").textContent =
     { verb: "verb", noun: "noun", adjective: "adjective", phrase: "phrase",
-      function: "function word" }[t.kind];
+      adverb: "adverb", function: "function word" }[t.kind] || t.kind;
   const lines = [];
   // Definition first, always: an inflected OCR form resolves to its
   // lemma's meaning instead of showing grammar with no definition.

@@ -66,7 +66,7 @@ test("every general vocab set can field a full 8-question round", () => {
   }
 });
 
-test("UI wiring: easy/hard modes, options + typed answer, SW v52", () => {
+test("UI wiring: easy/hard modes, options + typed answer, SW v53", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -78,7 +78,7 @@ test("UI wiring: easy/hard modes, options + typed answer, SW v52", () => {
   assert.match(app, /from "\.\/fillblank\.js"/);
   assert.match(app, /buildFillBlankRound/);
   assert.match(app, /answerFillBlank/);
-  assert.match(sw, /spanish-app-v52/);
+  assert.match(sw, /spanish-app-v53/);
   assert.match(sw, /"fillblank\.js"/);
 });
 
