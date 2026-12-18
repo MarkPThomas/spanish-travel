@@ -56,15 +56,20 @@ export const RECALL_DIFFICULTY = { aided: 0, generation: 1 };
 export const RESPONSE_DIFFICULTY = { choose: 0, write: 1, speak: 2 };
 export const MAX_DIFFICULTY = 8;
 
-/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode */
-export function difficultyBreakdown(stage, mode) {
+/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode
+ *  @param {number} [boost] extra challenge steps (0-3) the dial adds
+ *  when word + mode alone cannot reach the target total: 1 = no
+ *  hints, 2 = also no listen/replay, 3 = also exact-only scoring. */
+export function difficultyBreakdown(stage, mode, boost = 0) {
   const m = normalizeSessionMode(mode);
   const word = WORD_DIFFICULTY[stage] ?? 1;
   const delivery = DELIVERY_DIFFICULTY[m.delivery];
   const recall = RECALL_DIFFICULTY[m.recall];
   const response = RESPONSE_DIFFICULTY[m.response];
-  return { word, delivery, recall, response,
-    total: word + delivery + recall + response, max: MAX_DIFFICULTY, mode: m };
+  const b = Math.max(0, Math.min(3, Math.trunc(boost || 0)));
+  return { word, delivery, recall, response, boost: b,
+    total: word + delivery + recall + response + b,
+    max: MAX_DIFFICULTY, mode: m };
 }
 
 /** Difficulty contributed by the mode alone (0-4), before word stage.
@@ -80,11 +85,11 @@ export function modeDifficulty(mode) {
 // blue future needle harder, right-to-left moves it easier. The future
 // needle follows the drag continuously (animated), then snaps to the
 // nearest whole difficulty step and sticks when the press ends.
-// Sensitivity: 16px per step puts the full four-step min-to-max range
-// in a 64px swipe — inside the center-to-edge distance of the 138px
-// dial, so either extreme is reachable in one drag from where the
-// finger naturally lands (28px/step needed 112px and ran off the dial).
-export const DIFFICULTY_DRAG_STEP_PX = 16;
+// Sensitivity: 9px per step puts the full 1-to-8 target range in a
+// 63px swipe — inside the center-to-edge distance of the 138px dial,
+// so either extreme is reachable in one drag from where the finger
+// naturally lands.
+export const DIFFICULTY_DRAG_STEP_PX = 9;
 
 /** Fractional pending step while dragging, clamped to the mode range.
  *  @param {number} startPending @param {number} deltaX
@@ -124,11 +129,63 @@ export function adjustSessionMode(mode, delta) {
     .sort((a, b) => cost(a) - cost(b))[0] || base;
 }
 
+/** Achievable next-question totals from a pool of queued entries.
+ *  Word stage contributes 1-4, mode 0-4, and boost 0-3 fills any
+ *  remaining gap, so the dial can always reach 8 (a new word at the
+ *  hardest mode + boost 3) instead of stopping at 5.
+ *  @param {{stage: string}[]} entries @returns {{min: number, max: number}|null} */
+export function difficultyRange(entries) {
+  if (!entries?.length) return null;
+  const words = entries.map((e) => WORD_DIFFICULTY[e.stage] ?? 1);
+  return { min: Math.min(...words), max: MAX_DIFFICULTY };
+}
+
+/** Plan the next question for a target total difficulty (1-8): pick
+ *  the queued entry + session mode whose word stage + mode lands on
+ *  (or closest to) the target. This is what lets the blue needle go
+ *  past 5 — dragging harder brings a harder-stage word forward
+ *  instead of only hardening the mode on an arbitrary new word.
+ *  Exact total first, then earliest queued entry, then fewest mode
+ *  changes from the current toggles.
+ *  @param {{stage: string}[]} entries
+ *  @param {Partial<SessionMode>|null|undefined} baseMode
+ *  @param {number} target
+ *  @returns {{index: number, mode: SessionMode, total: number,
+ *    stage: string, boost: number}|null} */
+export function planNextDifficulty(entries, baseMode, target) {
+  if (!entries?.length) return null;
+  const base = normalizeSessionMode(baseMode);
+  const wanted = Math.max(1, Math.min(MAX_DIFFICULTY,
+    Math.round(Number(target) || 1)));
+  const modeCost = (m) => (m.response !== base.response ? 1 : 0) +
+    (m.recall !== base.recall ? 2 : 0) +
+    (m.delivery !== base.delivery ? 3 : 0);
+  let best = null;
+  entries.forEach((entry, index) => {
+    for (const mode of ALL_MODES) {
+      for (let boost = 0; boost <= 3; boost++) {
+        const total = difficultyBreakdown(entry.stage, mode, boost).total;
+        if (total > MAX_DIFFICULTY) continue;
+        // Exact total first; prefer no boost (harder word/mode first),
+        // then earliest queued entry, then fewest mode changes.
+        const rank = [Math.abs(total - wanted), boost, index, modeCost(mode)];
+        if (!best || rank.some((v, i) => v !== best.rank[i] &&
+            rank.slice(0, i).every((u, j) => u === best.rank[j]) &&
+            v < best.rank[i]))
+          best = { index, mode, total, stage: entry.stage, boost, rank };
+      }
+    }
+  });
+  return best && { index: best.index, mode: best.mode,
+    total: best.total, stage: best.stage, boost: best.boost };
+}
+
 /** @param {ReturnType<typeof difficultyBreakdown>} d @returns {string} */
 export const difficultyText = (d) =>
   `Word ${d.word} · ${SESSION_MODE_LABELS[d.mode.delivery]} +${d.delivery} · ` +
   `${SESSION_MODE_LABELS[d.mode.recall]} +${d.recall} · ` +
-  `${SESSION_MODE_LABELS[d.mode.response]} +${d.response}`;
+  `${SESSION_MODE_LABELS[d.mode.response]} +${d.response}` +
+  (d.boost ? ` · Boost +${d.boost}` : "");
 
 // Closest existing drill format, for profile areas/domains and the SRS
 // grade weight. The session-mode label shown to the learner is built
@@ -159,7 +216,7 @@ const round2 = (/** @type {number} */ n) => Math.round(n * 100) / 100;
  *  @returns {{attempted: boolean, score: number, outcome: string,
  *    grade: string, exact: boolean}} */
 export function scoreAttempt({ targets, attempt, response = "write",
-  recall = "aided", hints = 0, accentOnly = false }) {
+  recall = "aided", hints = 0, accentOnly = false, exactOnly = false }) {
   const a = normalizeText(attempt);
   if (!a) return { attempted: false, score: 0, outcome: "missed",
     grade: "again", exact: false };
@@ -176,6 +233,7 @@ export function scoreAttempt({ targets, attempt, response = "write",
     if (score < 0.45) score = 0; // unrelated answer: no partial credit
     else score = Math.min(score, 0.94); // near is partial, never full
   }
+  if (exactOnly) score = exact && !accentOnly ? 1 : 0;
   score = round2(Math.max(0, score - 0.1 * Math.max(0, hints)));
   const outcome = score >= 0.95 ? "correct" : score >= 0.45 ? "partial" : "missed";
   const grade = score >= 0.95

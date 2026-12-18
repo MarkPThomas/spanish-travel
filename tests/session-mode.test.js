@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AIDED_RECALL_CHOICES, normalizeSessionMode, difficultyBreakdown,
-  modeDifficulty, adjustSessionMode, difficultyDragPending,
+  modeDifficulty, adjustSessionMode, difficultyRange,
+  planNextDifficulty, difficultyDragPending,
   snapDifficultyPending, DIFFICULTY_DRAG_STEP_PX,
   difficultyText, formatForSessionMode, scoreAttempt, emptyScore,
   applyScore, scoreText }
@@ -119,14 +120,18 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles, one answer surface, auto-advance, SW v35", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v42", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
     for (const v of values)
       assert.match(html, new RegExp(
         `data-session-mode="${group}" data-value="${v}"`));
-  assert.ok(html.indexOf('class="session-modes"') < html.indexOf('id="queue-info"'));
+  assert.ok(html.indexOf('</article>') < html.indexOf('class="session-modes"'));
+  assert.ok(html.indexOf('id="difficulty-dial"') <
+    html.indexOf('id="session-score"'));
+  assert.ok(html.indexOf('id="session-score"') <
+    html.indexOf('id="challenge"'));
   assert.match(css, /\.session-modes\{display:flex;flex-wrap:wrap/);
   assert.match(css, /\.mode-group button\[aria-pressed="true"\]/);
   // Exactly one of options / typed entry / mic is ever shown.
@@ -142,7 +147,7 @@ test("UI wiring: compact toggles, one answer surface, auto-advance, SW v35", () 
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v41/);
+  assert.match(sw, /spanish-app-v42/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -172,13 +177,35 @@ test("next-question difficulty: step mode easier/harder, clamped", () => {
   assert.equal(difficultyDragPending(0, DIFFICULTY_DRAG_STEP_PX / 2, 0, 4), 0.5);
   assert.equal(difficultyDragPending(0, 9999, 0, 4), 4);
   assert.equal(difficultyDragPending(0, -9999, -2, 4), -2);
-  // Sensitivity (Mark: couldn't drag min to max on screen): the full
-  // four-step range fits in a 64px swipe, within the center-to-edge
-  // distance of the 138px dial, in both directions.
-  assert.ok(DIFFICULTY_DRAG_STEP_PX * 4 <= 64,
-    `full range ${DIFFICULTY_DRAG_STEP_PX * 4}px exceeds one swipe`);
-  assert.equal(difficultyDragPending(0, 64, 0, 4), 4); // min -> max
-  assert.equal(difficultyDragPending(4, -64, 0, 4), 0); // max -> min
+  // Sensitivity: the full 1-to-8 target range fits in a 63px swipe,
+  // within the center-to-edge distance of the 138px dial.
+  assert.ok(DIFFICULTY_DRAG_STEP_PX * 7 <= 64,
+    `full range ${DIFFICULTY_DRAG_STEP_PX * 7}px exceeds one swipe`);
+  assert.equal(difficultyDragPending(1, 63, 1, 8), 8); // min -> max
+  assert.equal(difficultyDragPending(8, -63, 1, 8), 1); // max -> min
+  // Mark: dial only went to 5 of 8. Cause: mode alone caps at +4 on a
+  // new word (stage 1). The dial now targets the total and plans a
+  // harder-stage queued word + mode, so 6-8 are reachable when the
+  // queue holds a harder word; boost steps fill the rest so even an
+  // all-new queue reaches 8 instead of stopping at 5.
+  const queue = [{ stage: "new" }, { stage: "young" },
+    { stage: "learning" }, { stage: "mature" }];
+  assert.deepEqual(difficultyRange(queue), { min: 1, max: 8 });
+  assert.deepEqual(difficultyRange([{ stage: "new" }]), { min: 1, max: 8 });
+  for (let target = 1; target <= 8; target++) {
+    const plan = planNextDifficulty(queue, easy, target);
+    assert.equal(plan.total, target, `target ${target}`);
+    assert.equal(difficultyBreakdown(plan.stage, plan.mode).total, target);
+  }
+  assert.equal(planNextDifficulty(queue, easy, 8).index, 3);
+  assert.equal(planNextDifficulty(queue, easy, 1).index, 0);
+  const boosted = planNextDifficulty([{ stage: "new" }], easy, 8);
+  assert.equal(boosted.total, 8);
+  assert.equal(boosted.boost, 3); // new 1 + hardest mode 4 + boost 3
+  assert.equal(difficultyBreakdown("new", boosted.mode, boosted.boost).total, 8);
+  assert.equal(planNextDifficulty(queue, easy, 8).boost, 0);
+  assert.match(app, /session\[0\]\.difficultyBoost = plan\.boost/);
+  assert.match(app, /exactOnly: \(current\.difficultyBoost \|\| 0\) >= 3/);
   assert.equal(snapDifficultyPending(1.6), 2);
   assert.equal(snapDifficultyPending(-0.4), -0);
   // Dual needles in UI: full black current + blue future, dragged
@@ -196,7 +223,9 @@ test("next-question difficulty: step mode easier/harder, clamped", () => {
   assert.match(app, /addEventListener\("pointerup", endDrag\)/);
   assert.match(app, /pendingNextDifficulty = snapDifficultyPending\(pendingNextDifficulty\);/);
   assert.doesNotMatch(app, /pointermove"[\s\S]{0,400}renderCard\(\)/);
-  assert.match(app, /adjustSessionMode\(settings\.sessionMode,/);
+  assert.match(app, /planNextDifficulty\(session, settings\.sessionMode,/);
+  assert.match(app, /session\.unshift\(session\.splice\(plan\.index, 1\)\[0\]\)/);
+  assert.match(app, /difficultyRange\(nextEntries\(\)\)/);
   assert.match(css, /#difficulty-needle\{stroke:#000/);
   assert.match(css, /#future-difficulty-needle\{stroke:#2563eb/);
   assert.match(css, /\.difficulty-dial\{[^}]*touch-action:none/);

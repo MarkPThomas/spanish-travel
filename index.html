@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v41</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v42</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="match" class="tab">Match</button>
@@ -78,8 +78,7 @@
       </div>
       <label><input type="checkbox" class="tts-auto"> Auto-advance speed as hearing improves</label>
     </div>
-    <p class="muted">Session mode toggles between the instructions and
-    the card set delivery
+    <p class="muted">Session mode toggles beneath the card set delivery
     (reading/listening), recall (aided/generation), and response
     (choose/write/speak) — flip them any time and the session follows.
     Answers are scored dynamically, with partial credit for near writing
@@ -93,25 +92,6 @@
       question; blue needle is the next.</p>
       <p class="next-difficulty"><span>Next question</span>
         <span id="next-difficulty-preview" class="muted" role="status"></span></p>
-    </div>
-    <div class="session-modes" aria-label="Session mode">
-      <div class="mode-group" role="group" aria-label="Delivery">
-        <span>Delivery</span>
-        <button type="button" data-session-mode="delivery" data-value="reading" aria-pressed="true">Reading</button>
-        <button type="button" data-session-mode="delivery" data-value="listening" aria-pressed="false">Listening</button>
-      </div>
-      <div class="mode-group" role="group" aria-label="Recall">
-        <span>Recall</span>
-        <button type="button" data-session-mode="recall" data-value="aided" aria-pressed="true">Aided</button>
-        <button type="button" data-session-mode="recall" data-value="generation" aria-pressed="false">Generation</button>
-      </div>
-      <div class="mode-group" role="group" aria-label="Response">
-        <span>Response</span>
-        <button type="button" data-session-mode="response" data-value="choose" aria-pressed="true">Choose</button>
-        <button type="button" data-session-mode="response" data-value="write" aria-pressed="false">Write</button>
-        <button type="button" data-session-mode="response" data-value="speak" aria-pressed="false">Speak</button>
-      </div>
-      <p id="session-score" class="session-score" role="status">Score 0/0 · 0✓ 0◐ 0✗</p>
     </div>
     <p id="queue-info" class="muted queue-info"></p>
     <article id="card" class="card review-card" aria-label="Flashcard">
@@ -138,6 +118,7 @@
           </svg>
           <span id="difficulty-label">Current 1/8 · Next 1/8</span>
         </div>
+      <p id="session-score" class="session-score" role="status">Score 0/0 · 0✓ 0◐ 0✗</p>
       </div>
       <div id="challenge">
       <p id="card-es" class="es"></p>
@@ -176,6 +157,24 @@
         <button id="btn-next" class="primary" hidden>Next card</button>
       </div>
     </article>
+    <div class="session-modes" aria-label="Session mode">
+      <div class="mode-group" role="group" aria-label="Delivery">
+        <span>Delivery</span>
+        <button type="button" data-session-mode="delivery" data-value="reading" aria-pressed="true">Reading</button>
+        <button type="button" data-session-mode="delivery" data-value="listening" aria-pressed="false">Listening</button>
+      </div>
+      <div class="mode-group" role="group" aria-label="Recall">
+        <span>Recall</span>
+        <button type="button" data-session-mode="recall" data-value="aided" aria-pressed="true">Aided</button>
+        <button type="button" data-session-mode="recall" data-value="generation" aria-pressed="false">Generation</button>
+      </div>
+      <div class="mode-group" role="group" aria-label="Response">
+        <span>Response</span>
+        <button type="button" data-session-mode="response" data-value="choose" aria-pressed="true">Choose</button>
+        <button type="button" data-session-mode="response" data-value="write" aria-pressed="false">Write</button>
+        <button type="button" data-session-mode="response" data-value="speak" aria-pressed="false">Speak</button>
+      </div>
+    </div>
     <div id="review-done" hidden>
       <p id="review-done-text">✅ Session done. Reflection (30 seconds): what felt hardest, and what
       will you actually say out loud today? Feeling fluent ≠ being fluent —

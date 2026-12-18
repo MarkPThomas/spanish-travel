@@ -217,9 +217,8 @@ nav{flex-wrap:wrap}
 .review-actions #btn-reveal{margin-top:0}
 @media (max-width:640px){.review-card{padding:14px}}
 
-/* Session mode toggles: compact segmented controls between the
-   instructions and the card,
-   flippable mid-session; score counter rides with them. */
+/* Session mode toggles: compact segmented controls beneath the card,
+   flippable mid-session. Score counter sits beside the difficulty dial. */
 .session-modes{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
  justify-content:center;margin:10px 0 2px}
 .mode-group{display:flex;align-items:center;gap:4px}
@@ -227,5 +226,5 @@ nav{flex-wrap:wrap}
 .mode-group button{padding:6px 10px;min-height:38px;border-radius:999px;font-size:.9rem}
 .mode-group button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .mode-group button:disabled{opacity:.45;cursor:not-allowed}
-.session-score{margin:0;font-weight:700;color:var(--accent)}
+.session-score{flex:1 1 170px;margin:0;text-align:left;font-weight:700;color:var(--accent)}
 .review-actions #btn-next{width:100%}

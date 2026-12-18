@@ -38,7 +38,7 @@ test("flashcard submission is dynamic-scored, no self-grade interruption", () =>
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v41/);
+  assert.match(sw, /spanish-app-v42/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
@@ -87,14 +87,14 @@ test("difficulty indicator dial is visible on the flashcard", () => {
   assert.match(html, /id="difficulty-needle"/);
   assert.match(html, /id="future-difficulty-needle"/);
   assert.match(html, /id="difficulty-label">Current 1\/8 · Next 1\/8<\/span>/);
-  assert.match(app, /difficultyBreakdown\(current\.stage, mode\)/);
+  assert.match(app, /difficultyBreakdown\(current\.stage, mode,\s+current\.difficultyBoost \|\| 0\)/);
   assert.match(app, /`Current \$\{currentTotal\}\/8 · Next \$\{nextTotal\}\/8`/);
   assert.match(app, /difficultyAngle\(breakdown\.total\)/);
   assert.match(app, /difficultyAngle\(futureDisplayTotal\)/);
   assert.match(css, /\.difficulty-dial\{flex:0 0 138px/);
   assert.match(css, /#difficulty-needle\{stroke:#000[^}]*transition:transform/);
   assert.match(css, /#future-difficulty-needle\{stroke:#2563eb[^}]*transition:transform/);
-  assert.match(sw, /spanish-app-v41/);
+  assert.match(sw, /spanish-app-v42/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -128,19 +128,25 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.match(html, /<details class="answer-details"><summary>Example, variants & note<\/summary>/);
   assert.ok(html.indexOf('id="card-en"') < html.indexOf('class="answer-details"'));
   assert.ok(html.indexOf('id="card-example"') > html.indexOf('class="answer-details"'));
-  // Session mode toggles + score counter sit above the card, flippable
-  // mid-session without opening the settings fold.
-  assert.ok(html.indexOf('class="session-modes"') < html.indexOf('id="card"'));
-  assert.match(html, /id="session-score"/);
+  // Score counter sits beside the difficulty dial; session mode
+  // toggles sit beneath the card, flippable mid-session without
+  // opening the settings fold.
+  assert.ok(html.indexOf('id="difficulty-dial"') <
+    html.indexOf('id="session-score"'));
+  assert.ok(html.indexOf('id="session-score"') <
+    html.indexOf('id="challenge"'));
+  assert.ok(html.indexOf('id="card"') <
+    html.indexOf('class="session-modes"'));
+  assert.match(css, /\.session-score\{flex:1 1 170px/);
   // No frame, fixed height, sticky card, or inner scroll anywhere.
   assert.doesNotMatch(html + css + app, /review-frame|card-body/);
   assert.doesNotMatch(css, /\.review-card\{[^}]*overflow/);
   assert.doesNotMatch(css, /\.review-card\{[^}]*(position:sticky|height:)/);
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
   // Page scrolls once to the instructions top on each swap, keeping
-  // instructions, mode groups, and the card in one reading order.
+  // instructions and the card in view; modes stay beneath the card.
   assert.equal((app.match(/\$\("#review-instructions"\)\?\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v41/);
+  assert.match(sw, /spanish-app-v42/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -162,27 +168,35 @@ test("word and choices are first and visible in the challenge", () => {
   assert.match(app, /\$\("#btn-mic"\)\.hidden = mode\.response !== "speak";/);
   assert.match(app, /\$\("#card-es"\)\.textContent =/);
   assert.match(css, /#select-options:not\(\[hidden\]\)\{display:flex\}/);
-  assert.match(sw, /spanish-app-v41/);
+  assert.match(sw, /spanish-app-v42/);
 });
 
-test("instructions above card, three mode groups between them", () => {
+test("instructions above card, score beside difficulty, modes beneath", () => {
   const instructions = html.indexOf('id="review-instructions"');
   const modes = html.indexOf('class="session-modes"');
   const queue = html.indexOf('id="queue-info"');
   const card = html.indexOf('id="card"');
-  assert.ok(instructions > -1 && instructions < modes);
-  assert.ok(modes < queue && queue < card);
+  const cardEnd = html.indexOf('</article>', card);
+  assert.ok(instructions > -1 && instructions < queue);
+  assert.ok(queue < card && cardEnd < modes);
   const above = html.slice(instructions, card);
   for (const id of ["card-prompt-label", "next-difficulty-preview"])
     assert.ok(above.includes(`id="${id}"`), `${id} above card`);
   assert.match(above, /Drag the difficulty dial/);
+  assert.equal(above.includes('class="session-modes"'), false);
+  const below = html.slice(modes, html.indexOf('id="review-done"'));
   for (const group of ["Delivery", "Recall", "Response"])
-    assert.ok(above.includes(`aria-label="${group}"`), `${group} grouped`);
-  assert.ok(above.indexOf('aria-label="Delivery"') <
-    above.indexOf('aria-label="Recall"'));
-  assert.ok(above.indexOf('aria-label="Recall"') <
-    above.indexOf('aria-label="Response"'));
-  const cardHtml = html.slice(card, html.indexOf('id="review-done"'));
+    assert.ok(below.includes(`aria-label="${group}"`), `${group} grouped`);
+  assert.ok(below.indexOf('aria-label="Delivery"') <
+    below.indexOf('aria-label="Recall"'));
+  assert.ok(below.indexOf('aria-label="Recall"') <
+    below.indexOf('aria-label="Response"'));
+  const difficultyBar = html.slice(html.indexOf('class="difficulty-bar"'),
+    html.indexOf('id="challenge"'));
+  assert.ok(difficultyBar.indexOf('id="difficulty-dial"') <
+    difficultyBar.indexOf('id="session-score"'),
+    "score beside difficulty dial");
+  const cardHtml = html.slice(card, cardEnd);
   for (const banned of ["card-prompt-label", "next-difficulty-preview",
       "difficulty-drag-hint", "Drag the difficulty dial",
       "Type it from scratch", "Your association"])
@@ -190,13 +204,13 @@ test("instructions above card, three mode groups between them", () => {
       `${banned} extracted from card`);
   assert.doesNotMatch(app, /Tap Say it and answer|write it in Spanish|write the English meaning/);
   assert.match(css, /\.review-instructions\{[^}]*scroll-margin-top:8px\}/);
-  assert.match(sw, /spanish-app-v41/);
+  assert.match(sw, /spanish-app-v42/);
 });
 
 test("update path bypasses HTTP cache and version is visible", () => {
   assert.match(app, /register\("sw\.js", \{ updateViaCache: "none" \}\)/);
   assert.match(app, /visibilitychange/);
   assert.match(app, /btn-check-update/);
-  assert.match(html, /id="app-version">v41</);
+  assert.match(html, /id="app-version">v42</);
   assert.match(html, /id="btn-check-update"/);
 });
