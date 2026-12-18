@@ -11,17 +11,19 @@ import { ACTIVITY_CATEGORIES } from "../itinerary.js";
 // Food was already a topical set; colors/counting/weather/dates and
 // animals/sports/architecture/mountaineering are new (Dec 17, 2026).
 const TOPICS = ["colors", "counting", "weather", "dates",
-  "animals", "sports", "architecture", "mountaineering"];
+  "animals", "sports", "architecture", "mountaineering",
+  "body", "bones", "vehicles"];
 const byCat = (cat) => DECK.filter((c) => c.category === cat);
 
 test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
   const sizes = { colors: 30, counting: 35, weather: 31, dates: 33,
-    animals: 31, sports: 30, architecture: 31, mountaineering: 69, food: 33 };
+    animals: 57, sports: 30, architecture: 31, mountaineering: 69,
+    body: 41, bones: 33, vehicles: 34, food: 33 };
   for (const cat of [...TOPICS, "food"]) {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 672);
+  assert.equal(DECK.length, 806);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -40,7 +42,10 @@ const VERBS = {
   counting: ["contar", "sumar", "restar"],
   weather: ["llover", "nevar", "soplar"],
   dates: ["empezar", "terminar", "durar"],
-  animals: ["volar", "ladrar", "cazar"],
+  animals: ["volar", "ladrar", "cazar", "picar", "morder", "rugir"],
+  body: ["mover", "flexionar", "agarrar", "tocar"],
+  bones: ["fracturarse", "romperse", "dislocarse"],
+  vehicles: ["manejar", "frenar", "acelerar", "estacionar", "girar", "chocar"],
   sports: ["ganar", "perder", "correr", "nadar", "esquiar", "entrenar"],
   architecture: ["construir", "diseñar", "restaurar"],
   mountaineering: ["escalar", "asegurar", "rapelar", "encordarse"],
@@ -140,7 +145,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v20/);
+  assert.match(sw, /spanish-app-v21/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -163,6 +168,35 @@ test("animals/sports/architecture/mountaineering cover their cores", () => {
   const mountain = new Set(es("mountain"));
   for (const w of es("mountaineering"))
     assert.ok(!mountain.has(w), `${w} duplicated in mountain`);
+});
+
+test("body/bones/vehicles + expanded animals cover their cores", () => {
+  const es = (cat) => byCat(cat).map((c) => c.es);
+  for (const w of ["el cuerpo", "la cabeza", "el ojo", "la mano", "el dedo",
+                   "la rodilla", "el tobillo", "el pie", "el corazón",
+                   "el pulmón", "la sangre", "mover", "agarrar"])
+    assert.ok(es("body").includes(w), `body missing ${w}`);
+  for (const w of ["el hueso", "el cráneo", "la columna vertebral",
+                   "las costillas", "la clavícula", "el fémur", "la tibia",
+                   "la rótula", "la fractura", "fracturarse", "romperse"])
+    assert.ok(es("bones").includes(w), `bones missing ${w}`);
+  for (const w of ["el vehículo", "el coche", "el camión", "el tren",
+                   "el avión", "el barco", "la moto", "el teleférico",
+                   "la rueda", "el freno", "manejar", "frenar", "estacionar"])
+    assert.ok(es("vehicles").includes(w), `vehicles missing ${w}`);
+  // Animals expansion: farm/water/Andean additions appended after the
+  // original 31, so existing card ids/progress are untouched.
+  assert.equal(byCat("animals")[30].es, "cazar");
+  for (const w of ["el cerdo", "la cabra", "el colibrí", "la ballena",
+                   "el pingüino", "el murciélago", "la vicuña", "el guanaco",
+                   "picar", "morder", "rugir"])
+    assert.ok(es("animals").includes(w), `animals expansion missing ${w}`);
+  // Body/bones/vehicles ride matching lessons.
+  assert.ok(ACTIVITY_CATEGORIES.climb.includes("body"));
+  assert.ok(ACTIVITY_CATEGORIES.climb.includes("bones"));
+  assert.ok(ACTIVITY_CATEGORIES.pharmacy.includes("bones"));
+  assert.ok(ACTIVITY_CATEGORIES.drive.includes("vehicles"));
+  assert.ok(ACTIVITY_CATEGORIES.flight.includes("vehicles"));
 });
 
 test("new topics ride along on matching itinerary lessons", () => {
@@ -226,5 +260,5 @@ test("cussing/idioms are proficiency domains with calibrator coverage", () => {
     const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
     assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   }
-  assert.equal(CALIBRATOR_LENGTH, 24);
+  assert.equal(CALIBRATOR_LENGTH, 27);
 });

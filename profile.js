@@ -15,7 +15,7 @@
  */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
-// Domains: the 18 vocab categories (travel…mountaineering, slang,
+// Domains: the 21 vocab categories (travel…vehicles, slang,
 // cussing, idioms) + grammar +
 // listening + speaking. Each domain holds a 0–100 score.
 //
@@ -40,6 +40,7 @@ export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
   "food", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
+  "body", "bones", "vehicles",
   "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
@@ -69,7 +70,7 @@ export function emptyProfile(now = Date.now()) {
   return {
     version: 2, calibratedAt: null,
     domains: Object.fromEntries(DOMAINS.map((d) => [d, emptyEntry()])),
-    // Three modality areas, tracked alongside the 21 domains.
+    // Three modality areas, tracked alongside the 24 domains.
     areas: Object.fromEntries(AREAS.map((a) => [a, emptyEntry()])),
     createdAt: now,
   };
@@ -225,12 +226,12 @@ export const needsRecalibration = (profile, now = Date.now(), gapDays = 21) =>
   !profile?.calibratedAt || (now - profile.calibratedAt) / DAY >= gapDays;
 
 // --- Calibrator -------------------------------------------------------------
-// 24 adaptive items across all 21 domains. Per domain an ability θ starts
+// 27 adaptive items across all 24 domains. Per domain an ability θ starts
 // at 0; item difficulty 1–4 maps to b = (d − 2.5)·0.9; after each answer
 // θ += 0.9·(correct − P(correct)) (Elo/logistic update) and the next item
 // in that domain steps difficulty up on success, down on failure.
 // Domain score = clamp(50 + 25θ). Domains are visited round-robin,
-// grammar/listening/speaking first, so 22 items cover everything ≥1×
+// grammar/listening/speaking first, so 27 items cover everything ≥1×
 // with a second item for each priority domain.
 // Every item is tagged with its modality area: type=reading_writing,
 // listen=hearing, speak=speaking, so placement sets area levels too.
@@ -303,6 +304,18 @@ export const CALIBRATOR_BANK = [
   item("mountaineering", 2, "type", "Say in Spanish: the carabiner", "el mosqueton"),
   item("mountaineering", 3, "type", "Say in Spanish: the crack", "la fisura"),
   item("mountaineering", 4, "type", "Say in Spanish: we have to turn around", "hay que dar la vuelta"),
+  item("body", 1, "type", "Say in Spanish: the head", "la cabeza"),
+  item("body", 2, "type", "Say in Spanish: the knee", "la rodilla"),
+  item("body", 3, "type", "Say in Spanish: the heart", "el corazon"),
+  item("body", 4, "type", "Say in Spanish: I can't move my fingers", "no puedo mover los dedos"),
+  item("bones", 1, "type", "Say in Spanish: the bone", "el hueso"),
+  item("bones", 2, "type", "Say in Spanish: the ribs", "las costillas"),
+  item("bones", 3, "type", "Say in Spanish: the fracture", "la fractura"),
+  item("bones", 4, "type", "Say in Spanish: he broke his collarbone", "se rompio la clavicula"),
+  item("vehicles", 1, "type", "Say in Spanish: the car", "el coche"),
+  item("vehicles", 2, "type", "Say in Spanish: the train", "el tren"),
+  item("vehicles", 3, "type", "Say in Spanish: the cable car", "el teleferico"),
+  item("vehicles", 4, "type", "Say in Spanish: drive slowly on the mountain road", "maneja despacio en la carretera de montana"),
   item("slang", 1, "type", "In Ecuador, 'chévere' means… (one English word)", "great"),
   item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
   item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
@@ -328,13 +341,13 @@ export const CALIBRATOR_BANK = [
   item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
 ];
-export const CALIBRATOR_LENGTH = 24;
+export const CALIBRATOR_LENGTH = 27;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
-  "animals", "sports", "architecture", "mountaineering", "slang",
-  "cussing", "idioms"];
+  "animals", "sports", "architecture", "mountaineering",
+  "body", "bones", "vehicles", "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
 export function startCalibrator() {
