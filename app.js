@@ -574,7 +574,10 @@ $("#verb-groups").addEventListener("click", (e) => {
   renderGrammar();
 });
 function renderGrammar() {
-  const verb = verbSelect.value;
+  // A mixed/stale shell can leave the select empty; never throw here —
+  // init renders grammar before the first flashcard.
+  const verb = VERB_GROUPS.some((g) => g.verbs.includes(verbSelect.value))
+    ? verbSelect.value : VERB_GROUPS[0].verbs[0];
   document.querySelectorAll("#verb-groups [data-verb]").forEach((b) =>
     b.setAttribute("aria-pressed", String(b.dataset.verb === verb)));
   $("#grammar-tables").innerHTML =
@@ -920,11 +923,27 @@ $("#file-import").addEventListener("change", async (e) => {
   profile = ensureAreas(profile || emptyProfile());
   settings = { ...normalizeSettings(savedSettings),
     dialect: normalizeDialectSettings(savedSettings?.dialect) };
-  syncRateControls(); syncDialectControls();
-  setNet(); renderBrowse(); renderGrammar(); renderPassage();
-  renderIgPosts();
-  newMatchRound(); startSession();
+  // Each secondary render is isolated: a throw in browse/grammar/read/
+  // match (e.g. mixed-version shell) must never blank the flashcard
+  // word and choices, so the session starts no matter what.
+  const safe = (fn) => { try { fn(); } catch { /* secondary UI only */ } };
+  safe(syncRateControls); safe(syncDialectControls); safe(setNet);
+  safe(renderBrowse); safe(renderGrammar); safe(renderPassage);
+  safe(renderIgPosts); safe(newMatchRound);
+  startSession();
   if (needsRecalibration(profile))
     $("#queue-info").textContent += " · Tip: run the placement in Profile to set your levels.";
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    // Reload once when a new SW takes over, so a rapid-push update
+    // actually reaches the running page instead of stranding it on a
+    // stale/mixed shell (altitude-app lesson, Dec 17 2026).
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloaded) return;
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register("sw.js")
+      .then((reg) => reg.update()).catch(() => {});
+  }
 })();
