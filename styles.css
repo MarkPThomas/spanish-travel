@@ -162,23 +162,39 @@ nav{flex-wrap:wrap}
 #select-options:not([hidden]){display:flex}
 .challenge-head{display:flex;align-items:flex-start;gap:10px}
 .challenge-head #card-prompt-label{flex:1;margin-top:6px}
-.difficulty-bar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 14px}
-.next-difficulty{display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:1;min-width:220px}
+.difficulty-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.next-difficulty{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:1;min-width:180px}
 .next-difficulty>span{color:var(--muted);font-size:.8rem;font-weight:600}
-.next-difficulty button{padding:6px 10px;min-height:38px;border-radius:999px;font-size:.9rem}
-.next-difficulty button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
-.next-difficulty button:disabled{opacity:.45;cursor:not-allowed}
 #next-difficulty-preview{flex-basis:100%;margin:0;font-size:.82rem}
-.difficulty-dial{flex:0 0 92px;text-align:center;color:var(--muted);
- font-size:.78rem;font-weight:600;line-height:1.1}
-.difficulty-dial svg{display:block;width:92px;height:54px}
+/* Dual-needle dial: full black needle = current question; shorter blue
+   needle = next question. Dragging a finger left/right across the dial
+   moves the blue needle (animated), which sticks on release. */
+.difficulty-dial{flex:0 0 138px;text-align:center;color:var(--muted);
+ font-size:.78rem;font-weight:600;line-height:1.15;cursor:grab;
+ touch-action:none;user-select:none;-webkit-user-select:none;
+ -webkit-tap-highlight-color:transparent;border-radius:12px;padding:2px 4px}
+.difficulty-dial:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.difficulty-dial.dragging{cursor:grabbing}
+.difficulty-dial.no-next{cursor:default}
+.difficulty-dial svg{display:block;width:130px;height:76px;margin:0 auto}
 .dial-seg{fill:none;stroke-width:9;stroke-linecap:butt}
 .dial-1{stroke:#22c55e}.dial-2{stroke:#eab308}
 .dial-3{stroke:#f97316}.dial-4{stroke:#dc2626}
-#difficulty-needle{stroke:var(--ink);stroke-width:3;stroke-linecap:round;
- transition:transform .25s ease}
-.dial-hub{fill:var(--ink)}
+#difficulty-needle{stroke:#000;stroke-width:3.4;stroke-linecap:round;
+ filter:drop-shadow(0 0 1px rgb(255 255 255/.85));
+ transition:transform .3s ease}
+#future-difficulty-needle{stroke:#2563eb;stroke-width:2.6;stroke-linecap:round;
+ filter:drop-shadow(0 0 1px rgb(255 255 255/.85));
+ transition:transform .3s cubic-bezier(.2,.8,.25,1.15)}
+.difficulty-dial.dragging #future-difficulty-needle{
+ transition:transform .07s linear}
+.difficulty-dial.no-next #future-difficulty-needle{stroke:#8a94a6}
+.dial-hub{fill:#000}
+.dial-hub-future{fill:#2563eb}
+.difficulty-dial.no-next .dial-hub-future{fill:#8a94a6}
 .difficulty-dial text{fill:var(--muted);font-size:9px;font-weight:700}
+#difficulty-label,.difficulty-drag-hint{display:block}
+.difficulty-drag-hint{font-size:.7rem;font-weight:500;opacity:.85}
 #card-es{min-height:1.2em}
 .review-card .attempt{margin:8px 0}
 .review-actions{margin-top:12px}

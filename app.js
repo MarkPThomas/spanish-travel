@@ -28,7 +28,8 @@ import { buildSession, sessionComposition, interleave, assignFormats,
   hintFor, MAX_HINT_LEVEL, selectOptions, isDoubleTap,
   elaborationPrompt } from "./learn.js";
 import { normalizeSessionMode, difficultyBreakdown, difficultyText,
-  modeDifficulty, adjustSessionMode,
+  modeDifficulty, adjustSessionMode, difficultyDragPending,
+  snapDifficultyPending,
   formatForSessionMode, scoreAttempt, emptyScore, applyScore, scoreText,
   SESSION_MODE_LABELS } from "./session-mode.js";
 import { loadProgress, saveProgress, loadProfile, saveProfile,
@@ -51,7 +52,8 @@ let selectedOption = null;
 let spokenAttempt = "";
 let currentResult = null;
 let sessionScore = emptyScore();
-let pendingNextDifficulty = 0; // queued Easier/Harder steps, next card only
+let pendingNextDifficulty = 0; // queued next-card step (fractional mid-drag)
+let difficultyDrag = null; // {pointerId, startX, startPending} while dragging
 let autoAdvanceTimer = null;
 let countryFilter = "all"; // browse/lesson country; review uses dialect focus
 // settings: {ttsRate, autoAdvance, dialect:{focusCountry, regionalShare,
@@ -215,11 +217,18 @@ document.querySelectorAll("[data-session-mode]").forEach((btn) =>
     // Flip the current challenge in place (unless already answered —
     // then the new mode starts with the next card).
     if (current && !currentResult) renderCard();
+    else syncNextDifficultyControls(); // blue needle back to same mode
   }));
-// Both: the dial shows THIS question's difficulty; Easier/Same/Harder
-// queue a mode step for the NEXT question only — the live card, its
-// choices, and its points do not change. Preview names the next mode
-// and its total (next word stage + adjusted mode).
+// Dual-needle dial: the full black needle is THIS question's
+// difficulty and never moves while queueing. The shorter blue needle
+// is the NEXT question: drag a finger left-to-right across the dial to
+// make it harder, right-to-left for easier. It follows the drag in an
+// animated sweep, then snaps to a whole step and sticks when the press
+// ends. The live card, its choices, and its points do not change; the
+// queued mode step applies only on advance. Preview names the next
+// mode and its total (next word stage + adjusted mode).
+const difficultyAngle = (total) =>
+  -67.5 + (Math.max(1, Math.min(8, total)) - 1) * (135 / 7);
 function nextEntry() {
   if (session[1]) return session[1];
   if (current && currentResult?.grade === "again" && !current.retried)
@@ -227,44 +236,91 @@ function nextEntry() {
   return null;
 }
 function syncNextDifficultyControls() {
+  const dial = $("#difficulty-dial");
+  if (!dial) return;
   const base = normalizeSessionMode(settings.sessionMode);
   const baseLevel = modeDifficulty(base);
-  pendingNextDifficulty = Math.max(-baseLevel,
-    Math.min(4 - baseLevel, pendingNextDifficulty));
+  const minPending = -baseLevel, maxPending = 4 - baseLevel;
+  pendingNextDifficulty = Math.max(minPending,
+    Math.min(maxPending, pendingNextDifficulty));
+  const snapped = snapDifficultyPending(pendingNextDifficulty);
   const next = nextEntry();
-  const adjusted = adjustSessionMode(base, pendingNextDifficulty);
-  const easier = $("#btn-next-easier"), same = $("#btn-next-same"),
-    harder = $("#btn-next-harder");
-  if (!easier) return;
-  easier.disabled = !next || pendingNextDifficulty <= -baseLevel;
-  harder.disabled = !next || pendingNextDifficulty >= 4 - baseLevel;
-  same.disabled = !next;
-  easier.setAttribute("aria-pressed", String(pendingNextDifficulty < 0));
-  same.setAttribute("aria-pressed", String(pendingNextDifficulty === 0));
-  harder.setAttribute("aria-pressed", String(pendingNextDifficulty > 0));
-  easier.textContent = pendingNextDifficulty < -1
-    ? `− Easier ${pendingNextDifficulty}` : "− Easier";
-  harder.textContent = pendingNextDifficulty > 1
-    ? `Harder +${pendingNextDifficulty}` : "Harder +";
+  const adjusted = adjustSessionMode(base, snapped);
+  const currentTotal = current?.difficulty || 1;
+  const nextTotal = next
+    ? difficultyBreakdown(next.stage, adjusted).total : null;
+  // Blue needle sweeps continuously with the drag (fractional pending);
+  // on release pending is a whole step, so it sticks exactly there.
+  const futureDisplayTotal = next
+    ? difficultyBreakdown(next.stage, base).total + pendingNextDifficulty
+    : currentTotal;
+  $("#future-difficulty-needle")?.setAttribute("transform",
+    `rotate(${difficultyAngle(futureDisplayTotal)} 50 48)`);
+  dial.classList.toggle("no-next", !next);
+  dial.setAttribute("aria-disabled", String(!next));
+  dial.setAttribute("aria-valuenow", String(nextTotal ?? currentTotal));
+  dial.setAttribute("aria-valuetext", next
+    ? `Current ${currentTotal} of 8, next ${nextTotal} of 8, ` +
+      `${SESSION_MODE_LABELS[adjusted.delivery]} / ` +
+      `${SESSION_MODE_LABELS[adjusted.recall]} / ` +
+      `${SESSION_MODE_LABELS[adjusted.response]}`
+    : `Current ${currentTotal} of 8, no next question`);
+  $("#difficulty-label").textContent = next
+    ? `Current ${currentTotal}/8 · Next ${nextTotal}/8`
+    : `Current ${currentTotal}/8 · Next —`;
   $("#next-difficulty-preview").textContent = !next
     ? "No next question in this session."
-    : `${pendingNextDifficulty === 0 ? "Same mode"
-        : pendingNextDifficulty > 0 ? `Harder +${pendingNextDifficulty}`
-        : `Easier ${pendingNextDifficulty}`} · next ` +
-      `${difficultyBreakdown(next.stage, adjusted).total}/8 · ` +
-      `${SESSION_MODE_LABELS[adjusted.delivery]} / ` +
+    : `${snapped === 0 ? "Same mode"
+        : snapped > 0 ? `Harder +${snapped}` : `Easier ${snapped}`} · next ` +
+      `${nextTotal}/8 · ${SESSION_MODE_LABELS[adjusted.delivery]} / ` +
       `${SESSION_MODE_LABELS[adjusted.recall]} / ` +
       `${SESSION_MODE_LABELS[adjusted.response]}`;
 }
-$("#btn-next-easier").addEventListener("click", () => {
-  pendingNextDifficulty -= 1; syncNextDifficultyControls();
-});
-$("#btn-next-same").addEventListener("click", () => {
-  pendingNextDifficulty = 0; syncNextDifficultyControls();
-});
-$("#btn-next-harder").addEventListener("click", () => {
-  pendingNextDifficulty += 1; syncNextDifficultyControls();
-});
+{
+  const dial = $("#difficulty-dial");
+  const endDrag = (e) => {
+    if (!difficultyDrag || e.pointerId !== difficultyDrag.pointerId) return;
+    difficultyDrag = null;
+    // Press ended: snap to the nearest whole step and stick there.
+    pendingNextDifficulty = snapDifficultyPending(pendingNextDifficulty);
+    dial.classList.remove("dragging");
+    syncNextDifficultyControls();
+  };
+  dial?.addEventListener("pointerdown", (e) => {
+    if (!nextEntry()) return;
+    difficultyDrag = { pointerId: e.pointerId, startX: e.clientX,
+      startPending: pendingNextDifficulty };
+    dial.setPointerCapture?.(e.pointerId);
+    dial.classList.add("dragging");
+    e.preventDefault();
+  });
+  dial?.addEventListener("pointermove", (e) => {
+    if (!difficultyDrag || e.pointerId !== difficultyDrag.pointerId) return;
+    const baseLevel = modeDifficulty(settings.sessionMode);
+    pendingNextDifficulty = difficultyDragPending(
+      difficultyDrag.startPending, e.clientX - difficultyDrag.startX,
+      -baseLevel, 4 - baseLevel);
+    syncNextDifficultyControls();
+    e.preventDefault();
+  });
+  dial?.addEventListener("pointerup", endDrag);
+  dial?.addEventListener("pointercancel", endDrag);
+  // Keyboard twin of the drag: arrows step the blue needle, Home/End
+  // run it to the easiest/hardest next mode.
+  dial?.addEventListener("keydown", (e) => {
+    if (!nextEntry()) return;
+    const baseLevel = modeDifficulty(settings.sessionMode);
+    const step = { ArrowLeft: -1, ArrowDown: -1,
+      ArrowRight: 1, ArrowUp: 1 }[e.key];
+    if (step) pendingNextDifficulty =
+      snapDifficultyPending(pendingNextDifficulty) + step;
+    else if (e.key === "Home") pendingNextDifficulty = -baseLevel;
+    else if (e.key === "End") pendingNextDifficulty = 4 - baseLevel;
+    else return;
+    e.preventDefault();
+    syncNextDifficultyControls();
+  });
+}
 function nextCard() {
   clearTimeout(autoAdvanceTimer);
   current = session[0] || null;
@@ -335,14 +391,13 @@ function renderCard() {
   $("#card-area").textContent =
     `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`;
   $("#card-mode").textContent = difficultyText(breakdown);
-  // Difficulty dial: word stage + delivery + recall + response, 1-8.
-  $("#difficulty-label").textContent = `Current ${breakdown.total}/8`;
-  $("#difficulty-dial").setAttribute("aria-label",
-    `Current difficulty ${breakdown.total} of 8: ${difficultyText(breakdown)}`);
-  syncNextDifficultyControls();
-  $("#difficulty-dial").title = difficultyText(breakdown);
+  // Dual-needle dial: full black needle = this question (word stage +
+  // delivery + recall + response, 1-8); blue needle = next question.
   $("#difficulty-needle").setAttribute("transform",
-    `rotate(${-67.5 + (breakdown.total - 1) * (135 / 7)} 50 48)`);
+    `rotate(${difficultyAngle(breakdown.total)} 50 48)`);
+  $("#difficulty-dial").title =
+    `Current: ${difficultyText(breakdown)}. Drag left/right for next.`;
+  syncNextDifficultyControls();
   $("#card-support").textContent = SESSION_MODE_LABELS[mode.recall]
     + (current.stretch ? " · ⭐ mature stretch" : "");
   // Exactly one answer surface: options, typed entry, or speaking —
@@ -541,6 +596,10 @@ async function advanceAfterResult() {
   if (currentResult.grade === "again" && !done.retried)
     session.splice(Math.min(4, session.length), 0,
       { ...done, retried: true, stretch: false, bucket: "due" });
+  // Auto-advance can land mid-drag: stick the blue needle first.
+  pendingNextDifficulty = snapDifficultyPending(pendingNextDifficulty);
+  difficultyDrag = null;
+  $("#difficulty-dial")?.classList.remove("dragging");
   if (pendingNextDifficulty && session.length) {
     const adjusted = adjustSessionMode(settings.sessionMode,
       pendingNextDifficulty);

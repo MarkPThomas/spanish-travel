@@ -107,26 +107,31 @@
     <p id="queue-info" class="muted queue-info"></p>
     <article id="card" class="card review-card" aria-label="Flashcard">
       <div class="difficulty-bar">
-        <div id="difficulty-dial" class="difficulty-dial" role="img"
-             aria-label="Current difficulty 1 of 8">
+        <div id="difficulty-dial" class="difficulty-dial" role="slider"
+             tabindex="0" aria-orientation="horizontal"
+             aria-label="Difficulty dial. Black needle is the current question. Drag left for an easier next question, right for a harder next question."
+             aria-valuemin="1" aria-valuemax="8" aria-valuenow="1"
+             aria-valuetext="Current 1 of 8, next 1 of 8">
           <svg viewBox="0 0 100 58" aria-hidden="true" focusable="false">
             <path d="M12 48 A38 38 0 0 1 23.1 21.1" class="dial-seg dial-1"/>
             <path d="M23.1 21.1 A38 38 0 0 1 50 10" class="dial-seg dial-2"/>
             <path d="M50 10 A38 38 0 0 1 76.9 21.1" class="dial-seg dial-3"/>
             <path d="M76.9 21.1 A38 38 0 0 1 88 48" class="dial-seg dial-4"/>
-            <line id="difficulty-needle" x1="50" y1="48" x2="50" y2="17"
+            <!-- Full black needle: this question. Shorter blue needle
+                 drawn over its base: the next question, dragged. -->
+            <line id="difficulty-needle" x1="50" y1="48" x2="50" y2="15"
                   transform="rotate(-67.5 50 48)"/>
-            <circle cx="50" cy="48" r="4" class="dial-hub"/>
+            <line id="future-difficulty-needle" x1="50" y1="48" x2="50" y2="25"
+                  transform="rotate(-67.5 50 48)"/>
+            <circle cx="50" cy="48" r="4.5" class="dial-hub"/>
+            <circle cx="50" cy="48" r="1.8" class="dial-hub-future"/>
             <text x="10" y="57">1</text><text x="86" y="57">8</text>
           </svg>
-          <span id="difficulty-label">Current 1/8</span>
+          <span id="difficulty-label">Current 1/8 · Next 1/8</span>
+          <span class="difficulty-drag-hint">Drag dial ← easier · harder →</span>
         </div>
-        <div class="next-difficulty" role="group"
-             aria-label="Next question difficulty">
+        <div class="next-difficulty">
           <span>Next question</span>
-          <button type="button" id="btn-next-easier" aria-pressed="false">− Easier</button>
-          <button type="button" id="btn-next-same" aria-pressed="true">Same</button>
-          <button type="button" id="btn-next-harder" aria-pressed="false">Harder +</button>
           <p id="next-difficulty-preview" class="muted" role="status"></p>
         </div>
       </div>

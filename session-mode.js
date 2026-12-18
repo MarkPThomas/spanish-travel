@@ -74,6 +74,29 @@ export function modeDifficulty(mode) {
   return DELIVERY_DIFFICULTY[m.delivery] + RECALL_DIFFICULTY[m.recall] +
     RESPONSE_DIFFICULTY[m.response];
 }
+
+// Dual-needle dial drag: the black needle stays on the current
+// question; dragging a finger left-to-right across the dial moves the
+// blue future needle harder, right-to-left moves it easier. The future
+// needle follows the drag continuously (animated), then snaps to the
+// nearest whole difficulty step and sticks when the press ends.
+export const DIFFICULTY_DRAG_STEP_PX = 28;
+
+/** Fractional pending step while dragging, clamped to the mode range.
+ *  @param {number} startPending @param {number} deltaX
+ *  @param {number} minPending @param {number} maxPending
+ *  @param {number} [stepPx] @returns {number} */
+export function difficultyDragPending(startPending, deltaX, minPending,
+    maxPending, stepPx = DIFFICULTY_DRAG_STEP_PX) {
+  const raw = (Number(startPending) || 0) +
+    (Number(deltaX) || 0) / Math.max(1, stepPx);
+  return Math.max(minPending, Math.min(maxPending, raw));
+}
+
+/** Whole difficulty step the future needle sticks at on release.
+ *  @param {number} pending @returns {number} */
+export const snapDifficultyPending = (pending) =>
+  Math.round(Number(pending) || 0);
 const ALL_MODES = DELIVERIES.flatMap((delivery) =>
   RECALLS.flatMap((recall) => RESPONSES.map((response) =>
     normalizeSessionMode({ delivery, recall, response }))))

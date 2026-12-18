@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AIDED_RECALL_CHOICES, normalizeSessionMode, difficultyBreakdown,
-  modeDifficulty, adjustSessionMode,
+  modeDifficulty, adjustSessionMode, difficultyDragPending,
+  snapDifficultyPending, DIFFICULTY_DRAG_STEP_PX,
   difficultyText, formatForSessionMode, scoreAttempt, emptyScore,
   applyScore, scoreText }
   from "../session-mode.js";
@@ -141,7 +142,7 @@ test("UI wiring: compact toggles, one answer surface, auto-advance, SW v35", () 
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v35/);
+  assert.match(sw, /spanish-app-v36/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -164,15 +165,34 @@ test("next-question difficulty: step mode easier/harder, clamped", () => {
   for (let d = -4; d <= 4; d++)
     assert.equal(modeDifficulty(adjustSessionMode(easy, d)),
       Math.max(0, Math.min(4, d)));
-  // Both in UI: current dial + next Easier/Same/Harder with preview;
-  // queuing does not re-render the live card, applying happens on advance.
-  assert.match(html, /id="difficulty-label">Current 1\/8</);
-  for (const id of ["btn-next-easier", "btn-next-same", "btn-next-harder",
-      "next-difficulty-preview"])
-    assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(app, /pendingNextDifficulty \+= 1; syncNextDifficultyControls\(\);/);
-  assert.doesNotMatch(app,
-    /btn-next-harder"\)\.addEventListener\("click", \(\) => \{[^}]*renderCard/);
+  // Drag math: left-to-right increases, right-to-left decreases,
+  // fractional while pressing, clamped, snaps whole on release.
+  assert.equal(difficultyDragPending(0, DIFFICULTY_DRAG_STEP_PX, 0, 4), 1);
+  assert.equal(difficultyDragPending(2, -DIFFICULTY_DRAG_STEP_PX, -2, 2), 1);
+  assert.equal(difficultyDragPending(0, DIFFICULTY_DRAG_STEP_PX / 2, 0, 4), 0.5);
+  assert.equal(difficultyDragPending(0, 9999, 0, 4), 4);
+  assert.equal(difficultyDragPending(0, -9999, -2, 4), -2);
+  assert.equal(snapDifficultyPending(1.6), 2);
+  assert.equal(snapDifficultyPending(-0.4), -0);
+  // Dual needles in UI: full black current + blue future, dragged
+  // across the dial; no Easier/Same/Harder buttons remain. Queuing
+  // does not re-render the live card; applying happens on advance.
+  assert.match(html, /id="difficulty-label">Current 1\/8 · Next 1\/8</);
+  assert.match(html, /id="difficulty-needle"[^>]*y2="15"/);
+  assert.match(html, /id="future-difficulty-needle"[^>]*y2="25"/);
+  assert.match(html, /Drag dial ← easier · harder →/);
+  assert.match(html, /id="difficulty-dial"[^>]*role="slider"/);
+  assert.doesNotMatch(html, /btn-next-(easier|same|harder)/);
+  assert.match(app, /addEventListener\("pointerdown"/);
+  assert.match(app, /difficultyDragPending\(/);
+  assert.match(app, /e\.clientX - difficultyDrag\.startX/);
+  assert.match(app, /addEventListener\("pointerup", endDrag\)/);
+  assert.match(app, /pendingNextDifficulty = snapDifficultyPending\(pendingNextDifficulty\);/);
+  assert.doesNotMatch(app, /pointermove"[\s\S]{0,400}renderCard\(\)/);
   assert.match(app, /adjustSessionMode\(settings\.sessionMode,/);
-  assert.match(css, /\.next-difficulty button\[aria-pressed="true"\]/);
+  assert.match(css, /#difficulty-needle\{stroke:#000/);
+  assert.match(css, /#future-difficulty-needle\{stroke:#2563eb/);
+  assert.match(css, /\.difficulty-dial\{[^}]*touch-action:none/);
+  assert.match(css, /#future-difficulty-needle\{[^}]*transition:transform/);
+  assert.match(css, /\.difficulty-dial\.dragging #future-difficulty-needle/);
 });
