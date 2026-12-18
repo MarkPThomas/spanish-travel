@@ -12,20 +12,21 @@ import { ACTIVITY_CATEGORIES } from "../itinerary.js";
 // animals/sports/architecture/mountaineering are new (Dec 17, 2026).
 const TOPICS = ["colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "body", "bones", "vehicles", "directions", "geometry", "units"];
+  "body", "bones", "vehicles", "directions", "geometry", "units",
+  "nature", "manmade", "feelings"];
 const byCat = (cat) => DECK.filter((c) => c.category === cat);
 
 test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
   const sizes = { colors: 30, counting: 38, weather: 47, dates: 36,
     animals: 60, sports: 33, architecture: 31, mountaineering: 71,
     body: 44, bones: 36, vehicles: 37, directions: 38, geometry: 41,
-    units: 45,
+    units: 45, nature: 51, manmade: 49, feelings: 62,
     food: 36 };
   for (const cat of [...TOPICS, "food"]) {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 990);
+  assert.equal(DECK.length, 1152);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -54,6 +55,10 @@ const VERBS = {
   directions: ["doblar", "seguir", "acercarse", "alejarse", "orientarse"],
   geometry: ["medir", "dibujar", "cortar", "formar"],
   units: ["pesar", "convertir", "calcular", "equivaler"],
+  nature: ["fluir", "erosionar", "inundar", "secarse", "desembocar"],
+  manmade: ["pavimentar", "iluminar", "enviar"],
+  feelings: ["sentirse", "enojarse", "preocuparse", "relajarse",
+             "llorar", "reír", "extrañar"],
 };
 test("audit: every general category has nouns and >=3 common verbs", () => {
   for (const [cat, verbs] of Object.entries(VERBS)) {
@@ -150,7 +155,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v23/);
+  assert.match(sw, /spanish-app-v24/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -265,7 +270,7 @@ test("cussing/idioms are proficiency domains with calibrator coverage", () => {
     const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
     assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   }
-  assert.equal(CALIBRATOR_LENGTH, 30);
+  assert.equal(CALIBRATOR_LENGTH, 33);
 });
 
 // Dec 17, 2026 adjective audit: every general category carries common
@@ -298,6 +303,12 @@ const ADJECTIVES = {
              "estrecho", "profundo", "hueco"],
   units: ["pesado", "ligero", "cercano", "lejano", "exacto",
           "aproximado", "métrico", "imperial"],
+  nature: ["natural", "silvestre", "árido", "fértil", "costero",
+           "volcánico", "montañoso", "remoto"],
+  manmade: ["artificial", "urbano", "público", "privado",
+            "subterráneo", "peatonal", "mecánico"],
+  feelings: ["feliz", "triste", "contento", "enojado", "cansado",
+             "agotado", "borracho", "celoso", "nervioso", "preocupado"],
 };
 test("audit: every general category has >=3 explicit adjectives", () => {
   for (const [cat, adjs] of Object.entries(ADJECTIVES)) {
@@ -353,4 +364,61 @@ test("units cover distance, liters, weight, Fahrenheit, close/far/heavy", () => 
   assert.ok(byCat("weather").some((c) => c.es === "hace calor"));
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("units"));
   assert.ok(ACTIVITY_CATEGORIES.market.includes("units"));
+});
+
+test("nature/manmade cover landscape and built-environment cores", () => {
+  const es = (cat) => byCat(cat).map((c) => c.es);
+  for (const w of ["el océano", "el mar", "la playa", "la costa",
+                   "la isla", "el lago", "el río", "la cascada",
+                   "el desierto", "el valle", "la llanura", "la meseta",
+                   "la colina", "la cima", "el volcán", "el acantilado",
+                   "la cueva", "el bosque", "la selva", "el cañón",
+                   "la ladera", "la orilla", "el paisaje", "natural",
+                   "árido", "fluir", "desembocar"])
+    assert.ok(es("nature").includes(w), `nature missing ${w}`);
+  for (const w of ["la senda", "el camino", "la oficina de correos",
+                   "el buzón", "el poste de luz", "la escalera mecánica",
+                   "la acera", "el semáforo", "el cruce peatonal",
+                   "la avenida", "el parque", "la fuente", "el túnel",
+                   "la represa", "el faro", "el muelle", "el puerto",
+                   "la gasolinera", "el mercado", "la escuela",
+                   "la biblioteca", "artificial", "urbano", "público",
+                   "peatonal", "pavimentar", "iluminar", "enviar"])
+    assert.ok(es("manmade").includes(w), `manmade missing ${w}`);
+  // Trail/road/building already taught in earlier sets, not duplicated.
+  assert.ok(byCat("mountain").some((c) => c.es === "el sendero"));
+  assert.ok(byCat("transport").some((c) => c.es === "la carretera"));
+  assert.ok(byCat("architecture").some((c) => c.es === "el edificio"));
+  // Both are proficiency domains with calibrator coverage, and ride
+  // matching lessons (nature on climb/hike, manmade on city/drive).
+  for (const cat of ["nature", "manmade"]) {
+    assert.ok(DOMAINS.includes(cat), `${cat} in DOMAINS`);
+    const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
+    assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
+  }
+  assert.ok(ACTIVITY_CATEGORIES.climb.includes("nature"));
+  assert.ok(ACTIVITY_CATEGORIES.hike.includes("nature"));
+  assert.ok(ACTIVITY_CATEGORIES.city.includes("manmade"));
+  assert.ok(ACTIVITY_CATEGORIES.drive.includes("manmade"));
+});
+
+test("feelings cover emotions and states cores", () => {
+  const es = byCat("feelings").map((c) => c.es);
+  for (const w of ["la emoción", "el sentimiento", "la felicidad",
+                   "la tristeza", "la alegría", "el enojo", "el miedo",
+                   "la vergüenza", "los celos", "la ansiedad",
+                   "el estrés", "la calma", "la esperanza",
+                   "el cansancio", "feliz", "triste", "contento",
+                   "enojado", "cansado", "agotado", "borracho", "celoso",
+                   "nervioso", "preocupado", "relajado", "orgulloso",
+                   "enamorado", "hambriento", "sediento", "enfermo",
+                   "asustado", "aburrido", "emocionado", "sentirse",
+                   "enojarse", "preocuparse", "relajarse", "llorar",
+                   "reír", "sonreír", "extrañar"])
+    assert.ok(es.includes(w), `feelings missing ${w}`);
+  assert.ok(DOMAINS.includes("feelings"), "feelings in DOMAINS");
+  const items = CALIBRATOR_BANK.filter((i) => i.domain === "feelings");
+  assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
+  assert.ok(ACTIVITY_CATEGORIES.rest.includes("feelings"));
+  assert.ok(ACTIVITY_CATEGORIES.guide.includes("feelings"));
 });

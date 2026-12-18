@@ -29,20 +29,20 @@ import { isDue, isNew } from "./srs.js";
 
 /** @type {Record<string, string[]>} */
 export const ACTIVITY_CATEGORIES = {
-  climb: ["mountain", "mountaineering", "altitude", "medical", "weather", "body", "bones", "directions", "units"],
-  hike: ["mountain", "mountaineering", "altitude", "weather", "animals", "directions", "units"],
+  climb: ["mountain", "mountaineering", "altitude", "medical", "weather", "body", "bones", "directions", "units", "nature"],
+  hike: ["mountain", "mountaineering", "altitude", "weather", "animals", "directions", "units", "nature"],
   ski: ["mountain", "sports", "transport"],
   bus: ["transport", "travel", "vehicles"],
   flight: ["transport", "travel", "vehicles"],
-  drive: ["transport", "travel", "vehicles", "directions"],
-  hotel: ["lodging", "food"],
+  drive: ["transport", "travel", "vehicles", "directions", "manmade"],
+  hotel: ["lodging", "food", "feelings"],
   refugio: ["lodging", "mountain", "food"],
-  city: ["travel", "food", "transport", "architecture", "directions", "geometry", "units"],
+  city: ["travel", "food", "transport", "architecture", "directions", "geometry", "units", "manmade"],
   market: ["food", "travel", "units"],
   food: ["food"],
   pharmacy: ["medical", "travel", "body", "bones"],
-  rest: ["food", "lodging"],
-  guide: ["mountain", "travel"],
+  rest: ["food", "lodging", "feelings"],
+  guide: ["mountain", "travel", "feelings"],
 };
 const DAY = 86400000;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
