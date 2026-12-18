@@ -68,10 +68,17 @@ test("verb activity: vocab gate unlocks matrix, tenses save/submit separately", 
   assert.equal(state.vocab.unlocked, false); // wrong: matrix stays locked
   assert.equal(answerVocab(state, verb, verb.en), true);
   assert.equal(state.vocab.unlocked, true);
-  // 3x3 matrix: singular/plural rows x 1st/2nd/3rd columns, all six
-  // persons present (tú+vos share 2nd singular).
-  assert.equal(VERB_MATRIX.length, 2);
-  assert.ok(VERB_MATRIX.every((row) => row.cells.length === 3));
+  // 3x3 matrix transposed: 1st/2nd/3rd person rows x singular (left)
+  // / plural (right) columns, all six persons present (tú+vos share
+  // 2nd singular).
+  assert.deepEqual(VERB_MATRIX.map((row) => row.label),
+    ["1st person", "2nd person", "3rd person"]);
+  assert.ok(VERB_MATRIX.every((row) => row.cells.length === 2));
+  // Singular left column, plural right column.
+  assert.deepEqual(VERB_MATRIX.map((row) => row.cells[0]),
+    [["yo"], ["tu", "vos"], ["usted"]]);
+  assert.deepEqual(VERB_MATRIX.map((row) => row.cells[1]),
+    [["nosotros"], ["ustedes"], ["ustedes"]]);
   assert.deepEqual(VERB_MATRIX.flatMap((r) => r.cells.flat()).sort(),
     ["nosotros", "tu", "usted", "ustedes", "ustedes", "vos", "yo"]);
   // Fill present, switch to preterite, fill, switch back: no loss.
@@ -129,8 +136,12 @@ test("verb activity UI wiring: gate, matrix, drag/drop, speak, persistence", () 
   assert.match(app, /listenOnce\(ttsLocale\(settings\.dialect\)\)/);
   assert.match(app, /submitVerbTense\(currentVerbState\(\), currentVerb\(\), verbActivity\.tense\)/);
   assert.match(app, /safe\(renderVerbActivity\)/);
+  assert.match(app,
+    /<th><\/th><th>Singular<\/th><th>Plural<\/th>/); // singular left
+  assert.doesNotMatch(app,
+    /<th>1st person<\/th><th>2nd person<\/th><th>3rd person<\/th>/);
   assert.match(sw, /verb-activity\.js/);
-  assert.match(sw, /spanish-app-v58/);
+  assert.match(sw, /spanish-app-v59/);
 });
 
 test("verb definition: single tap selects, submit or double-tap checks", () => {

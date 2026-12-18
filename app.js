@@ -1274,7 +1274,7 @@ function renderVerbMatrix() {
       aria-label="${VERB_PERSON_LABELS[person]} (${hint}) ${VERB_TENSE_LABELS[tense]}">${verdict}`;
   };
   $("#verb-matrix").innerHTML =
-    `<tr><th></th><th>1st person</th><th>2nd person</th><th>3rd person</th></tr>` +
+    `<tr><th></th><th>Singular</th><th>Plural</th></tr>` +
     VERB_MATRIX.map((row) =>
       `<tr><th>${row.label}</th>${row.cells.map((persons) =>
         `<td>${persons.map(cellHtml).join("")}</td>`).join("")}</tr>`)

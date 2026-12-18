@@ -3,8 +3,9 @@
 //
 // Flow: infinitive vocab first (what does this infinitive mean?).
 // Only a right answer unlocks the conjugation matrix for that verb:
-// a 3x3 table (1st/2nd/3rd person columns; header, singular, plural
-// rows) covering yo / tú / vos / usted / nosotros / ustedes. Cells
+// a 3x3 table transposed the usual textbook way — singular left
+// column, plural right column; 1st/2nd/3rd person rows under a
+// header — covering yo / tú / vos / usted / nosotros / ustedes. Cells
 // fill three ways — drag/drop aided chips, text entry, tap-to-speak —
 // and each tense (present, preterite, imperfect, future, command,
 // conditional, subjunctive) saves and submits separately, so moving
@@ -23,12 +24,15 @@ export const VERB_PERSON_HINTS = {
   yo: "I", tu: "you", vos: "you (vos)", usted: "you / he / she",
   nosotros: "we", ustedes: "you all / they",
 };
-// 3x3 matrix layout: person columns, singular/plural rows under a
-// header row. Tú and vos share the 2nd-person singular cell as two
-// inputs; usted/él/ella share 3rd singular, ustedes/ellos 3rd plural.
+// 3x3 matrix layout, transposed: singular is the left column, plural
+// the right column; rows are 1st/2nd/3rd person under a header row.
+// Tú and vos share the 2nd-person singular cell as two inputs;
+// usted/él/ella share 3rd singular, ustedes/ellos 3rd plural (and
+// ustedes doubles as 2nd plural — no vosotros in this deck).
 export const VERB_MATRIX = [
-  { label: "Singular", cells: [["yo"], ["tu", "vos"], ["usted"]] },
-  { label: "Plural", cells: [["nosotros"], ["ustedes"], ["ustedes"]] },
+  { label: "1st person", cells: [["yo"], ["nosotros"]] },
+  { label: "2nd person", cells: [["tu", "vos"], ["ustedes"]] },
+  { label: "3rd person", cells: [["usted"], ["ustedes"]] },
 ];
 export const VERB_TENSES = ["present", "preterite", "imperfect",
   "future", "command", "conditional", "subjunctive"];
