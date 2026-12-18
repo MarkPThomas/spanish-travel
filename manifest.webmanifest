@@ -1,1 +1,40 @@
-{"background_color":"#f7f5ef","description":"Offline-first Spanish flashcards for travel and mountaineering in Ecuador, Argentina and Chile.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icons/icon.svg","type":"image/svg+xml"}],"lang":"en","name":"Español de Montaña — Travel Spanish","scope":".","short_name":"Español","start_url":".","theme_color":"#14532d"}
+{
+  "background_color": "#f7f5ef",
+  "description": "Offline-first Spanish flashcards for travel and mountaineering in Ecuador, Argentina and Chile.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icons/icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "en",
+  "name": "Español de Montaña — Travel Spanish",
+  "scope": ".",
+  "short_name": "Español",
+  "start_url": ".",
+  "theme_color": "#14532d",
+  "share_target": {
+    "action": "./share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "screenshot",
+          "accept": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "image/*"
+          ]
+        }
+      ]
+    }
+  }
+}

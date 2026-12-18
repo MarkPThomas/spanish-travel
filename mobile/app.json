@@ -11,7 +11,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.markpthomas.spanishtravel",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Spanish Travel uses the microphone for speaking drills when speech recognition is enabled in a development build."
+        "NSMicrophoneUsageDescription": "Spanish Travel uses the microphone for speaking drills when speech recognition is enabled in a development build.",
+        "NSPhotoLibraryUsageDescription": "Spanish Travel reads screenshots you pick so it can OCR the Spanish text on-device.",
+        "NSCameraUsageDescription": "Spanish Travel photographs Spanish text so it can OCR it on-device."
       }
     },
     "android": {
@@ -29,6 +31,13 @@
         "expo-audio",
         {
           "microphonePermission": "Spanish Travel uses the microphone for speaking drills when speech recognition is enabled in a development build."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Spanish Travel reads screenshots you pick so it can OCR the Spanish text on-device.",
+          "cameraPermission": "Spanish Travel photographs Spanish text so it can OCR it on-device."
         }
       ]
     ],

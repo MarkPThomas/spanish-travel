@@ -11,6 +11,7 @@ import { buildOppositesRound, buildOppositesHardRound, answerOpposite,
 import { buildFillBlankRound, answerFillBlank, nextFillBlank,
   fillBlankScore } from "./fillblank.js";
 import { IG_AUTHORS, IG_POSTS, analyzePassage } from "./read.js";
+import { ocrImage, imageFromTransfer, takeSharedScreenshot } from "./ocr.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
   dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
@@ -888,9 +889,11 @@ $("#verb-dialog-close").addEventListener("click", () => {
   else dlg.removeAttribute("open");
 });
 
-// Read — screenshot OCR (on-device TextDetector where the browser exposes
-// it; paste fallback otherwise) into tappable drill-down text, plus the
-// curated Instagram alpine sample posts. Analysis is read.js (pure).
+// Read — screenshot OCR into tappable drill-down text, plus the curated
+// Instagram alpine sample posts. OCR routes live in ocr.js: TextDetector
+// fast path where exposed, Tesseract.js (Spanish WASM) in every other
+// browser — paste is not a fallback for unselectable IG text, so the
+// image itself is always read on-device. Analysis is read.js (pure).
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;",
     "'": "&#39;" }[c]));
@@ -986,43 +989,54 @@ $("#btn-read-example").addEventListener("click", () => {
     "antes del atardecer.";
   analyzeReadText();
 });
-$("#ocr-file").addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  e.target.value = "";
+async function runOcr(file) {
   if (!file) return;
   const preview = $("#ocr-preview");
   preview.src = URL.createObjectURL(file);
   preview.hidden = false;
   const status = $("#ocr-status");
-  if (!("TextDetector" in window)) {
-    status.textContent = "📷 Screenshot loaded. This browser doesn't " +
-      "expose on-device OCR, so paste the text (e.g. from Google Lens " +
-      "or your keyboard's OCR) into the box below, then Make interactive.";
-    $("#read-text").focus();
-    return;
-  }
-  status.textContent = "🔎 Reading the screenshot on this device…";
   try {
-    const bitmap = await createImageBitmap(file);
-    const blocks = await new window.TextDetector().detect(bitmap);
-    const text = blocks
-      .sort((a, b) => (a.boundingBox.y - b.boundingBox.y) ||
-        (a.boundingBox.x - b.boundingBox.x))
-      .map((b) => b.rawValue).join("\n").trim();
+    const { text } = await ocrImage(file, {
+      onProgress: (t) => { status.textContent = "🔎 " + t; } });
     if (!text) {
       status.textContent = "No text found in that image — try a tighter " +
-        "crop, or paste the text below.";
+        "crop around the Spanish text.";
       return;
     }
     $("#read-text").value = text;
     status.textContent = "✅ OCR done — check the text, fix any errors, " +
       "then tap words to drill down.";
     analyzeReadText();
-  } catch {
-    status.textContent = "OCR failed on that image — paste the text " +
-      "below instead, then Make interactive.";
+  } catch (e) {
+    status.textContent = "⚠️ " + (e?.message ||
+      "OCR failed on that image — try a tighter crop.");
   }
+}
+$("#ocr-file").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  runOcr(file);
 });
+// Paste or drop a screenshot anywhere in Read (copied IG image, desktop
+// snip) — no file-picker round trip.
+$("#view-read").addEventListener("paste", (e) => {
+  const file = imageFromTransfer(e.clipboardData);
+  if (file) { e.preventDefault(); runOcr(file); }
+});
+$("#view-read").addEventListener("dragover", (e) => e.preventDefault());
+$("#view-read").addEventListener("drop", (e) => {
+  const file = imageFromTransfer(e.dataTransfer);
+  if (file) { e.preventDefault(); runOcr(file); }
+});
+// Screenshot shared into the installed PWA from Instagram/Photos
+// (manifest share_target): land on Read and OCR it immediately.
+if (typeof location !== "undefined" &&
+    new URLSearchParams(location.search).has("shared")) {
+  history.replaceState(null, "", location.pathname);
+  takeSharedScreenshot().then((file) => {
+    if (file) { showView("read"); runOcr(file); }
+  }).catch(() => {});
+}
 
 // Instagram alpine samples: linked, not copied (permission first).
 const igAuthorSelect = $("#ig-author");

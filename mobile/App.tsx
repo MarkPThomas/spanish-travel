@@ -3,6 +3,7 @@ import { Pressable, SafeAreaView, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import ReviewScreen from "./src/screens/ReviewScreen";
 import BrowseScreen from "./src/screens/BrowseScreen";
+import ReadScreen from "./src/screens/ReadScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import StatsScreen from "./src/screens/StatsScreen";
 import { loadProgress, loadProfile, loadSettings, resetProgress,
@@ -11,7 +12,7 @@ import { emptyProfile } from "./src/core/profile";
 import type { AppState } from "./src/state";
 import { colors } from "./src/theme";
 
-const TABS = ["Review", "Browse", "Stats", "Settings"] as const;
+const TABS = ["Review", "Read", "Browse", "Stats", "Settings"] as const;
 export default function App() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Review");
   const [progress, setProgress] = useState(loadProgress);
@@ -32,6 +33,7 @@ export default function App() {
     <StatusBar style="light" />
     <View style={{ flex: 1 }}>
       {tab === "Review" && <ReviewScreen state={state} />}
+      {tab === "Read" && <ReadScreen />}
       {tab === "Browse" && <BrowseScreen state={state} />}
       {tab === "Stats" && <StatsScreen state={state} />}
       {tab === "Settings" && <SettingsScreen state={state} />}
