@@ -17,9 +17,10 @@
 // recall may use any response. Difficulty is the WORD alone (its SRS
 // stage, 1-4) — the dial never switches anyone into listening or
 // speaking, which need headphones/privacy. Harder modes instead add
-// point weight on top of the word difficulty. Listening and speaking
-// can each be randomized per card with a dice toggle; dice off means
-// the manual toggles govern exactly and nothing changes automatically.
+// point weight on top of the word difficulty. Each of the three mode
+// dimensions can be randomized per card with its own dice toggle;
+// dice off means the manual toggles govern exactly and nothing
+// changes automatically.
 import { compareTranscript, normalizeText } from "./speech.js";
 
 export const DELIVERIES = ["reading", "listening"];
@@ -49,30 +50,43 @@ export function normalizeSessionMode(mode) {
   return { delivery, recall, response };
 }
 
-/** @typedef {{listening: boolean, speaking: boolean}} RandomizeModes */
-export const DEFAULT_RANDOMIZE = { listening: false, speaking: false };
-/** @param {Partial<RandomizeModes>|null|undefined} r @returns {RandomizeModes} */
+/** @typedef {{delivery: boolean, recall: boolean, response: boolean}} RandomizeModes */
+export const DEFAULT_RANDOMIZE =
+  { delivery: false, recall: false, response: false };
+/** Legacy settings randomized only listening/speaking; migrate those
+ *  toggles onto their dimensions. Explicit new keys win.
+ *  @param {Partial<RandomizeModes> & {listening?: boolean,
+ *    speaking?: boolean}|null|undefined} r @returns {RandomizeModes} */
 export const normalizeRandomize = (r) => ({
-  listening: r?.listening === true, speaking: r?.speaking === true });
+  delivery: typeof r?.delivery === "boolean"
+    ? r.delivery : r?.listening === true,
+  recall: r?.recall === true,
+  response: typeof r?.response === "boolean"
+    ? r.response : r?.speaking === true });
 
 /** Effective mode for one card. Dice off: the manual mode, exactly.
- *  Dice on: listening is a coin flip reading/listening and speaking a
- *  coin flip speak vs the manual non-speak response (choose aided,
- *  write generation) — rolled once per card, never by the dial.
+ *  Each dice randomizes its own dimension once per card: delivery is
+ *  reading/listening, recall is aided/generation, and response is an
+ *  even pick among the responses valid for the effective recall
+ *  (choose/write/speak aided; write/speak generation, since
+ *  generation cannot choose from a list). Never rolled by the dial.
  *  @param {Partial<SessionMode>|null|undefined} base
  *  @param {Partial<RandomizeModes>|null|undefined} randomize
  *  @param {() => number} [rng] @returns {SessionMode} */
 export function rollSessionMode(base, randomize, rng = Math.random) {
   const m = normalizeSessionMode(base);
   const r = normalizeRandomize(randomize);
-  const delivery = r.listening
+  const delivery = r.delivery
     ? (rng() < 0.5 ? "listening" : "reading") : m.delivery;
+  const recall = r.recall
+    ? (rng() < 0.5 ? "generation" : "aided") : m.recall;
   let response = m.response;
-  if (r.speaking)
-    response = rng() < 0.5 ? "speak"
-      : m.response !== "speak" ? m.response
-      : m.recall === "generation" ? "write" : "choose";
-  return normalizeSessionMode({ ...m, delivery, response });
+  if (r.response) {
+    const valid = recall === "generation" ? ["write", "speak"] : RESPONSES;
+    response = valid[Math.min(valid.length - 1,
+      Math.max(0, Math.floor(rng() * valid.length)))];
+  }
+  return normalizeSessionMode({ delivery, recall, response });
 }
 
 // Difficulty is the word alone: SRS stage 1 (new) to 4 (mature).
@@ -147,8 +161,8 @@ export function difficultyRange(entries) {
 
 /** Plan the next question for a target WORD difficulty (1-4): bring
  *  the queued entry whose stage is closest (earliest on ties) forward.
- *  The mode is never touched — listening/speaking change only by the
- *  manual toggles or their dice, never by dragging difficulty.
+ *  The mode is never touched — delivery/recall/response change only
+ *  by their manual toggles or dice, never by dragging difficulty.
  *  @param {{stage: string}[]} entries @param {number} target
  *  @returns {{index: number, total: number, stage: string}|null} */
 export function planNextDifficulty(entries, target) {

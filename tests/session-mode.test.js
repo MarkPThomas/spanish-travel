@@ -75,38 +75,68 @@ test("difficulty is the word alone (1-4); modes add point weight", () => {
     { delivery: "listening", recall: "generation", response: "speak" }), 4);
 });
 
-test("dice randomize listening/speaking per card; off never auto-switches", () => {
+test("dice randomize all three modes per card; off never auto-switches", () => {
   const base = { delivery: "reading", recall: "aided", response: "choose" };
   assert.deepEqual(normalizeRandomize(null),
-    { listening: false, speaking: false });
-  assert.deepEqual(normalizeSettings({ randomize: { listening: true } }).randomize,
-    { listening: true, speaking: false });
+    { delivery: false, recall: false, response: false });
+  assert.deepEqual(normalizeSettings({ randomize: { recall: true } }).randomize,
+    { delivery: false, recall: true, response: false });
+  // Legacy listening/speaking dice migrate onto delivery/response;
+  // explicit new keys win over the legacy ones.
+  assert.deepEqual(normalizeRandomize({ listening: true, speaking: true }),
+    { delivery: true, recall: false, response: true });
+  assert.deepEqual(normalizeRandomize(
+    { listening: true, delivery: false, speaking: true, response: false }),
+    { delivery: false, recall: false, response: false });
   // Dice off: manual mode exactly, whatever the rng says.
   assert.deepEqual(rollSessionMode(base, null, () => 0), base);
   assert.deepEqual(rollSessionMode(
     { delivery: "listening", recall: "generation", response: "speak" },
-    { listening: false, speaking: false }, () => 0.99),
+    { delivery: false, recall: false, response: false }, () => 0.99),
     { delivery: "listening", recall: "generation", response: "speak" });
-  // Listening dice: coin flip reading/listening, response untouched.
-  assert.equal(rollSessionMode(base, { listening: true }, () => 0.1).delivery,
-    "listening");
-  assert.equal(rollSessionMode(base, { listening: true }, () => 0.9).delivery,
+  // Delivery dice: coin flip reading/listening, other modes untouched.
+  assert.deepEqual(rollSessionMode(base, { delivery: true }, () => 0.1),
+    { delivery: "listening", recall: "aided", response: "choose" });
+  assert.equal(rollSessionMode(base, { delivery: true }, () => 0.9).delivery,
     "reading");
-  // Speaking dice: coin flip speak vs manual non-speak response.
-  assert.equal(rollSessionMode(base, { speaking: true }, () => 0.1).response,
-    "speak");
-  assert.equal(rollSessionMode(base, { speaking: true }, () => 0.9).response,
-    "choose");
-  assert.equal(rollSessionMode(
-    { delivery: "reading", recall: "generation", response: "speak" },
-    { speaking: true }, () => 0.9).response, "write");
-  // UI: dice toggles beside Listening and Speak, persisted, rolled
-  // once per card in nextCard; dial advance never sets the mode.
-  assert.match(html, /data-randomize="listening"/);
-  assert.match(html, /data-randomize="speaking"/);
-  assert.match(html, /🎲/);
+  // Recall dice: coin flip aided/generation. Rolling generation with
+  // a manual Choose response lands on Write (no list in generation).
+  assert.deepEqual(rollSessionMode(base, { recall: true }, () => 0.1),
+    { delivery: "reading", recall: "generation", response: "write" });
+  assert.deepEqual(rollSessionMode(base, { recall: true }, () => 0.9), base);
+  // Response dice: even pick among valid responses — choose/write/
+  // speak aided, write/speak only in generation.
+  for (const [roll, expected] of [[0, "choose"], [0.34, "write"],
+      [0.67, "speak"], [0.99, "speak"]])
+    assert.equal(rollSessionMode(base, { response: true },
+      () => roll).response, expected);
+  const generation = { delivery: "reading", recall: "generation",
+    response: "write" };
+  assert.equal(rollSessionMode(generation, { response: true },
+    () => 0).response, "write");
+  assert.equal(rollSessionMode(generation, { response: true },
+    () => 0.99).response, "speak");
+  // All three dice together roll independently in row order; a
+  // generation roll constrains the response roll to write/speak.
+  const rolls = [0.1, 0.1, 0.99];
+  assert.deepEqual(rollSessionMode(base,
+    { delivery: true, recall: true, response: true },
+    () => rolls.shift()),
+    { delivery: "listening", recall: "generation", response: "speak" });
+  // UI: one dice per mode row, before the category name and mode
+  // list, persisted, rolled once per card in nextCard; a manual
+  // click never overrides a rolled dimension on the live card, and
+  // dial advance never sets the mode.
+  for (const dim of ["delivery", "recall", "response"]) {
+    const dice = html.indexOf(`data-randomize="${dim}"`);
+    const label = html.indexOf(`<span>${dim[0].toUpperCase()}${dim.slice(1)}</span>`);
+    const firstMode = html.indexOf(`data-session-mode="${dim}"`);
+    assert.ok(dice > -1 && dice < label && label < firstMode, dim);
+  }
+  assert.equal((html.match(/class="dice-toggle"/g) || []).length, 3);
+  assert.doesNotMatch(html, /data-randomize="(listening|speaking)"/);
   assert.match(app, /rollSessionMode\(settings\.sessionMode,/);
-  assert.match(app, /data-randomize/);
+  assert.match(app, /if \(!randomize\[btn\.dataset\.sessionMode\]\)/);
   assert.doesNotMatch(app, /updateSettings\(\{ sessionMode: plan\.mode \}\)/);
   assert.doesNotMatch(app, /difficultyBoost/);
 });
@@ -188,7 +218,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v46", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v47", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -201,8 +231,13 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v46",
   assert.ok(html.indexOf('id="session-score"') <
     html.indexOf('id="challenge"'));
   assert.match(css, /\.session-modes\{display:grid/);
-  // Mode category names right-aligned in a fixed column.
-  assert.match(css, /\.mode-group>span\{flex:0 0 4\.4em;text-align:right/);
+  // Dice share one fixed first column (vertical axis) before the
+  // right-aligned category names and the mode lists.
+  assert.match(css,
+    /\.mode-group\{display:grid;grid-template-columns:2\.5rem 4\.4em max-content/);
+  assert.match(css, /\.mode-group \.dice-toggle\{width:2\.5rem/);
+  assert.match(css, /\.mode-group>span\{text-align:right/);
+  assert.match(css, /\.mode-options\{display:flex/);
   assert.match(css, /\.mode-group button\[aria-pressed="true"\]/);
   // Exactly one of options / typed entry / mic is ever shown.
   assert.match(app, /optsEl\.hidden = mode\.response !== "choose";/);
@@ -217,7 +252,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v46",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v46/);
+  assert.match(sw, /spanish-app-v47/);
   assert.match(sw, /"session-mode\.js"/);
 });
 

@@ -225,7 +225,7 @@ document.querySelectorAll("[data-randomize]").forEach((btn) =>
     await updateSettings({ randomize });
     syncSessionModeControls();
     // Dice apply from the next card; the live challenge never flips
-    // into listening/speaking under the learner.
+    // mode under the learner.
   }));
 document.querySelectorAll("[data-session-mode]").forEach((btn) =>
   btn.addEventListener("click", async () => {
@@ -239,10 +239,10 @@ document.querySelectorAll("[data-session-mode]").forEach((btn) =>
     if (current && !currentResult) {
       const randomize = normalizeRandomize(settings.randomize);
       const eff = { ...(current.effectiveMode || mode) };
-      if (!(btn.dataset.sessionMode === "delivery" && randomize.listening) &&
-          !(btn.dataset.sessionMode === "response" && randomize.speaking))
+      // A dimension with its dice on keeps this card's rolled value;
+      // the manual click sets the base mode for later cards.
+      if (!randomize[btn.dataset.sessionMode])
         eff[btn.dataset.sessionMode] = btn.dataset.value;
-      if (btn.dataset.sessionMode === "recall") eff.recall = btn.dataset.value;
       current.effectiveMode = normalizeSessionMode(eff);
       renderCard();
     } else syncNextDifficultyControls();
@@ -253,8 +253,8 @@ document.querySelectorAll("[data-session-mode]").forEach((btn) =>
 // finger left-to-right for a harder word, right-to-left for easier.
 // It follows the drag in an animated sweep, then snaps whole and
 // sticks on release. The dial NEVER changes delivery/recall/response
-// — listening/speaking need headphones/privacy and change only by
-// their manual toggles or 🎲 dice; modes add point weight instead.
+// — modes change only by their manual toggles or 🎲 dice;
+// harder modes add point weight instead.
 const difficultyAngle = (total) =>
   -67.5 + (Math.max(1, Math.min(4, total)) - 1) * (135 / 3);
 function nextEntries() {
@@ -293,8 +293,9 @@ function syncNextDifficultyControls() {
     ? `Word ${currentTotal}/4 · Next ${nextTotal}/4`
     : `Word ${currentTotal}/4 · Next —`);
   const randomize = normalizeRandomize(settings.randomize);
-  const diceNote = [randomize.listening && "🎲 listening",
-    randomize.speaking && "🎲 speaking"].filter(Boolean).join(" · ");
+  const diceNote = [randomize.delivery && "🎲 delivery",
+    randomize.recall && "🎲 recall",
+    randomize.response && "🎲 response"].filter(Boolean).join(" · ");
   setText("#next-difficulty-preview", !plan
     ? "No next question in this session."
     : `${snapped === null ? "Next word" : `Target word ${snapped}/4`}` +
@@ -358,8 +359,8 @@ function nextCard() {
   $("#card").hidden = !current;
   $("#review-done").hidden = !!current;
   const comp = sessionComposition(session);
-  // Roll dice once per card (listening/speaking randomization); with
-  // dice off this is exactly the manual mode — nothing auto-switches.
+  // Roll each enabled mode dice once per card; with dice off this is
+  // exactly the manual mode — nothing auto-switches.
   if (current && !current.effectiveMode)
     current.effectiveMode = rollSessionMode(settings.sessionMode,
       settings.randomize);
@@ -656,7 +657,7 @@ async function advanceAfterResult() {
   $("#difficulty-dial")?.classList.remove("dragging");
   if (pendingNextDifficulty !== null && session.length) {
     // Bring the queued word closest to the target difficulty forward.
-    // Mode is untouched: listening/speaking change only manually/dice.
+    // Mode is untouched: it changes only manually or by dice.
     const plan = planNextDifficulty(session, pendingNextDifficulty);
     pendingNextDifficulty = null;
     if (plan && plan.index > 0)
