@@ -1487,7 +1487,25 @@ $("#file-import").addEventListener("change", async (e) => {
       }
       reloaded = true; location.reload();
     });
-    navigator.serviceWorker.register("sw.js")
-      .then((reg) => reg.update()).catch(() => {});
+    // updateViaCache:"none": GitHub Pages serves sw.js with a
+    // 10-minute HTTP cache; without this the update check itself
+    // can be answered from cache and miss a dozen rapid pushes.
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+      .then((reg) => {
+        const check = () => reg.update().catch(() => {});
+        check();
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") check();
+        });
+        window.addEventListener("focus", check);
+        const btn = document.querySelector("#btn-check-update");
+        if (btn) btn.addEventListener("click", async () => {
+          btn.textContent = "Checking…";
+          await check();
+          // Network-first shell: a reload now gets the newest
+          // deployed index/app (or the cached shell if offline).
+          setTimeout(() => location.reload(), 600);
+        });
+      }).catch(() => {});
   }
 })();

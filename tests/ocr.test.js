@@ -83,7 +83,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v35 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v40/);
+  assert.match(sw, /spanish-app-v41/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));
