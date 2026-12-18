@@ -34,7 +34,7 @@ test("flashcard answer submission is explicit for chosen or typed answers", () =
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v14/);
+  assert.match(sw, /spanish-app-v15/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {

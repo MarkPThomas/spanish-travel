@@ -6,6 +6,7 @@ import { MIDNIGHT_PASSAGE, PASSAGE_SEGMENTS, analysisById,
   paradigmRows } from "./passage.js";
 import { buildRound, createMatchState, attemptMatch, matchScore }
   from "./match.js";
+import { IG_AUTHORS, IG_POSTS, analyzePassage } from "./read.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
   dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
@@ -55,7 +56,7 @@ addEventListener("online", setNet); addEventListener("offline", setNet);
 function showView(view) {
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "match", "browse", "grammar", "stats"])
+  for (const v of ["review", "match", "browse", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
 }
@@ -65,10 +66,23 @@ document.querySelectorAll(".tab").forEach((tab) =>
 // Review — Make It Stick session: interleaved categories/countries, rotating
 // retrieval formats, generation before reveal, confidence + elaboration.
 // Grammar drills and country slang ride the same queue and SRS.
+let reviewCategory = ""; // "" = mixed across categories
 function startSession() {
-  session = buildSession(ALL_CARDS, progress, Date.now(), 10, sessionOpts());
+  session = buildSession(ALL_CARDS, progress, Date.now(), 10,
+    { ...sessionOpts(), category: reviewCategory });
   nextCard();
 }
+const reviewCategorySelect = $("#review-category");
+for (const c of [...CATEGORIES, "grammar"]) {
+  const n = ALL_CARDS.filter((card) => card.category === c).length;
+  reviewCategorySelect.insertAdjacentHTML("beforeend",
+    `<option value="${c}">${c} (${n})</option>`);
+}
+reviewCategorySelect.addEventListener("change", () => {
+  reviewCategory = reviewCategorySelect.value;
+  startSession();
+});
+$("#btn-new-session").addEventListener("click", startSession);
 function syncRateControls() {
   document.querySelectorAll(".tts-rate").forEach((btn) => {
     const active = Number(btn.dataset.rate) === settings.ttsRate;
@@ -143,11 +157,18 @@ function nextCard() {
   $("#review-done").hidden = !!current;
   const comp = sessionComposition(session);
   $("#queue-info").textContent = current
-    ? `${session.length} card(s) left (${comp.new} new · ${comp.due} due · ` +
+    ? `${reviewCategory ? reviewCategory + " only · " : "All categories · "}` +
+      `${session.length} card(s) left (${comp.new} new · ${comp.due} due · ` +
       `${comp.stretch} mature stretch · ${comp.pure} pure / ${comp.aided} aided) · ` +
       `${dialectSummary(settings.dialect)} · ${comp.regionalTarget} regional / ${comp.standardTarget} standard reps · mixed on purpose`
     : "";
   if (!current) {
+    $("#review-done-text").textContent = reviewCategory
+      ? `✅ No ${reviewCategory} cards are due or new right now — ` +
+        "pick another category or go back to All categories (mixed)."
+      : "✅ Session done. Reflection (30 seconds): what felt hardest, and " +
+        "what will you actually say out loud today? Feeling fluent ≠ being " +
+        "fluent — the mixed, effortful reps are the ones that stick.";
     const cal = calibrationSummary(progress);
     $("#calibration-summary").textContent = cal
       ? `Calibration over ${cal.n} rated recall(s): ${Math.round(cal.accuracy * 100)}% correct, ` +
@@ -586,6 +607,178 @@ $("#verb-dialog-close").addEventListener("click", () => {
   else dlg.removeAttribute("open");
 });
 
+// Read — screenshot OCR (on-device TextDetector where the browser exposes
+// it; paste fallback otherwise) into tappable drill-down text, plus the
+// curated Instagram alpine sample posts. Analysis is read.js (pure).
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;",
+    "'": "&#39;" }[c]));
+let readSegments = [];
+let readSelected = null;
+function renderReadOutput() {
+  const out = $("#read-output");
+  out.innerHTML = readSegments.map((seg, i) => seg.token
+    ? `<button type="button" class="read-token token-${seg.token.kind}` +
+      `${i === readSelected ? " selected" : ""}" data-read-token="${i}">` +
+      `${esc(seg.text)}</button>`
+    : esc(seg.text)).join("");
+}
+function analyzeReadText() {
+  const text = $("#read-text").value.trim();
+  readSegments = text ? analyzePassage(text) : [];
+  readSelected = null;
+  $("#read-detail").hidden = true;
+  renderReadOutput();
+  if (text)
+    $("#ocr-status").textContent =
+      "Tap any word to drill down. Edit the text and re-run any time.";
+}
+function openReadDetail(i) {
+  const seg = readSegments[i];
+  if (!seg?.token) return;
+  readSelected = i;
+  renderReadOutput();
+  const t = seg.token;
+  $("#read-detail-title").textContent = seg.text;
+  $("#read-detail-kind").textContent =
+    { verb: "verb", noun: "noun", phrase: "phrase",
+      function: "function word", unknown: "not in deck yet" }[t.kind];
+  const lines = [];
+  if (t.article) lines.push(`Article — ${t.article}.`);
+  if (t.functionNote) lines.push(t.functionNote + ".");
+  for (const v of t.verbForms)
+    lines.push(v.tense === "infinitive"
+      ? `Infinitive ${v.infinitive} — to ${v.gloss}.`
+      : `${v.infinitive} (to ${v.gloss}) — ${v.tenseLabel}, ${v.personLabel}.`);
+  if (t.possibleVerb)
+    lines.push(`Possible form of ${t.possibleVerb.infinitive} — ` +
+      `${t.possibleVerb.tenseLabel}` +
+      `${t.possibleVerb.personLabel ? ", " + t.possibleVerb.personLabel : ""}` +
+      " (regular endings; check the context).");
+  if (t.card) {
+    const c = t.card;
+    lines.push(`<strong>${esc(c.es)}</strong> — ${esc(c.en)}` +
+      `${c.pronunciation ? " · " + esc(c.pronunciation) : ""}`);
+    lines.push(`Category: ${esc(c.category)} · ` +
+      `${esc(COUNTRY_LABELS[c.country || "general"])}`);
+    if (c.example) lines.push(`Example: ${esc(c.example)}`);
+    if (c.note) lines.push(esc(c.note));
+    const pres = presentationFor(c, settings.dialect);
+    if (pres.chips.length)
+      lines.push("Variants: " + pres.chips.map((chip) =>
+        `${esc(chip.countryLabel)} ${esc(chip.form)}`).join(" · "));
+  }
+  if (t.genderNumber) lines.push(`Gender/number: ${t.genderNumber}.`);
+  if (t.guess) lines.push(`Ending guess: ${t.guess}.`);
+  if (!lines.length)
+    lines.push("No deck match yet — a candidate for a new card. " +
+      "Say it aloud, then check it against the post or a dictionary.");
+  $("#read-detail-body").innerHTML =
+    lines.map((l) => `<p>${l}</p>`).join("");
+  $("#read-detail").hidden = false;
+  $("#read-detail").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+$("#read-output").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-read-token]");
+  if (btn) openReadDetail(Number(btn.dataset.readToken));
+});
+$("#btn-read-analyze").addEventListener("click", analyzeReadText);
+$("#btn-read-clear").addEventListener("click", () => {
+  $("#read-text").value = ""; readSegments = []; readSelected = null;
+  $("#read-detail").hidden = true; renderReadOutput();
+  $("#ocr-status").textContent = "";
+});
+$("#btn-read-listen").addEventListener("click", () => {
+  const text = $("#read-text").value.trim();
+  if (text) speak(text, ttsLocale(settings.dialect), settings.ttsRate);
+});
+$("#btn-read-say").addEventListener("click", () => {
+  const seg = readSegments[readSelected];
+  if (seg) speak(seg.text, ttsLocale(settings.dialect), settings.ttsRate);
+});
+$("#btn-read-close").addEventListener("click", () => {
+  $("#read-detail").hidden = true; readSelected = null; renderReadOutput();
+});
+$("#btn-read-example").addEventListener("click", () => {
+  $("#read-text").value =
+    "Que no nos falten las ganas de subir. La cumbre está despejada y " +
+    "el glaciar tiene grietas, pero la cordada llega al campamento base " +
+    "antes del atardecer.";
+  analyzeReadText();
+});
+$("#ocr-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  const preview = $("#ocr-preview");
+  preview.src = URL.createObjectURL(file);
+  preview.hidden = false;
+  const status = $("#ocr-status");
+  if (!("TextDetector" in window)) {
+    status.textContent = "📷 Screenshot loaded. This browser doesn't " +
+      "expose on-device OCR, so paste the text (e.g. from Google Lens " +
+      "or your keyboard's OCR) into the box below, then Make interactive.";
+    $("#read-text").focus();
+    return;
+  }
+  status.textContent = "🔎 Reading the screenshot on this device…";
+  try {
+    const bitmap = await createImageBitmap(file);
+    const blocks = await new window.TextDetector().detect(bitmap);
+    const text = blocks
+      .sort((a, b) => (a.boundingBox.y - b.boundingBox.y) ||
+        (a.boundingBox.x - b.boundingBox.x))
+      .map((b) => b.rawValue).join("\n").trim();
+    if (!text) {
+      status.textContent = "No text found in that image — try a tighter " +
+        "crop, or paste the text below.";
+      return;
+    }
+    $("#read-text").value = text;
+    status.textContent = "✅ OCR done — check the text, fix any errors, " +
+      "then tap words to drill down.";
+    analyzeReadText();
+  } catch {
+    status.textContent = "OCR failed on that image — paste the text " +
+      "below instead, then Make interactive.";
+  }
+});
+
+// Instagram alpine samples: linked, not copied (permission first).
+const igAuthorSelect = $("#ig-author");
+for (const a of IG_AUTHORS)
+  igAuthorSelect.insertAdjacentHTML("beforeend",
+    `<option value="${a.id}">${a.handle} — ${a.name}</option>`);
+function renderIgPosts() {
+  const author = igAuthorSelect.value;
+  $("#ig-posts").innerHTML = IG_AUTHORS
+    .filter((a) => !author || a.id === author)
+    .map((a) => `
+      <h3 class="ig-author">${esc(a.name)} · ${esc(a.handle)}</h3>
+      <p class="muted">${esc(a.note)}</p>
+      ${IG_POSTS.filter((post) => post.author === a.id).map((post) => `
+        <article class="ig-post">
+          <strong>${esc(post.theme)}</strong>
+          <div class="meta">${esc(post.date)} · ${esc(post.focus)}</div>
+          <div class="ig-vocab">${post.vocab.map((v) =>
+            `<span lang="es">${esc(v)}</span>`).join("")}</div>
+          <div class="row">
+            <a class="button" href="${esc(post.url)}" target="_blank"
+               rel="noopener">Open post ↗</a>
+            <button data-ig-study="${esc(post.url)}">Study vocab</button>
+          </div>
+        </article>`).join("")}`).join("");
+  document.querySelectorAll("[data-ig-study]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const post = IG_POSTS.find((x) => x.url === b.dataset.igStudy);
+      if (!post) return;
+      $("#read-text").value = post.vocab.join(". ") + ".";
+      analyzeReadText();
+      $("#view-read").scrollIntoView({ behavior: "smooth" });
+    }));
+}
+igAuthorSelect.addEventListener("change", renderIgPosts);
+
 // Profile: stats, decayed domain levels, calibrator, trip lessons, backup
 function renderStats() {
   const s = stats(ALL_CARDS, progress);
@@ -669,6 +862,7 @@ function renderLessons() {
       settings = { ...settings, dialect: normalizeDialectSettings(
         { ...settings.dialect, focusCountry: lesson.country }) };
       syncDialectControls(); saveSettings(settings);
+      reviewCategory = ""; reviewCategorySelect.value = "";
       session = assignFormats(
         interleave(lesson.cardIds.map((id) => byId[id]).filter(Boolean)),
         progress, sessionOpts());
@@ -710,6 +904,7 @@ $("#file-import").addEventListener("change", async (e) => {
     dialect: normalizeDialectSettings(savedSettings?.dialect) };
   syncRateControls(); syncDialectControls();
   setNet(); renderBrowse(); renderGrammar(); renderPassage();
+  renderIgPosts();
   newMatchRound(); startSession();
   if (needsRecalibration(profile))
     $("#queue-info").textContent += " · Tip: run the placement in Profile to set your levels.";

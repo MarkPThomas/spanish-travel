@@ -18,12 +18,24 @@
     <button data-view="match" class="tab">Match</button>
     <button data-view="browse" class="tab">Browse</button>
     <button data-view="grammar" class="tab">Grammar</button>
+    <button data-view="read" class="tab">Read</button>
     <button data-view="stats" class="tab">Profile</button>
   </nav>
 </header>
 
 <main>
   <section id="view-review">
+    <div class="row">
+      <label>Flashcards
+        <select id="review-category" aria-label="Flashcard category">
+          <option value="">All categories (mixed)</option>
+        </select>
+      </label>
+      <button id="btn-new-session">New session</button>
+    </div>
+    <p class="muted">Pick a category to work only that set (colors,
+    mountaineering, cussing, grammar…), or stay mixed. Due cards come
+    first, then new cards, with mature stretch reps mixed in either way.</p>
     <div class="row" id="dialect-settings">
       <label>Dialect focus
         <select id="dialect-focus" aria-label="Dialect focus country">
@@ -128,7 +140,7 @@
       </div>
     </article>
     <div id="review-done" hidden>
-      <p>✅ Session done. Reflection (30 seconds): what felt hardest, and what
+      <p id="review-done-text">✅ Session done. Reflection (30 seconds): what felt hardest, and what
       will you actually say out loud today? Feeling fluent ≠ being fluent —
       the mixed, effortful reps are the ones that stick.</p>
       <p id="calibration-summary" class="muted"></p>
@@ -205,6 +217,57 @@
     <p class="muted">Conjugation drills are mixed into Review sessions like
     vocab cards (vos drills only appear under Argentina / All). Accents
     count: <em>habla</em> ≠ <em>hablá</em>.</p>
+  </section>
+
+  <section id="view-read" hidden>
+    <h2>Read a screenshot or passage</h2>
+    <p class="muted">Submit a screenshot/photo of Spanish text and it is
+    OCR'd on this device (where the browser exposes on-device OCR), or
+    paste the text yourself. Then tap any word to drill down: meaning,
+    verb infinitive/tense/person, noun gender, deck category. Verbs are
+    red, nouns blue, phrases green, function words purple.</p>
+    <div class="row">
+      <label class="button">📷 Submit screenshot
+        <input id="ocr-file" type="file" accept="image/*" hidden></label>
+      <button id="btn-read-example">Try an example</button>
+    </div>
+    <img id="ocr-preview" alt="Submitted screenshot preview" hidden>
+    <p id="ocr-status" class="muted" role="status"></p>
+    <label class="attempt">Spanish text (OCR result — edit freely, or paste)
+      <textarea id="read-text" rows="4" lang="es"
+        placeholder="Pega aquí el texto en español…"></textarea>
+    </label>
+    <div class="row">
+      <button id="btn-read-analyze" class="primary">Make interactive</button>
+      <button id="btn-read-listen">🔊 Listen</button>
+      <button id="btn-read-clear">Clear</button>
+    </div>
+    <p id="read-output" class="passage" lang="es"></p>
+    <article id="read-detail" class="card read-detail" hidden>
+      <h3 id="read-detail-title"></h3>
+      <p id="read-detail-kind" class="badge"></p>
+      <div id="read-detail-body"></div>
+      <div class="row">
+        <button id="btn-read-say">🔊 Say it</button>
+        <button id="btn-read-close">Close</button>
+      </div>
+    </article>
+
+    <h2>Instagram alpine samples</h2>
+    <p class="muted">A dozen posts each from Octavio, Estalin, and Agus —
+    curated Dec 17, 2026 as base material for diagram lessons. Captions
+    stay on Instagram (open the post); reusing a photo or caption in the
+    app needs the photographer's permission — credit alone is not a
+    license, especially for Agus's private account. “Study vocab” loads
+    the post's key words into the interactive reader above.</p>
+    <div class="row">
+      <label>Author
+        <select id="ig-author" aria-label="Instagram author">
+          <option value="">All three</option>
+        </select>
+      </label>
+    </div>
+    <div id="ig-posts"></div>
   </section>
 
   <section id="view-stats" hidden>

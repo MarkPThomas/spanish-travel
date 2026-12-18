@@ -1,0 +1,447 @@
+// @ts-check
+// Read tab — pure module, no DOM/storage. Two things live here:
+//  1. IG_POSTS: the curated Instagram alpine sample posts (Dec 17, 2026,
+//     spanish-passages/2026-12-17-instagram-alpine-sources.md). Captions
+//     are NOT copied — each entry links to the post; photo/text reuse
+//     needs the photographer's permission (credit is not a license),
+//     most of all for Agus Buscaglia's private account.
+//  2. analyzePassage(): turns pasted/OCR'd Spanish into tappable tokens
+//     with a drill-down analysis per token — deck lookup (longest phrase
+//     first), known verb forms from grammar.js paradigms, function words,
+//     and ending-based guesses clearly labelled as guesses. It is a
+//     study aid, not a parser: unknown words stay unknown.
+import { DECK } from "./deck.js";
+import { VERB_LIST, VERBS, TENSES, TENSE_LABELS, PERSON_LABELS,
+  paradigm } from "./grammar.js";
+
+// --- Instagram alpine samples -------------------------------------------
+export const IG_AUTHORS = [
+  { id: "octavio", handle: "@octavio.s.o", name: "Octavio Salazar Obregon",
+    note: "Peruvian IFMGA guide (Andean Peaks). Rich native Spanish, often " +
+      "with his own English translation below — ideal diagram material." },
+  { id: "estalin", handle: "@e_suarezvalladolid", name: "Estalin Suárez",
+    note: "Ecuadorian IFMGA guide (ASEGUIM). Captions are mostly English " +
+      "marketing copy, so use these as photo prompts / reverse-translation " +
+      "drills for the Ecuador volcanoes; one Spanish caption (Cayambe)." },
+  { id: "agus", handle: "@agusbuscaglia_", name: "Agus Buscaglia",
+    note: "Argentine photographer / trekking guide / ski instructor in " +
+      "Patagonia. Private account — ask her permission before any photo " +
+      "or text enters the app. Best vos/dialect material of the three." },
+];
+
+// [author, date, url, theme, grammar focus, vocab]
+const RAW_POSTS = [
+  ["octavio", "2026-12-02", "https://www.instagram.com/p/DgdvP9vGl2Z/",
+    "His world through photography; places that call to him",
+    "Reflexive/impersonal constructions, present-tense reflection",
+    ["recorrer", "encuentro", "despertar"]],
+  ["octavio", "2026-11-20", "https://www.instagram.com/p/Df-5Y62EY8Z/",
+    "Promise to his son: show him the real Huayhuash; condors, foxes",
+    "Preterite narrative, indirect object (le hice una promesa)",
+    ["promesa", "compartir", "emoción"]],
+  ["octavio", "2026-11-18", "https://www.instagram.com/p/Df5rafmmr_p/",
+    "Wishes: may we never lack the urge to try",
+    "Subjunctive wishes (que no nos falten / que nunca se nos olvide)",
+    ["ganas", "atreverse", "sin palabras"]],
+  ["octavio", "2026-10-23", "https://www.instagram.com/p/De15_hZlgIp/",
+    "Photography since childhood meets mountains",
+    "Present perfect, desde niño",
+    ["pasión", "dicha", "capturar", "recuerdo"]],
+  ["octavio", "2026-09-26", "https://www.instagram.com/p/Ddv_Hudlq6O/",
+    "Stopping under stars; learning to look differently",
+    "Basta + infinitive, gerunds",
+    ["detenerse", "levantar la mirada", "silencio", "estrella"]],
+  ["octavio", "2026-09-24", "https://www.instagram.com/p/DdsGObdGgFg/",
+    "First summit experience; where his mountain story began",
+    "Preterite vs imperfect life narrative",
+    ["cumbre", "aprendizaje", "desafíos"]],
+  ["octavio", "2026-08-18", "https://www.instagram.com/p/DcM-k7-Fu8u/",
+    "End of Cordillera Blanca season; gratitude",
+    "Present progressive (estamos entrando), agradecer",
+    ["temporada", "recuerdo", "agradecer"]],
+  ["octavio", "2026-07-29", "https://www.instagram.com/p/DbYCsTklqj9/",
+    "Fiestas Patrias from the high mountains",
+    "Celebratory present, superlatives",
+    ["orgullo", "inspirar", "paso"]],
+  ["octavio", "2026-07-03", "https://www.instagram.com/p/DaVaS3Ylgyk/",
+    "Passion born from a look; transmitting experience through the lens",
+    "Desde que, relative clauses",
+    ["mirada", "transmitir", "expedición"]],
+  ["octavio", "2026-07-01", "https://www.instagram.com/p/DaQP3dIlsNk/",
+    "Best part is not always the summit: stop, breathe, silence",
+    "Lo mejor de, infinitive chains",
+    ["detenerse", "respirar profundo", "inmensidad"]],
+  ["octavio", "2026-06-22", "https://www.instagram.com/p/DZ5HXk2FiFK/",
+    "Golden hours; sky burns, summits dressed in gold",
+    "Reflexive metaphor (se visten)",
+    ["horas doradas", "arder", "oro", "espectáculo"]],
+  ["octavio", "2026-06-05", "https://www.instagram.com/p/DZM6ZvolnYq/",
+    "Sunset from Tocllaraju high camp",
+    "Preterite fortune (tuve la fortuna de)",
+    ["campo alto", "contemplar", "atardecer", "tonos rojizos"]],
+  ["estalin", "2026-06-18", "https://www.instagram.com/reel/DZujSRuThnH/",
+    "The Spanish one: equatorial glaciers are experienced, not just seen; Cayambe",
+    "Se experimentan (passive/reflexive se), agreement hermosos/salvajes/reales",
+    ["glaciares ecuatoriales", "experimentar", "contrata guía certificado"]],
+  ["estalin", "2026-12-01", "https://www.instagram.com/p/DgbXMFYDQpC/",
+    "Chimborazo summit, farthest from Earth's center",
+    "Reverse-translation prompt",
+    ["punto más alejado del centro de la Tierra", "cumbre"]],
+  ["estalin", "2026-11-27", "https://www.instagram.com/p/DgP5bamlg4X/",
+    "Cotopaxi admired and climbed",
+    "Subjunctive wish (que comience la aventura)",
+    ["admirar", "escalar", "que comience la aventura"]],
+  ["estalin", "2026-11-24", "https://www.instagram.com/p/DgJglEljWol/",
+    "Iliniza Norte as preparation for bigger peaks",
+    "Purpose/preparation phrasing",
+    ["preparación", "cumbres que vienen"]],
+  ["estalin", "2026-11-22", "https://www.instagram.com/p/DgCpyKRFsl5/",
+    "Pasochoa acclimatization kickoff",
+    "Acclimatization vocabulary",
+    ["aclimatación", "primeros pasos", "sobre el nivel del mar"]],
+  ["estalin", "2026-11-06", "https://www.instagram.com/p/Dfaoui1Hezo/",
+    "El Corazón, heartbeat toward the high Andes",
+    "Metaphor: latido / corazón",
+    ["latido", "corazón", "alta montaña"]],
+  ["estalin", "2026-10-11", "https://www.instagram.com/p/DeYEneajL--/",
+    "Andes as office, mountains as home",
+    "Ser/estar identity phrasing",
+    ["oficina", "hogar", "amanecer"]],
+  ["estalin", "2026-10-10", "https://www.instagram.com/p/DeVH0WmAXjb/",
+    "Not conquering the mountain, rising above yourself",
+    "Reflexive superarse",
+    ["conquistar", "superarse", "inmensidad"]],
+  ["estalin", "2026-12-07", "https://www.instagram.com/reel/DgpefhFxeFF/",
+    "Cotopaxi focus reel",
+    "Mantenerse + adjective, seguir + gerund",
+    ["mantenerse enfocado", "seguir adelante"]],
+  ["estalin", "2026-12-03", "https://www.instagram.com/reel/DggPOiDzXEe/",
+    "Pasochoa acclimatize-and-strengthen reel",
+    "Reflexives: tomarse el tiempo, fortalecerse",
+    ["tomarse el tiempo", "fortalecerse"]],
+  ["estalin", "2026-07-26", "https://www.instagram.com/reel/DbQleSGTz8r/",
+    "Phone lost in a narrow ice crevasse; fear",
+    "Reflexive asustarse",
+    ["grieta", "angosto", "estrecho", "asustarse"]],
+  ["estalin", "2026-05-14", "https://www.instagram.com/p/DYVVaXSARmL/",
+    "Alpamayo high camp panorama, Cordillera Blanca",
+    "Descriptive noun phrases",
+    ["campo alto", "gigantes blancos", "alma"]],
+  ["agus", "2026-10-23",
+    "https://www.instagram.com/p/De1yC9BFOfrIJfwJA8vgGQUh9FoUANmj8sF1nk0/",
+    "Skiing Chaltén: long approaches, crevasses, fear, a little cry, then go",
+    "Preterite + hay que + infinitive, diminutives",
+    ["aproximaciones", "sortear grietas", "lloradita", "gozadera",
+     "esquí de travesía", "tránsito en glaciar", "calentita"]],
+  ["agus", "2026-09-08",
+    "https://www.instagram.com/p/DdC-N5FjKhJ1iVfbAjfy7l6TF3EyD5rJ_kSi-s0/",
+    "Filo de las Cabras weekend team; encouraging each other hungry and scared",
+    "Reflexive alentarse, team slang",
+    ["equipazo", "alentarse", "filo", "rayar"]],
+  ["agus", "2025-11-04",
+    "https://www.instagram.com/p/DQpgeCoj1qYfSB0Q2PAKt3srtkqBQi6Mn1bfXw0/",
+    "September ski season, best cordada",
+    "Idiom sacarle el jugo",
+    ["sacarle el jugo", "cordada", "la vida es afuera"]],
+  ["agus", "2024-04-02",
+    "https://www.instagram.com/p/C5Ro-tjp-ZMy0gIcS9U4oKztWQWOV7e3kjOn-g0/",
+    "Ñireco–Valle del Horrible traverse with friends, refuge salamandra",
+    "Infinitive chains of shared decisions",
+    ["travesía", "refugio", "salamandra", "fin de largo"]],
+  ["agus", "2024-04-02",
+    "https://www.instagram.com/p/C5RrYh3Jk6KstIvc42nilG6rrv6LB9U8Jnre4I0/",
+    "Traverse details list: moss, lenga autumn, mallín feet",
+    "Descriptive list, Patagonia flora",
+    ["musgo", "lenga", "mallín", "flores en altura"]],
+  ["agus", "2023-10-24",
+    "https://www.instagram.com/p/Cyzgq3Fs3JcrkQPY9OJjr50CoD3C7omjZxuh980/",
+    "Volcán Casablanca, skiing wet snow at dusk",
+    "Snow-condition slang",
+    ["ocaso", "nieve papa", "registrar"]],
+  ["agus", "2023-10-01",
+    "https://www.instagram.com/p/Cx4F87HJzHNaWw5KacxErOrxwRSfevkY7t6Qxo0/",
+    "Women's ski-touring gathering at Refugio Jakob, snowshoes",
+    "Event vocabulary",
+    ["encuentro", "esquí de travesía", "raquetas"]],
+  ["agus", "2023-09-10",
+    "https://www.instagram.com/p/CxBJa_FRI4xWkLxLxusJYJJwf_VqPbamH8306U0/",
+    "Chopicalqui with a loaded body, last-minute plan",
+    "Body/expedition phrasing",
+    ["cuerpo cargado", "encarar", "pegue", "planificación"]],
+  ["agus", "2023-08-16",
+    "https://www.instagram.com/p/CwBPJbUJNn2YIi7J1JdUB7Eemz9CFtZhj2RSNg0/",
+    "Ranrapalca/Rima Rima, glacier loss and climate change",
+    "Passive cubierto por, disappearance",
+    ["cubierto por un glaciar", "desaparecer", "recordatorio"]],
+  ["agus", "2023-08-14",
+    "https://www.instagram.com/p/Cv8ORWKPH7mtI2YIRDo4OmYQyXSBKJ21ebU66A0/",
+    "Yanapaccha south summit, first all-women cordada",
+    "Gendered group vocabulary",
+    ["cordada femenina", "quebrada", "varones"]],
+  ["agus", "2023-08-12",
+    "https://www.instagram.com/p/Cv3TfVqpsxwFxKE96w9JalkbI-Veqkr-qqCvls0/",
+    "Quebrada Ishinca approach with arriero and burros, base camp food",
+    "Approach/logistics vocabulary",
+    ["quebrada", "arriero", "burros", "campamento base"]],
+  ["agus", "2023-07-11",
+    "https://www.instagram.com/p/CulBRZARS0ZQPk6sDp5PHW-rhngisPXlVAa-_c0/",
+    "Vallunaraju summit; acclimatizing is hard, vos forms (tenés)",
+    "Vos present, symptom list",
+    ["aclimatar", "falta el aire", "dolor de cabeza", "náuseas",
+     "apetito", "acostumbrarse"]],
+];
+
+export const IG_POSTS = RAW_POSTS.map(
+  ([author, date, url, theme, focus, vocab]) =>
+    ({ author, date, url, theme, focus, vocab }));
+
+// --- Passage analysis ----------------------------------------------------
+
+/** Accent-fold for matching, keeping ñ distinct from n.
+ *  @param {string} s @returns {string} */
+export function fold(s) {
+  return String(s || "").toLowerCase()
+    .replace(/ñ/g, "\u0001")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\u0001/g, "ñ")
+    .replace(/[^a-zñ0-9\s]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+const ARTICLES = {
+  el: "masculine singular", la: "feminine singular",
+  los: "masculine plural", las: "feminine plural",
+  un: "masculine singular (indefinite)", una: "feminine singular (indefinite)",
+  unos: "masculine plural (indefinite)", unas: "feminine plural (indefinite)",
+};
+const FUNCTION_WORDS = {
+  a: "preposition — to/at", al: "a + el — to the", ante: "preposition — before",
+  bajo: "preposition — under", con: "preposition — with",
+  contra: "preposition — against", de: "preposition — of/from",
+  del: "de + el — of/from the", desde: "preposition — from/since",
+  durante: "preposition — during", en: "preposition — in/on/at",
+  entre: "preposition — between/among", hacia: "preposition — toward",
+  hasta: "preposition — until/up to", para: "preposition — for/in order to",
+  por: "preposition — for/through/by", según: "preposition — according to",
+  sin: "preposition — without", sobre: "preposition — on/about",
+  tras: "preposition — after/behind",
+  y: "conjunction — and", e: "conjunction — and (before i-)",
+  o: "conjunction — or", u: "conjunction — or (before o-)",
+  pero: "conjunction — but", porque: "conjunction — because",
+  cuando: "conjunction — when", donde: "conjunction — where",
+  que: "conjunction/relative — that/which", como: "conjunction — as/like/how",
+  si: "conjunction — if", aunque: "conjunction — although",
+  yo: "pronoun — I", tú: "pronoun — you (informal)", vos: "pronoun — you (vos, AR)",
+  usted: "pronoun — you (formal)", él: "pronoun — he", ella: "pronoun — she",
+  nosotros: "pronoun — we", nosotras: "pronoun — we (feminine)",
+  ustedes: "pronoun — you all / they (Latin America)",
+  ellos: "pronoun — they", ellas: "pronoun — they (feminine)",
+  me: "pronoun — me/to me", te: "pronoun — you/to you (informal)",
+  se: "reflexive pronoun — himself/herself/themselves",
+  nos: "pronoun — us/to us", le: "pronoun — to him/her/you (formal)",
+  les: "pronoun — to them/you all", lo: "pronoun — it/him",
+  mi: "possessive — my", mis: "possessive — my (plural)",
+  tu: "possessive — your (informal)", su: "possessive — his/her/their/your (formal)",
+  nuestro: "possessive — our", nuestra: "possessive — our (feminine)",
+  este: "demonstrative — this (masculine)", esta: "demonstrative — this (feminine)",
+  ese: "demonstrative — that (masculine)", esa: "demonstrative — that (feminine)",
+  no: "adverb — no/not", sí: "adverb — yes", muy: "adverb — very",
+  más: "adverb — more", menos: "adverb — less", ya: "adverb — already/now",
+  también: "adverb — also", tampoco: "adverb — neither/not either",
+  siempre: "adverb — always", nunca: "adverb — never",
+  hoy: "adverb — today", mañana: "adverb/noun — tomorrow/morning",
+  ayer: "adverb — yesterday", ahora: "adverb — now",
+  luego: "adverb — later/then", después: "adverb — after/afterwards",
+  antes: "adverb — before", aquí: "adverb — here", ahí: "adverb — there",
+  allí: "adverb — over there", bien: "adverb — well", mal: "adverb — badly",
+  casi: "adverb — almost", solo: "adverb/adjective — only/alone",
+  hay: "verb form — there is/are (haber)",
+};
+
+// Deck phrase index: folded surface -> card. Longest phrase wins at
+// tokenize time, so "campamento base" beats "campamento".
+function cleanSurfaces(card) {
+  const raw = [card.es, card.standard,
+    ...(card.variants || []).map((v) => v.form)];
+  const out = new Set();
+  for (const s of raw) {
+    if (!s) continue;
+    for (const alt of String(s).split("/")) {
+      const cleaned = fold(alt.replace(/\([^)]*\)/g, " ")
+        .replace(/…|\.\.\./g, " "));
+      if (!cleaned) continue;
+      out.add(cleaned);
+      const bare = cleaned.replace(/^(el|la|los|las|un|una|unos|unas)\s+/, "");
+      if (bare && bare !== cleaned) out.add(bare);
+    }
+  }
+  return [...out];
+}
+const DECK_INDEX = new Map();
+for (const card of DECK)
+  for (const surface of cleanSurfaces(card))
+    if (!DECK_INDEX.has(surface)) DECK_INDEX.set(surface, card);
+const MAX_PHRASE_WORDS = Math.max(
+  ...[...DECK_INDEX.keys()].map((s) => s.split(" ").length));
+
+// Known verb forms from the grammar paradigms: folded form -> analyses.
+const VERB_FORMS = new Map();
+for (const verb of VERB_LIST) {
+  const add = (form, tense, person) => {
+    const key = fold(form);
+    if (!key || key.includes(" ")) return; // ir+a future is two tokens
+    const entry = { infinitive: verb, gloss: VERBS[verb].en[0],
+      tense, tenseLabel: TENSE_LABELS[tense], person,
+      personLabel: PERSON_LABELS[person] };
+    VERB_FORMS.set(key, [...(VERB_FORMS.get(key) || []), entry]);
+  };
+  add(verb, "infinitive", null);
+  for (const tense of TENSES)
+    for (const { person, form } of paradigm(verb, tense))
+      add(form, tense, person);
+}
+
+// Possible conjugated forms of deck infinitives (regular endings only;
+// stem-changing verbs will miss some forms, so these are labelled
+// "possible form of …", never certain). Grammar-paradigm forms above win.
+const DECK_VERB_FORMS = new Map();
+{
+  const persons = ["yo", "tu", "vos", "usted", "nosotros", "ustedes"];
+  const endings = {
+    present: { ar: ["o", "as", "ás", "a", "amos", "an"],
+      er: ["o", "es", "és", "e", "emos", "en"],
+      ir: ["o", "es", "ís", "e", "imos", "en"] },
+    preterite: { ar: ["é", "aste", "aste", "ó", "amos", "aron"],
+      er: ["í", "iste", "iste", "ió", "imos", "ieron"],
+      ir: ["í", "iste", "iste", "ió", "imos", "ieron"] },
+    imperfect: { ar: ["aba", "abas", "abas", "aba", "ábamos", "aban"],
+      er: ["ía", "ías", "ías", "ía", "íamos", "ían"],
+      ir: ["ía", "ías", "ías", "ía", "íamos", "ían"] },
+  };
+  for (const card of DECK) {
+    const inf = fold(card.es).split(" ")[0];
+    const base = inf.replace(/se$/, "");
+    const ending = base.slice(-2);
+    if (!["ar", "er", "ir"].includes(ending) || card.es.includes(" "))
+      continue;
+    const stem = base.slice(0, -2);
+    const add = (form, tenseLabel, person) => {
+      const key = fold(form);
+      if (!DECK_VERB_FORMS.has(key))
+        DECK_VERB_FORMS.set(key, { infinitive: card.es, card, tenseLabel,
+          personLabel: person ? PERSON_LABELS[person] : null });
+    };
+    for (const [tense, byEnding] of Object.entries(endings))
+      byEnding[ending].forEach((e, i) =>
+        add(stem + e, TENSE_LABELS[tense], persons[i]));
+    add(stem + (ending === "ar" ? "ando" : "iendo"), "Gerund", null);
+    add(stem + (ending === "ar" ? "ado" : "ido"), "Past participle", null);
+  }
+}
+
+// Ending guesses for verbs outside the paradigm set. Labelled as guesses
+// in the UI; never presented as certain.
+const ENDING_GUESSES = [
+  [/ando$/, "gerund (-ando) — “-ing”, from an -ar verb"],
+  [/iendo$/, "gerund (-iendo) — “-ing”, from an -er/-ir verb"],
+  [/ado$/, "past participle (-ado) — from an -ar verb"],
+  [/ido$/, "past participle (-ido) — from an -er/-ir verb"],
+  [/(ar|er|ir)$/, "infinitive — dictionary form of a verb"],
+  [/é$/, "preterite yo form of an -ar verb (hablé = I spoke)"],
+  [/í$/, "preterite yo form of an -er/-ir verb (viví = I lived)"],
+  [/ó$/, "preterite él/ella/usted form of an -ar verb (habló = he/she spoke)"],
+  [/ió$/, "preterite él/ella/usted form of an -er/-ir verb"],
+  [/amos$/, "nosotros form — present -ar (hablamos) or preterite"],
+  [/aban$/, "imperfect ustedes/ellos form of an -ar verb (hablaban)"],
+  [/ía$/, "imperfect yo/él form of an -er/-ir verb (vivía)"],
+  [/o$/, "present yo form is likely (hablo = I speak)"],
+  [/as$/, "present tú form of an -ar verb is likely (hablas)"],
+  [/es$/, "present tú form of an -er/-ir verb is likely (comes/vives)"],
+  [/a$/, "present él/ella/usted form of an -ar verb is likely (habla)"],
+  [/e$/, "present él/ella/usted form of an -er/-ir verb is likely (come/vive)"],
+  [/an$/, "present ustedes/ellos form of an -ar verb is likely (hablan)"],
+  [/en$/, "present ustedes/ellos form of an -er/-ir verb is likely (comen)"],
+];
+
+function genderNumber(word, prevWord) {
+  const article = prevWord && ARTICLES[fold(prevWord)];
+  if (article) return article;
+  if (/as$/.test(word)) return "feminine plural (by ending)";
+  if (/os$/.test(word)) return "masculine plural (by ending)";
+  if (/a$/.test(word)) return "feminine singular (by ending)";
+  if (/o$/.test(word)) return "masculine singular (by ending)";
+  if (/ción$|sión$|dad$|tad$|tud$/.test(word))
+    return "feminine singular (by ending)";
+  if (/s$/.test(word)) return "plural (by ending)";
+  return null;
+}
+
+/** Analyze one token (word or matched phrase) in context.
+ *  @param {string} surface @param {string} [prevWord] */
+export function analyzeToken(surface, prevWord = "") {
+  const key = fold(surface);
+  const card = DECK_INDEX.get(key) || null;
+  const verbForms = VERB_FORMS.get(key) || [];
+  const possibleVerb = !verbForms.length && !key.includes(" ")
+    ? DECK_VERB_FORMS.get(key) || null : null;
+  const article = ARTICLES[key] || null;
+  const fn = FUNCTION_WORDS[surface.toLowerCase()] ||
+    FUNCTION_WORDS[key] || null;
+  let kind = "unknown";
+  if (verbForms.length || possibleVerb) kind = "verb";
+  else if (article || fn) kind = "function";
+  else if (card) {
+    // Deck verbs are stored as infinitives; article-led cards are nouns.
+    kind = /(ar|er|ir)$/.test(fold(card.es).split(" ")[0]) &&
+      !/^(el|la|los|las)\s/.test(fold(card.es)) ? "verb" : "noun";
+    if (/^(hace|está|hay)\s/.test(fold(card.es))) kind = "phrase";
+    if (key.includes(" ")) kind = kind === "verb" ? "verb" : "phrase";
+  } else if (/(ar|er|ir|ando|iendo|ado|ido)$/.test(key)) kind = "verb";
+  const guess = !verbForms.length && !possibleVerb && !card && !article && !fn
+    ? ENDING_GUESSES.find(([re]) => re.test(surface.toLowerCase()))?.[1] || null
+    : null;
+  return {
+    surface, kind, card: card || possibleVerb?.card || null,
+    verbForms, possibleVerb, article,
+    functionNote: fn,
+    genderNumber: (kind === "noun" || kind === "phrase") &&
+        (!card || /^(el|la|los|las|un|una|unos|unas)\s/.test(fold(card.es)))
+      ? genderNumber(key.split(" ").at(-1), prevWord) : null,
+    guess,
+  };
+}
+
+/** Split passage text into renderable segments: matched deck phrases and
+ *  single words are tappable tokens; punctuation/whitespace pass through.
+ *  Joining segment texts reproduces the input exactly.
+ *  @param {string} text
+ *  @returns {Array<{text: string, token?: ReturnType<typeof analyzeToken>}>} */
+export function analyzePassage(text) {
+  const src = String(text || "");
+  // Word spans with offsets, so phrase matching can span single spaces.
+  const words = [...src.matchAll(/[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*/gu)]
+    .map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }));
+  const segments = [];
+  let cursor = 0, prevWord = "";
+  for (let i = 0; i < words.length;) {
+    // Longest deck phrase starting here (words joined by single spaces).
+    let span = 1;
+    for (let n = Math.min(MAX_PHRASE_WORDS, words.length - i); n > 1; n--) {
+      const slice = words.slice(i, i + n);
+      const joined = slice.map((w) => fold(w.text)).join(" ");
+      const contiguous = slice.every((w, j) => j === 0 ||
+        src.slice(slice[j - 1].end, w.start) === " ");
+      if (contiguous && DECK_INDEX.has(joined)) { span = n; break; }
+    }
+    const first = words[i], last = words[i + span - 1];
+    if (first.start > cursor)
+      segments.push({ text: src.slice(cursor, first.start) });
+    const surface = src.slice(first.start, last.end);
+    segments.push({ text: surface, token: analyzeToken(surface, prevWord) });
+    prevWord = last.text;
+    cursor = last.end;
+    i += span;
+  }
+  if (cursor < src.length) segments.push({ text: src.slice(cursor) });
+  return segments;
+}

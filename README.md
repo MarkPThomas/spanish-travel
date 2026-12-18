@@ -19,7 +19,7 @@ open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully 
 
 | File | Role |
 |---|---|
-| `index.html` / `styles.css` / `app.js` | UI: Review, Browse/Search, Grammar, Profile |
+| `index.html` / `styles.css` / `app.js` | UI: Review (mixed or one flashcard category), Match, Browse/Search, Grammar, Read, Profile |
 | `deck.js` + `regional.js` | 672 vocab cards: 516 general (30-card base sets travel/mountain/medical/altitude/transport/lodging/food/colors/counting/weather/dates/animals/sports/architecture, mountaineering 69 with Dec 17 alpine vocab, plus noun/verb supplements to 31–36 in categories that lacked them; soroche→EC, puna→AR) + 90 country slang/lingo (30 each EC/CL/AR) + 36 cussing (12 each EC/CL/AR, nouns and verbs, register notes — recognition first) + 30 idioms (12 general + 6 each EC/CL/AR), all with usage/register notes. Every card country-tagged general/EC/CL/AR, carries its standard (Castilian) form, and regional variants where they exist (44 variants across 26 general cards; all 90 regional + 36 cussing + 30 idiom cards have standard equivalents/paraphrases) |
 | `dialect.js` | Dialect settings (pure): standard base always, focus country EC/CL/AR/none, mixture ratio (regional share of reps/new cards), variant display inline/separate/hidden, drill target mixed/standard/regional, presentation model (standard primary + ◆ country-tagged variant chips), tú/vos/usted guidance per country, TTS locale |
 | `grammar.js` | Present/preterite/imperfect/ir+a future/commands, tú/vos/usted, verbs grouped regular vs irregular, each split -ar/-er/-ir (hablar/comer/vivir; estar; ser/tener/querer/poder; ir), shown as a tappable index + grouped selector in Grammar; 93 conjugation drill cards (vos = AR-tagged) in the same SRS/interleaving |
@@ -32,6 +32,7 @@ open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully 
 | `NATIVE.md` | Optional React Native / Jetpack Compose path: portable pure core, platform adapters (offline speech, notifications), decision matrix, migration triggers |
 | `store.js` | Progress in IndexedDB → localStorage → memory fallback; JSON export/import |
 | `speech.js` | Web Speech TTS (Spanish voice) at adjustable rate — Slow 0.60× / Careful 0.75× / Natural− 0.90× / Native 1.00×, clamped, never above native — + SpeechRecognition (`es-ES`) pronunciation check; graceful fallback where unsupported |
+| `read.js` | Read tab (pure): 36 curated Instagram alpine sample posts (12 each @octavio.s.o / @e_suarezvalladolid / @agusbuscaglia_, linked not copied, permission-first) + passage analyzer turning pasted/OCR'd Spanish into tappable tokens (deck phrase lookup, verb infinitive/tense/person, noun gender, function words, labelled ending guesses). Screenshot OCR uses on-device TextDetector where the browser exposes it, paste fallback otherwise |
 | `sw.js` / `manifest.webmanifest` | Offline precache + installable PWA |
 
 Features (Make It Stick design — see LESSON-PLAN.md): interleaved sessions

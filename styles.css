@@ -115,3 +115,26 @@ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
 .tts-rate{padding:8px 10px;min-height:40px}
 .tts-rate.active,#select-options button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 #select-options button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Read tab: OCR submit, interactive passage tokens, IG sample posts. */
+nav{flex-wrap:wrap}
+#ocr-preview{max-width:100%;border:1px solid var(--line);border-radius:12px;margin:8px 0}
+.read-token{font:inherit;padding:2px 3px;min-height:0;border:0;border-radius:6px;background:transparent;color:inherit}
+.read-token:active{transform:none}
+.read-token.token-verb{color:#b91c1c;font-weight:700;text-decoration:underline double;text-underline-offset:4px}
+.read-token.token-noun{color:#1d4ed8;font-weight:600}
+.read-token.token-phrase{color:#15803d;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.read-token.token-function{color:#7e22ce;font-style:italic}
+.read-token.token-unknown{text-decoration:underline dotted;text-underline-offset:4px}
+.read-token.selected{outline:2px solid var(--accent);outline-offset:1px}
+.read-detail{text-align:left;margin:12px 0}
+.read-detail h3{margin:0 0 6px}
+.ig-author{margin:16px 0 8px}
+.ig-post{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.ig-post .meta{font-size:.85rem;color:var(--muted)}
+.ig-vocab{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.ig-vocab span{background:#e7efe9;color:var(--accent);border-radius:999px;padding:2px 10px;font-size:.85rem}
+@media (prefers-color-scheme:dark){
+ .read-token.token-verb{color:#fca5a5}.read-token.token-noun{color:#93c5fd}
+ .read-token.token-phrase{color:#86efac}.read-token.token-function{color:#d8b4fe}
+ .ig-vocab span{background:#243028}}

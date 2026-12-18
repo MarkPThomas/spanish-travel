@@ -30,7 +30,9 @@ export { FORMATS, FORMAT_LABELS };
 //             tier 3-4 / pure-generation modes (stalest first). Success
 //             there is practice only (srs.applyStretchResult leaves the
 //             schedule untouched); failure is a real lapse.
-// opts: country filter, areaScores/settings (modality ladder + TTS rate),
+// opts: country filter, category (restrict the whole session to one
+// flashcard category; empty = mixed across categories), areaScores/
+// settings (modality ladder + TTS rate),
 // matureLimit (stretch cap, default 5), sessionSize (optional total cap;
 // quotas reserve ~25% stretch / ~30% new, rest due, leftovers fill
 // due → new → stretch). Entries: {card, format, area, difficulty, mode,
@@ -45,7 +47,8 @@ export function buildSession(deck, progress, now = Date.now(), newLimit = 10, op
   const dialect = normalizeDialectSettings(o.dialect || o.settings?.dialect);
   const country = o.country && o.country !== "all" ? o.country
     : dialect.focusCountry !== "none" ? dialect.focusCountry : o.country;
-  const pool = filterByCountry(deck, country);
+  const pool = filterByCountry(deck, country)
+    .filter((c) => !o.category || c.category === o.category);
   const due = [], fresh = [], stretchPool = [];
   for (const card of pool) {
     const st = progress[card.id];
