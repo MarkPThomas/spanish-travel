@@ -11,7 +11,9 @@ import { buildOppositesRound, buildOppositesHardRound, answerOpposite,
 import { buildFillBlankRound, answerFillBlank, nextFillBlank,
   fillBlankScore } from "./fillblank.js";
 import { IG_AUTHORS, IG_POSTS, analyzePassage } from "./read.js";
-import { ocrImage, imageFromTransfer, takeSharedScreenshot, warmOcrEngine, ocrEngineReady } from "./ocr.js";
+import { ocrImage, imageFromTransfer, takeSharedScreenshot, warmOcrEngine,
+  ocrEngineReady, savePendingOcr, loadPendingOcr, clearPendingOcr,
+  ocrResumeDecision } from "./ocr.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
   dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
@@ -26,6 +28,7 @@ import { buildSession, sessionComposition, interleave, assignFormats,
   hintFor, MAX_HINT_LEVEL, selectOptions, isDoubleTap,
   elaborationPrompt } from "./learn.js";
 import { normalizeSessionMode, difficultyBreakdown, difficultyText,
+  modeDifficulty, adjustSessionMode,
   formatForSessionMode, scoreAttempt, emptyScore, applyScore, scoreText,
   SESSION_MODE_LABELS } from "./session-mode.js";
 import { loadProgress, saveProgress, loadProfile, saveProfile,
@@ -48,6 +51,7 @@ let selectedOption = null;
 let spokenAttempt = "";
 let currentResult = null;
 let sessionScore = emptyScore();
+let pendingNextDifficulty = 0; // queued Easier/Harder steps, next card only
 let autoAdvanceTimer = null;
 let countryFilter = "all"; // browse/lesson country; review uses dialect focus
 // settings: {ttsRate, autoAdvance, dialect:{focusCountry, regionalShare,
@@ -64,8 +68,20 @@ function setNet() {
 }
 addEventListener("online", setNet); addEventListener("offline", setNet);
 
-// Tabs
+// Tabs. The active view is remembered for the tab session so a reload
+// (service-worker update, tab discard under OCR memory pressure)
+// returns to where Mark was instead of resetting home to Review.
+let activeView = "review";
+let ocrBusy = false;       // a screenshot is processing
+let ocrWarmPromise = null; // engine warm-up in flight (runOcr awaits it)
+let pendingSwReload = false; // update arrived mid-OCR / on Read: defer
 function showView(view) {
+  activeView = view;
+  try { sessionStorage.setItem("spanish-active-view", view); } catch {}
+  // A deferred update reload applies once he leaves Read (and OCR is
+  // not running); the destination view is already saved above, so the
+  // reload lands there, not home.
+  if (pendingSwReload && view !== "read" && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
   for (const v of ["review", "match", "browse", "grammar", "read", "stats"])
@@ -82,6 +98,7 @@ document.querySelectorAll(".tab").forEach((tab) =>
 let reviewCategory = ""; // "" = mixed across categories
 function startSession() {
   sessionScore = emptyScore();
+  pendingNextDifficulty = 0;
   syncSessionModeControls();
   session = buildSession(ALL_CARDS, progress, Date.now(), 10,
     { ...sessionOpts(), category: reviewCategory });
@@ -191,6 +208,7 @@ function syncSessionModeControls() {
 }
 document.querySelectorAll("[data-session-mode]").forEach((btn) =>
   btn.addEventListener("click", async () => {
+    pendingNextDifficulty = 0;
     const mode = normalizeSessionMode({ ...settings.sessionMode,
       [btn.dataset.sessionMode]: btn.dataset.value });
     await updateSettings({ sessionMode: mode });
@@ -198,6 +216,55 @@ document.querySelectorAll("[data-session-mode]").forEach((btn) =>
     // then the new mode starts with the next card).
     if (current && !currentResult) renderCard();
   }));
+// Both: the dial shows THIS question's difficulty; Easier/Same/Harder
+// queue a mode step for the NEXT question only — the live card, its
+// choices, and its points do not change. Preview names the next mode
+// and its total (next word stage + adjusted mode).
+function nextEntry() {
+  if (session[1]) return session[1];
+  if (current && currentResult?.grade === "again" && !current.retried)
+    return current; // failed card returns as the retry
+  return null;
+}
+function syncNextDifficultyControls() {
+  const base = normalizeSessionMode(settings.sessionMode);
+  const baseLevel = modeDifficulty(base);
+  pendingNextDifficulty = Math.max(-baseLevel,
+    Math.min(4 - baseLevel, pendingNextDifficulty));
+  const next = nextEntry();
+  const adjusted = adjustSessionMode(base, pendingNextDifficulty);
+  const easier = $("#btn-next-easier"), same = $("#btn-next-same"),
+    harder = $("#btn-next-harder");
+  if (!easier) return;
+  easier.disabled = !next || pendingNextDifficulty <= -baseLevel;
+  harder.disabled = !next || pendingNextDifficulty >= 4 - baseLevel;
+  same.disabled = !next;
+  easier.setAttribute("aria-pressed", String(pendingNextDifficulty < 0));
+  same.setAttribute("aria-pressed", String(pendingNextDifficulty === 0));
+  harder.setAttribute("aria-pressed", String(pendingNextDifficulty > 0));
+  easier.textContent = pendingNextDifficulty < -1
+    ? `− Easier ${pendingNextDifficulty}` : "− Easier";
+  harder.textContent = pendingNextDifficulty > 1
+    ? `Harder +${pendingNextDifficulty}` : "Harder +";
+  $("#next-difficulty-preview").textContent = !next
+    ? "No next question in this session."
+    : `${pendingNextDifficulty === 0 ? "Same mode"
+        : pendingNextDifficulty > 0 ? `Harder +${pendingNextDifficulty}`
+        : `Easier ${pendingNextDifficulty}`} · next ` +
+      `${difficultyBreakdown(next.stage, adjusted).total}/8 · ` +
+      `${SESSION_MODE_LABELS[adjusted.delivery]} / ` +
+      `${SESSION_MODE_LABELS[adjusted.recall]} / ` +
+      `${SESSION_MODE_LABELS[adjusted.response]}`;
+}
+$("#btn-next-easier").addEventListener("click", () => {
+  pendingNextDifficulty -= 1; syncNextDifficultyControls();
+});
+$("#btn-next-same").addEventListener("click", () => {
+  pendingNextDifficulty = 0; syncNextDifficultyControls();
+});
+$("#btn-next-harder").addEventListener("click", () => {
+  pendingNextDifficulty += 1; syncNextDifficultyControls();
+});
 function nextCard() {
   clearTimeout(autoAdvanceTimer);
   current = session[0] || null;
@@ -269,9 +336,10 @@ function renderCard() {
     `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`;
   $("#card-mode").textContent = difficultyText(breakdown);
   // Difficulty dial: word stage + delivery + recall + response, 1-8.
-  $("#difficulty-label").textContent = `Difficulty ${breakdown.total}/8`;
+  $("#difficulty-label").textContent = `Current ${breakdown.total}/8`;
   $("#difficulty-dial").setAttribute("aria-label",
-    `Difficulty ${breakdown.total} of 8: ${difficultyText(breakdown)}`);
+    `Current difficulty ${breakdown.total} of 8: ${difficultyText(breakdown)}`);
+  syncNextDifficultyControls();
   $("#difficulty-dial").title = difficultyText(breakdown);
   $("#difficulty-needle").setAttribute("transform",
     `rotate(${-67.5 + (breakdown.total - 1) * (135 / 7)} 50 48)`);
@@ -455,6 +523,7 @@ $("#btn-reveal").addEventListener("click", async () => {
   progress[card.id] = st;
   profile = recordCardResult(profile, card, format, result.grade);
   await Promise.all([saveProgress(progress), saveProfile(profile)]);
+  syncNextDifficultyControls();
   if (result.outcome === "correct" && mode.response === "choose")
     autoAdvanceTimer = setTimeout(advanceAfterResult, 1100);
 });
@@ -472,6 +541,12 @@ async function advanceAfterResult() {
   if (currentResult.grade === "again" && !done.retried)
     session.splice(Math.min(4, session.length), 0,
       { ...done, retried: true, stretch: false, bucket: "due" });
+  if (pendingNextDifficulty && session.length) {
+    const adjusted = adjustSessionMode(settings.sessionMode,
+      pendingNextDifficulty);
+    pendingNextDifficulty = 0;
+    await updateSettings({ sessionMode: adjusted });
+  } else pendingNextDifficulty = 0;
   nextCard();
 }
 $("#btn-next").addEventListener("click", advanceAfterResult);
@@ -901,6 +976,7 @@ function renderReadOutput() {
 }
 function analyzeReadText() {
   const text = $("#read-text").value.trim();
+  try { sessionStorage.setItem("spanish-read-text", text); } catch {}
   readSegments = text ? analyzePassage(text) : [];
   readSelected = null;
   $("#read-detail").hidden = true;
@@ -959,6 +1035,7 @@ $("#read-output").addEventListener("click", (e) => {
 });
 $("#btn-read-analyze").addEventListener("click", analyzeReadText);
 $("#btn-read-clear").addEventListener("click", () => {
+  try { sessionStorage.removeItem("spanish-read-text"); } catch {}
   $("#read-text").value = ""; readSegments = []; readSelected = null;
   $("#read-detail").hidden = true; renderReadOutput();
   $("#ocr-status").textContent = "";
@@ -983,7 +1060,7 @@ $("#btn-read-example").addEventListener("click", () => {
 });
 let ocrWarmed = false;
 function warmReadOcr() {
-  if (ocrWarmed) return;
+  if (ocrWarmed || ocrBusy) return;
   ocrWarmed = true;
   const status = $("#ocr-status");
   if (ocrEngineReady()) {
@@ -992,34 +1069,84 @@ function warmReadOcr() {
   }
   status.textContent = "🔎 Downloading the Spanish OCR engine " +
     "(first time only, then it works offline)…";
-  warmOcrEngine((t) => { status.textContent = "🔎 " + t; })
+  ocrWarmPromise = warmOcrEngine((t) => { status.textContent = "🔎 " + t; })
     .then(() => { status.textContent =
       "✅ OCR engine ready — submit a screenshot."; })
     .catch((e) => { ocrWarmed = false; status.textContent =
-      "⚠️ " + (e?.message || "OCR engine could not download yet."); });
+      "⚠️ " + (e?.message || "OCR engine could not download yet."); })
+    .finally(() => { ocrWarmPromise = null; maybeApplySwReload(); });
 }
-async function runOcr(file) {
-  if (!file) return;
+let ocrPreviewUrl = null;
+async function runOcr(file, { attempt = 1, recovered = false } = {}) {
+  if (!file || ocrBusy) return;
+  ocrBusy = true;
   const preview = $("#ocr-preview");
-  preview.src = URL.createObjectURL(file);
+  if (ocrPreviewUrl) URL.revokeObjectURL(ocrPreviewUrl);
+  ocrPreviewUrl = URL.createObjectURL(file);
+  preview.src = ocrPreviewUrl;
   preview.hidden = false;
   const status = $("#ocr-status");
+  status.textContent = recovered
+    ? "🔎 Recovered your screenshot after the app reset — resuming OCR…"
+    : "🔎 Reading the screenshot…";
+  // Stash before processing: if the tab is discarded/reloaded partway
+  // (memory pressure, SW update), init restores Read and resumes this
+  // exact screenshot instead of resetting home and losing it.
+  const jobId = await savePendingOcr(file, attempt);
   try {
+    if (ocrWarmPromise) await ocrWarmPromise.catch(() => {});
     const { text } = await ocrImage(file, {
       onProgress: (t) => { status.textContent = "🔎 " + t; } });
+    await clearPendingOcr(jobId);
     if (!text) {
       status.textContent = "No text found in that image — try a tighter " +
         "crop around the Spanish text.";
       return;
     }
     $("#read-text").value = text;
+    try { sessionStorage.setItem("spanish-read-text", text); } catch {}
     status.textContent = "✅ OCR done — check the text, fix any errors, " +
       "then tap words to drill down.";
     analyzeReadText();
   } catch (e) {
+    await clearPendingOcr(jobId);
     status.textContent = "⚠️ " + (e?.message ||
       "OCR failed on that image — try a tighter crop.");
+  } finally {
+    ocrBusy = false;
+    maybeApplySwReload();
   }
+}
+// Resume an OCR job interrupted by a reset/reload. Attempt-capped: a
+// screenshot that reliably kills the tab is shown back with an
+// explanation instead of looping resets forever.
+async function recoverPendingOcr() {
+  if (ocrBusy) return false;
+  const job = await loadPendingOcr();
+  if (!job) return false;
+  showView("read");
+  const decision = ocrResumeDecision(
+    { attempts: job.attempts, ageMs: Date.now() - job.startedAt });
+  if (decision === "resume") {
+    runOcr(job.file, { attempt: job.attempts + 1, recovered: true });
+  } else {
+    const preview = $("#ocr-preview");
+    if (ocrPreviewUrl) URL.revokeObjectURL(ocrPreviewUrl);
+    ocrPreviewUrl = URL.createObjectURL(job.file);
+    preview.src = ocrPreviewUrl;
+    preview.hidden = false;
+    await clearPendingOcr(job.id);
+    $("#ocr-status").textContent = decision === "stop"
+      ? "⚠️ OCR was interrupted twice on this screenshot, so it won't " +
+        "auto-retry (that would just reset again). Crop tighter around " +
+        "the Spanish text and submit the crop."
+      : "Recovered an earlier screenshot — submit it again to OCR it.";
+  }
+  return true;
+}
+function maybeApplySwReload() {
+  if (pendingSwReload && !ocrBusy && !ocrWarmPromise && activeView !== "read")
+    location.reload();
 }
 $("#ocr-file").addEventListener("change", (e) => {
   const file = e.target.files?.[0];
@@ -1213,6 +1340,21 @@ $("#file-import").addEventListener("change", async (e) => {
   safe(renderBrowse); safe(renderGrammar); safe(renderPassage);
   safe(renderIgPosts); safe(newMatchRound);
   startSession();
+  // Restore where he was (a reload must not reset home to Review),
+  // restore any OCR'd/pasted Read text, then resume an interrupted
+  // OCR job if one was stashed before the reset.
+  safe(() => {
+    const draft = sessionStorage.getItem("spanish-read-text");
+    if (draft && !$("#read-text").value) {
+      $("#read-text").value = draft;
+      readSegments = analyzePassage(draft);
+      renderReadOutput();
+    }
+    const view = sessionStorage.getItem("spanish-active-view");
+    if (["review", "match", "browse", "grammar", "read", "stats"]
+      .includes(view)) showView(view);
+  });
+  recoverPendingOcr().catch(() => {});
   if (needsRecalibration(profile))
     $("#queue-info").textContent += " · Tip: run the placement in Profile to set your levels.";
   if ("serviceWorker" in navigator) {
@@ -1223,6 +1365,14 @@ $("#file-import").addEventListener("change", async (e) => {
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || reloaded) return;
+      // Never reload partway through OCR (or while on Read with a
+      // screenshot/result up): that reset home and lost the image.
+      // Defer until OCR finishes and he leaves Read; the active view
+      // is saved, so the eventual reload lands in the right place.
+      if (ocrBusy || ocrWarmPromise || activeView === "read") {
+        pendingSwReload = true;
+        return;
+      }
       reloaded = true; location.reload();
     });
     navigator.serviceWorker.register("sw.js")

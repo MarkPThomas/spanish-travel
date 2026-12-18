@@ -67,13 +67,20 @@ export function meanLuminance(rgba, step = 16) {
   return n ? sum / n : 255;
 }
 
-// Upscale small screenshots (Tesseract wants ~300dpi-ish text), cap huge
-// photos so a phone doesn't churn. Aspect preserved.
-export function ocrTargetSize(width, height, { minWidth = 1600, maxWidth = 2600 } = {}) {
+// Upscale small screenshots (Tesseract wants ~300dpi-ish text), but cap
+// total pixels as well as width: a tall phone screenshot at 1600px wide
+// is >5MP, and canvas + ImageData + bitmap + WASM copies can make
+// Android Chrome discard/reload the tab partway through OCR (the app
+// then resets to Review/home and the screenshot is lost). Aspect kept.
+export function ocrTargetSize(width, height,
+  { minWidth = 1400, maxWidth = 2200, maxPixels = 3200000,
+    maxDimension = 2800 } = {}) {
   if (!width || !height) return { width, height, scale: 1 };
-  const scale = Math.min(maxWidth / width, Math.max(1, minWidth / width));
-  return { width: Math.round(width * scale),
-    height: Math.round(height * scale), scale };
+  let scale = Math.min(maxWidth / width, Math.max(1, minWidth / width));
+  scale = Math.min(scale, maxDimension / Math.max(width, height),
+    Math.sqrt(maxPixels / (width * height)));
+  return { width: Math.max(1, Math.floor(width * scale)),
+    height: Math.max(1, Math.floor(height * scale)), scale };
 }
 
 // Clean OCR output without inventing text: trim line-edge junk, collapse
@@ -97,6 +104,22 @@ export function textDetectorText(blocks) {
 
 export const SHARE_CACHE = "spanish-shared-v1";
 export const SHARE_KEY = "shared-screenshot";
+// Pending OCR job: the submitted screenshot is stashed before processing
+// so a tab discard, crash, or service-worker update reload partway
+// through OCR can restore the Read tab and resume instead of resetting
+// home with the image lost. Attempts are capped so a screenshot that
+// reliably kills the tab cannot loop forever.
+export const OCR_JOB_CACHE = "spanish-ocr-job-v1";
+export const OCR_JOB_KEY = "pending-screenshot";
+export const OCR_JOB_META_KEY = "spanish-ocr-job-v1";
+export const OCR_MAX_ATTEMPTS = 2;
+export const OCR_RESUME_MAX_AGE_MS = 30 * 60 * 1000;
+/** @param {{attempts?: number, ageMs?: number}} job */
+export function ocrResumeDecision({ attempts = 0, ageMs = 0 } = {}) {
+  if (attempts >= OCR_MAX_ATTEMPTS) return "stop";
+  if (ageMs > OCR_RESUME_MAX_AGE_MS) return "stale";
+  return "resume";
+}
 
 // --- Browser glue (not unit-tested; kept small) -------------------------
 
@@ -260,10 +283,24 @@ export async function ocrImage(file, { onProgress } = {}) {
       onProgress?.(plan.needsFirstDownload
         ? "Downloading the Spanish OCR engine (first time only)…"
         : "Reading the screenshot on this device…");
-      const [worker, canvas] = await Promise.all([
-        tesseractWorker(onProgress), preprocess(file)]);
-      const { data } = await worker.recognize(canvas);
-      return { text: cleanOcrText(data?.text), engine };
+      // Sequential, not parallel: holding the decoded/preprocessed
+      // image while the WASM engine downloads/initializes doubles the
+      // memory peak that gets phone tabs discarded mid-OCR.
+      const worker = await tesseractWorker(onProgress);
+      const canvas = await preprocess(file);
+      try {
+        const { data } = await withTimeout(worker.recognize(canvas),
+          OCR_TIMEOUT_MS,
+          "OCR timed out on that image — try a tighter crop around " +
+          "the Spanish text.");
+        return { text: cleanOcrText(data?.text), engine };
+      } finally {
+        canvas.width = 0; canvas.height = 0; // release the bitmap
+        // Release the WASM worker too; the cached engine restarts
+        // quickly for the next screenshot without holding memory.
+        workerPromise = null;
+        try { await worker.terminate?.(); } catch {}
+      }
     } catch (e) {
       if (engine === plan.engines[plan.engines.length - 1]) throw e;
     }
@@ -279,6 +316,49 @@ export function imageFromTransfer(transfer) {
   const items = transfer?.items ? [...transfer.items] : [];
   const item = items.find((i) => i.type?.startsWith("image/"));
   return item?.getAsFile?.() || null;
+}
+
+function readJobMeta() {
+  try { return JSON.parse(localStorage.getItem(OCR_JOB_META_KEY) || "null"); }
+  catch { return null; }
+}
+/** Stash a screenshot before OCR starts. Returns the job id, or null
+ *  when Cache Storage is unavailable (OCR still proceeds). */
+export async function savePendingOcr(file, attempt = 1) {
+  if (!globalThis.caches || !file) return null;
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  try {
+    const cache = await caches.open(OCR_JOB_CACHE);
+    await cache.put(OCR_JOB_KEY, new Response(file,
+      { headers: { "Content-Type": file.type || "image/png" } }));
+    try { localStorage.setItem(OCR_JOB_META_KEY, JSON.stringify(
+      { id, attempt, startedAt: Date.now() })); } catch {}
+    return id;
+  } catch { return null; }
+}
+/** The interrupted OCR job, if any: {file, id, attempts, startedAt}. */
+export async function loadPendingOcr() {
+  if (!globalThis.caches) return null;
+  try {
+    const cache = await caches.open(OCR_JOB_CACHE);
+    const hit = await cache.match(OCR_JOB_KEY);
+    if (!hit) return null;
+    const blob = await hit.blob();
+    if (!blob.size) return null;
+    const meta = readJobMeta() || {};
+    return { file: blob, id: meta.id || null,
+      attempts: meta.attempt || 1, startedAt: meta.startedAt || Date.now() };
+  } catch { return null; }
+}
+/** Clear the pending job (only when it is still the same job). */
+export async function clearPendingOcr(id = null) {
+  const meta = readJobMeta();
+  if (id && meta?.id && meta.id !== id) return;
+  try { localStorage.removeItem(OCR_JOB_META_KEY); } catch {}
+  try {
+    const cache = await caches.open(OCR_JOB_CACHE);
+    await cache.delete(OCR_JOB_KEY);
+  } catch {}
 }
 
 // Screenshot shared into the installed PWA (manifest share_target; the

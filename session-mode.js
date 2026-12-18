@@ -67,6 +67,36 @@ export function difficultyBreakdown(stage, mode) {
     total: word + delivery + recall + response, max: MAX_DIFFICULTY, mode: m };
 }
 
+/** Difficulty contributed by the mode alone (0-4), before word stage.
+ *  @param {Partial<SessionMode>|null|undefined} mode */
+export function modeDifficulty(mode) {
+  const m = normalizeSessionMode(mode);
+  return DELIVERY_DIFFICULTY[m.delivery] + RECALL_DIFFICULTY[m.recall] +
+    RESPONSE_DIFFICULTY[m.response];
+}
+const ALL_MODES = DELIVERIES.flatMap((delivery) =>
+  RECALLS.flatMap((recall) => RESPONSES.map((response) =>
+    normalizeSessionMode({ delivery, recall, response }))))
+  .filter((m, i, all) => all.findIndex((x) =>
+    x.delivery === m.delivery && x.recall === m.recall &&
+    x.response === m.response) === i);
+/** Step the mode easier/harder by `delta` difficulty points for the
+ *  NEXT question, changing as few toggles as possible (response first,
+ *  then recall, then delivery). Clamped to the 0-4 mode range, so the
+ *  current question and its score are never touched by queuing this.
+ *  @param {Partial<SessionMode>|null|undefined} mode @param {number} delta
+ *  @returns {SessionMode} */
+export function adjustSessionMode(mode, delta) {
+  const base = normalizeSessionMode(mode);
+  const target = Math.max(0, Math.min(4,
+    modeDifficulty(base) + Math.trunc(delta || 0)));
+  const cost = (m) => (m.response !== base.response ? 1 : 0) +
+    (m.recall !== base.recall ? 2 : 0) +
+    (m.delivery !== base.delivery ? 3 : 0);
+  return ALL_MODES.filter((m) => modeDifficulty(m) === target)
+    .sort((a, b) => cost(a) - cost(b))[0] || base;
+}
+
 /** @param {ReturnType<typeof difficultyBreakdown>} d @returns {string} */
 export const difficultyText = (d) =>
   `Word ${d.word} · ${SESSION_MODE_LABELS[d.mode.delivery]} +${d.delivery} · ` +

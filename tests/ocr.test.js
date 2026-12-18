@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { ocrPlan, shouldInvert, meanLuminance, ocrTargetSize,
   cleanOcrText, textDetectorText, isOcrAssetUrl, TESSERACT_CDN,
   OCR_CACHE, ocrProgressText, ocrEngineReady, ocrPrefetchUrls,
-  SHARE_CACHE, SHARE_KEY } from "../ocr.js";
+  SHARE_CACHE, SHARE_KEY, OCR_JOB_CACHE, ocrResumeDecision }
+  from "../ocr.js";
 
 const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 
@@ -36,12 +37,17 @@ test("dark-mode IG screenshots invert; light pages do not", () => {
   assert.ok(meanLuminance(light, 1) > 200);
 });
 
-test("upscale small screenshots, cap huge photos, keep aspect", () => {
-  assert.deepEqual(ocrTargetSize(800, 1600),
-    { width: 1600, height: 3200, scale: 2 });
+test("upscale small screenshots, cap pixels so phone tabs survive", () => {
+  const small = ocrTargetSize(800, 1600);
+  assert.ok(small.width > 800 && small.height > 1600);
+  assert.ok(small.width * small.height <= 3200000);
+  // Tall phone screenshot: old 1600px-wide upscale was >5MP and got
+  // the tab discarded/reloaded partway through OCR.
+  const tall = ocrTargetSize(1080, 2400);
+  assert.ok(tall.width * tall.height <= 3200000, JSON.stringify(tall));
+  assert.ok(Math.max(tall.width, tall.height) <= 2800);
   const big = ocrTargetSize(4000, 3000);
-  assert.equal(big.width, 2600);
-  assert.equal(big.height, 1950);
+  assert.ok(big.width <= 2200 && big.width * big.height <= 3200000);
   assert.equal(ocrTargetSize(2000, 1000).scale, 1);
 });
 
@@ -65,7 +71,7 @@ test("pinned Spanish Tesseract CDN; SW caches only OCR assets cross-origin", () 
   assert.equal(isOcrAssetUrl("https://example.com/tesseract.js"), false);
 });
 
-test("wiring: submit/paste/drop/share all OCR; SW v34 precaches ocr.js", () => {
+test("wiring: submit/paste/drop/share all OCR; SW v35 precaches ocr.js", () => {
   const app = read("app.js"), html = read("index.html"),
     sw = read("sw.js"), manifest = JSON.parse(read("manifest.webmanifest"));
   assert.match(app, /from "\.\/ocr\.js"/);
@@ -77,7 +83,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v34 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v34/);
+  assert.match(sw, /spanish-app-v35/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));
@@ -139,4 +145,36 @@ test("v34: engine cache survives app updates; ready survives reload", () => {
   assert.match(urls[3], /spa\.traineddata\.gz$/);
   assert.match(ocrPrefetchUrls(false)[2], /tesseract-core-lstm\.wasm\.js$/);
   assert.match(ocr, /prefetchOcrAssets/);
+});
+
+test("v35: OCR reset recovery — stash, resume cap, deferred SW reload", () => {
+  const sw = read("sw.js"), app = read("app.js"), ocr = read("ocr.js");
+  assert.equal(OCR_JOB_CACHE, "spanish-ocr-job-v1");
+  assert.match(sw, /k !== OCR_JOB_CACHE/); // job survives app updates
+  assert.equal(ocrResumeDecision({ attempts: 1, ageMs: 1000 }), "resume");
+  assert.equal(ocrResumeDecision({ attempts: 2, ageMs: 1000 }), "stop");
+  assert.equal(ocrResumeDecision({ attempts: 1, ageMs: 31 * 60 * 1000 }),
+    "stale");
+  // Screenshot stashed BEFORE processing; cleared on done/failure;
+  // init recovers it onto Read instead of resetting home.
+  assert.match(app, /const jobId = await savePendingOcr\(file, attempt\);/);
+  assert.ok(app.indexOf("savePendingOcr(file, attempt)") <
+    app.indexOf("await ocrImage(file"));
+  assert.match(app, /await clearPendingOcr\(jobId\);/);
+  assert.match(app, /recoverPendingOcr\(\)\.catch/);
+  assert.match(app, /Recovered your screenshot after the app reset/);
+  // Active view + Read text survive a reload.
+  assert.match(app, /sessionStorage\.setItem\("spanish-active-view", view\)/);
+  assert.match(app, /sessionStorage\.getItem\("spanish-active-view"\)/);
+  assert.match(app, /sessionStorage\.setItem\("spanish-read-text", text\)/);
+  // SW update never reloads mid-OCR / on Read; deferred to leaving Read.
+  assert.match(app, /if \(ocrBusy \|\| ocrWarmPromise \|\| activeView === "read"\)/);
+  assert.match(app, /pendingSwReload = true;/);
+  assert.match(app, /function maybeApplySwReload\(\)/);
+  // Memory: sequential worker->preprocess, canvas+worker released,
+  // recognize itself timed out.
+  assert.doesNotMatch(ocr, /Promise\.all\(\[\s*tesseractWorker/);
+  assert.match(ocr, /canvas\.width = 0; canvas\.height = 0;/);
+  assert.match(ocr, /worker\.terminate/);
+  assert.match(ocr, /withTimeout\(worker\.recognize\(canvas\)/);
 });

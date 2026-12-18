@@ -19,7 +19,7 @@ open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully 
 
 | File | Role |
 |---|---|
-| `index.html` / `styles.css` / `app.js` | UI: Review (mixed or one flashcard category from an alphabetical category hierarchy; session-mode toggles + score counter above the card; difficulty dial on each card; double-tap/click a list choice to auto-submit), Match, Browse/Search, Grammar, Read, Profile |
+| `index.html` / `styles.css` / `app.js` | UI: Review (mixed or one flashcard category from an alphabetical category hierarchy; session-mode toggles + score counter above the card; current-difficulty dial + next-question Easier/Same/Harder on each card; double-tap/click a list choice to auto-submit), Match, Browse/Search, Grammar, Read, Profile |
 | `deck.js` + `regional.js` | 1322 vocab cards: 1128 general-country (26 general categories — travel/mountain/medical/altitude/transport/lodging/food/colors/counting/weather/dates/animals/sports/architecture/mountaineering/body/bones/vehicles/directions/geometry/units/nature/manmade/feelings/flora/fauna — each with common nouns, verbs, and at least three adjectives; weather expanded with temperature words, directions positional/compass, geometry shape/texture, units distance/liters/weight/Fahrenheit, nature natural features, manmade built environment, feelings emotions/states, flora plants/plant parts, fauna wildlife classes/behavior; soroche→EC/PE, puna→AR) + 120 country slang/lingo (30 each EC/PE/CL/AR) + 48 cussing (12 each EC/PE/CL/AR, nouns and verbs, register notes — recognition first) + 36 idioms (12 general + 6 each EC/PE/CL/AR), all with usage/register notes. Every card country-tagged general/EC/PE/CL/AR, carries its standard (Castilian) form, and regional variants where they exist |
 | `dialect.js` | Dialect settings (pure): standard base always, focus country EC/PE/CL/AR/none, mixture ratio (regional share of reps/new cards), variant display inline/separate/hidden, drill target mixed/standard/regional, presentation model (standard primary + ◆ country-tagged variant chips), tú/vos/usted guidance per country, TTS locale |
 | `grammar.js` | Present/preterite/imperfect/ir+a future/commands, tú/vos/usted, verbs grouped regular vs irregular, each split -ar/-er/-ir (hablar/comer/vivir; estar; ser/tener/querer/poder; ir), shown as a tappable index + grouped selector in Grammar; 93 conjugation drill cards (vos = AR-tagged) in the same SRS/interleaving |
@@ -46,7 +46,8 @@ alongside visible options; generation is written or spoken, never chosen
 from a list). Answers are scored dynamically against the target with
 partial credit for near writing/speaking, a session score counter
 (points scale with word/delivery/recall/response difficulty 1–8, shown
-on the dial with its breakdown), exact list answers auto-advance, spoken
+on the current dial with its breakdown; Easier/Same/Harder queue a
+mode step for the next question only, with a preview of its mode/total), exact list answers auto-advance, spoken
 answers submit when heard, and the derived grade feeds the SRS — no
 "how hard was that?" step. 💡 hints discount the score. TTS speed
 adjustable 0.6–1.0× with optional auto-advance as Hearing improves,

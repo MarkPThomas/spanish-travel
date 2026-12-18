@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AIDED_RECALL_CHOICES, normalizeSessionMode, difficultyBreakdown,
+  modeDifficulty, adjustSessionMode,
   difficultyText, formatForSessionMode, scoreAttempt, emptyScore,
   applyScore, scoreText }
   from "../session-mode.js";
@@ -117,7 +118,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles, one answer surface, auto-advance, SW v34", () => {
+test("UI wiring: compact toggles, one answer surface, auto-advance, SW v35", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -140,6 +141,38 @@ test("UI wiring: compact toggles, one answer surface, auto-advance, SW v34", () 
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v34/);
+  assert.match(sw, /spanish-app-v35/);
   assert.match(sw, /"session-mode\.js"/);
+});
+
+test("next-question difficulty: step mode easier/harder, clamped", () => {
+  const easy = { delivery: "reading", recall: "aided", response: "choose" };
+  assert.equal(modeDifficulty(easy), 0);
+  assert.equal(modeDifficulty(
+    { delivery: "listening", recall: "generation", response: "speak" }), 4);
+  // Harder steps change response first, then recall, then delivery.
+  assert.deepEqual(adjustSessionMode(easy, 1),
+    { delivery: "reading", recall: "aided", response: "write" });
+  assert.deepEqual(adjustSessionMode(easy, 4),
+    { delivery: "listening", recall: "generation", response: "speak" });
+  assert.deepEqual(adjustSessionMode(easy, 99),
+    adjustSessionMode(easy, 4)); // clamped at the top
+  assert.deepEqual(adjustSessionMode(easy, -1), easy); // clamped at bottom
+  assert.deepEqual(adjustSessionMode(
+    { delivery: "listening", recall: "generation", response: "speak" }, -4),
+    easy);
+  for (let d = -4; d <= 4; d++)
+    assert.equal(modeDifficulty(adjustSessionMode(easy, d)),
+      Math.max(0, Math.min(4, d)));
+  // Both in UI: current dial + next Easier/Same/Harder with preview;
+  // queuing does not re-render the live card, applying happens on advance.
+  assert.match(html, /id="difficulty-label">Current 1\/8</);
+  for (const id of ["btn-next-easier", "btn-next-same", "btn-next-harder",
+      "next-difficulty-preview"])
+    assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(app, /pendingNextDifficulty \+= 1; syncNextDifficultyControls\(\);/);
+  assert.doesNotMatch(app,
+    /btn-next-harder"\)\.addEventListener\("click", \(\) => \{[^}]*renderCard/);
+  assert.match(app, /adjustSessionMode\(settings\.sessionMode,/);
+  assert.match(css, /\.next-difficulty button\[aria-pressed="true"\]/);
 });

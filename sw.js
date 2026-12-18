@@ -1,12 +1,15 @@
 // Offline-first: precache the app shell; network-first at runtime so a
 // refresh always gets the latest preview, cache is the offline fallback.
 // (Cache-first stranded the altitude app on stale shells, Dec 17 2026.)
-const CACHE = "spanish-app-v34";
+const CACHE = "spanish-app-v35";
 const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
   "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "ocr.js", "session-mode.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
 // Screenshot shared into the installed PWA (manifest share_target).
 const SHARE_CACHE = "spanish-shared-v1";
+// Pending OCR screenshot (ocr.js): preserved across updates so an
+// interrupted OCR can resume after the update reload.
+const OCR_JOB_CACHE = "spanish-ocr-job-v1";
 const SHARE_KEY = "shared-screenshot";
 // Tesseract.js OCR engine + Spanish traineddata (ocr.js): runtime-cache
 // these pinned CDN assets on first online use so screenshot OCR then
@@ -26,7 +29,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
     .then((keys) => Promise.all(keys
-      .filter((k) => k !== CACHE && k !== SHARE_CACHE && k !== OCR_CACHE)
+      .filter((k) => k !== CACHE && k !== SHARE_CACHE && k !== OCR_CACHE && k !== OCR_JOB_CACHE)
       .map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });

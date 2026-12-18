@@ -106,11 +106,9 @@
     </div>
     <p id="queue-info" class="muted queue-info"></p>
     <article id="card" class="card review-card" aria-label="Flashcard">
-      <div id="challenge">
-      <div class="challenge-head">
-        <p id="card-prompt-label" class="muted"></p>
+      <div class="difficulty-bar">
         <div id="difficulty-dial" class="difficulty-dial" role="img"
-             aria-label="Difficulty 1 of 8">
+             aria-label="Current difficulty 1 of 8">
           <svg viewBox="0 0 100 58" aria-hidden="true" focusable="false">
             <path d="M12 48 A38 38 0 0 1 23.1 21.1" class="dial-seg dial-1"/>
             <path d="M23.1 21.1 A38 38 0 0 1 50 10" class="dial-seg dial-2"/>
@@ -121,8 +119,20 @@
             <circle cx="50" cy="48" r="4" class="dial-hub"/>
             <text x="10" y="57">1</text><text x="86" y="57">8</text>
           </svg>
-          <span id="difficulty-label">Difficulty 1/8</span>
+          <span id="difficulty-label">Current 1/8</span>
         </div>
+        <div class="next-difficulty" role="group"
+             aria-label="Next question difficulty">
+          <span>Next question</span>
+          <button type="button" id="btn-next-easier" aria-pressed="false">− Easier</button>
+          <button type="button" id="btn-next-same" aria-pressed="true">Same</button>
+          <button type="button" id="btn-next-harder" aria-pressed="false">Harder +</button>
+          <p id="next-difficulty-preview" class="muted" role="status"></p>
+        </div>
+      </div>
+      <div id="challenge">
+      <div class="challenge-head">
+        <p id="card-prompt-label" class="muted"></p>
       </div>
       <p id="card-es" class="es"></p>
       <p id="card-dialect" class="muted"></p>
