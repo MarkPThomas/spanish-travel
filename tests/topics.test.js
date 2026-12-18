@@ -26,7 +26,7 @@ test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 1274);
+  assert.equal(DECK.length, 1322);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -160,7 +160,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v28/);
+  assert.match(sw, /spanish-app-v29/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -226,9 +226,9 @@ test("new topics ride along on matching itinerary lessons", () => {
 // Cussing + idioms (Dec 17, 2026): country-tagged register/phrase sets.
 test("cussing: 12 per country, nouns and verbs, register notes", () => {
   const cards = byCat("cussing");
-  assert.equal(cards.length, 36);
+  assert.equal(cards.length, 48);
   assert.ok(CATEGORIES.includes("cussing"));
-  for (const cc of ["EC", "CL", "AR"]) {
+  for (const cc of ["EC", "PE", "CL", "AR"]) {
     const mine = cards.filter((c) => c.country === cc);
     assert.equal(mine.length, 12, `${cc} cussing size`);
     const nouns = mine.filter((c) => /^(el|la|los|las) /.test(c.es));
@@ -236,7 +236,8 @@ test("cussing: 12 per country, nouns and verbs, register notes", () => {
   }
   const es = cards.map((c) => c.es);
   for (const v of ["joder", "cagar", "maldecir", "huevar", "cagarla",
-                   "culiar", "putear", "boludear", "mear", "garcar"])
+                   "culiar", "putear", "boludear", "mear", "garcar",
+                   "fregar", "webear", "carajear", "fregarse", "cojudear"])
     assert.ok(es.includes(v), `cussing missing verb ${v}`);
   for (const c of cards) {
     assert.ok(c.note.length > 10, `${c.id} needs register note`);
@@ -249,18 +250,19 @@ test("cussing: 12 per country, nouns and verbs, register notes", () => {
   for (const c of cards) assert.equal(esCount[c.es], 1, `${c.es} duplicated`);
 });
 
-test("idioms: 30, general + EC/CL/AR, verb and noun idioms", () => {
+test("idioms: 36, general + EC/PE/CL/AR, verb and noun idioms", () => {
   const cards = byCat("idioms");
-  assert.equal(cards.length, 30);
+  assert.equal(cards.length, 36);
   assert.ok(CATEGORIES.includes("idioms"));
   const counts = {};
   for (const c of cards) counts[c.country] = (counts[c.country] || 0) + 1;
-  assert.deepEqual(counts, { general: 12, EC: 6, CL: 6, AR: 6 });
+  assert.deepEqual(counts, { general: 12, EC: 6, PE: 6, CL: 6, AR: 6 });
   const es = cards.map((c) => c.es);
   for (const w of ["meter la pata", "costar un ojo de la cara",
                    "estar hecho polvo", "echar una mano", "pan comido",
                    "hacer la vaca", "estar pato", "pasarlo chancho",
-                   "estar al horno", "no dar más", "romper las bolas"])
+                   "estar al horno", "no dar más", "romper las bolas",
+                   "meter floro", "estar templado", "la hora peruana"])
     assert.ok(es.includes(w), `idioms missing ${w}`);
   for (const c of cards) {
     assert.ok(c.note.length > 5, `${c.id} needs usage note`);

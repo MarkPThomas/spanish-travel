@@ -16,9 +16,10 @@ const ALL = [...DECK, ...GRAMMAR_CARDS];
 
 // --- Country-tagged vocab ---------------------------------------------------
 test("country counts: regional + cussing + idioms, soroche/puna retagged", () => {
-  assert.deepEqual(countryCounts(DECK), { general: 1128, EC: 49, CL: 48, AR: 49 });
+  assert.deepEqual(countryCounts(DECK), { general: 1128, EC: 49, PE: 48, CL: 48, AR: 49 });
   const slang = DECK.filter((c) => c.category === "slang");
-  assert.equal(slang.length, 90);
+  assert.equal(slang.length, 120);
+  assert.equal(slang.filter((c) => c.country === "PE").length, 30);
   for (const c of slang) assert.ok(c.note.length > 10, `${c.id} needs register note`);
   assert.equal(DECK.find((c) => c.es === "el soroche").country, "EC");
   assert.equal(DECK.find((c) => c.es === "la puna").country, "AR");
@@ -37,6 +38,10 @@ test("country filter: country + general; general-only; all", () => {
   assert.ok(ec.every((c) => c.country === "EC" || c.country === "general"));
   assert.ok(ec.some((c) => c.es === "chévere"));
   assert.ok(!ec.some((c) => c.es === "boludo"));
+  const pe = filterByCountry(DECK, "PE");
+  assert.ok(pe.every((c) => c.country === "PE" || c.country === "general"));
+  assert.ok(pe.some((c) => c.es === "al toque"));
+  assert.ok(!pe.some((c) => c.es === "boludo"));
   assert.ok(filterByCountry(DECK, "general").every((c) => c.country === "general"));
   assert.equal(filterByCountry(DECK, "all").length, DECK.length);
   assert.equal(filterByCountry(DECK).length, DECK.length);
@@ -50,6 +55,10 @@ test("buildSession respects country filter (incl. vos drills)", () => {
   const ar = buildSession(ALL, {}, T0, 60, { country: "AR" });
   assert.ok(ar.some(({ card }) => card.person === "vos"), "vos drills appear for AR");
   assert.ok(ar.every(({ card }) => card.country === "AR" || card.country === "general"));
+  const pe = buildSession(ALL, {}, T0, 60, { country: "PE" });
+  assert.ok(pe.some(({ card }) => card.country === "PE"), "Peru slang appears for PE");
+  assert.ok(pe.every(({ card }) => card.country === "PE" || card.country === "general"));
+  assert.ok(!pe.some(({ card }) => card.person === "vos"));
   // interleaving still mixes categories under a filter
   const cats = new Set(ec.map(({ card }) => card.category));
   assert.ok(cats.size >= 5);

@@ -35,14 +35,15 @@ test("every card carries standard form; regional cards have equivalents", () => 
   assert.equal(byEs("el colectivo").standard, "taxi compartido"); // CL card first
   const bus = byEs("el autobús");
   assert.equal(bus.standard, "el autobús");
-  assert.deepEqual(bus.variants.map((v) => v.country).sort(), ["AR", "AR", "CL", "EC"]);
+  assert.deepEqual(bus.variants.map((v) => v.country).sort(), ["AR", "AR", "CL", "EC", "PE", "PE"]);
   assert.ok(DECK.filter((c) => c.variants.length).length >= 25);
 });
 
 test("variants filtered to focus country; all shown with no focus", () => {
   const bus = byEs("el autobús");
   assert.deepEqual(variantsFor(bus, { focusCountry: "CL" }).map((v) => v.form), ["la micro"]);
-  assert.equal(variantsFor(bus, { focusCountry: "none" }).length, 4);
+  assert.equal(variantsFor(bus, { focusCountry: "none" }).length, 6);
+  assert.deepEqual(variantsFor(bus, { focusCountry: "PE" }).map((v) => v.form), ["la combi", "el cúster"]);
   const micro = byEs("la micro");
   assert.deepEqual(variantsFor(micro, { focusCountry: "CL" }).map((v) => v.form), ["la micro"]);
   assert.equal(variantsFor(micro, { focusCountry: "AR" }).length, 0);
@@ -116,11 +117,14 @@ test("vos is Argentina layer over tú standard base", () => {
   assert.match(addressGuidance({ focusCountry: "AR" }), /vos replaces tú/);
   assert.match(addressGuidance({ focusCountry: "CL" }), /usted/);
   assert.match(addressGuidance({ focusCountry: "EC" }), /usted is the safe default/);
+  assert.match(addressGuidance({ focusCountry: "PE" }), /Peru: tú with peers/);
 });
 
 test("tts locale + summary follow focus", () => {
   assert.equal(ttsLocale({ focusCountry: "CL" }), "es-CL");
+  assert.equal(ttsLocale({ focusCountry: "PE" }), "es-PE");
   assert.equal(ttsLocale({ focusCountry: "none" }), "es-ES");
   assert.match(dialectSummary({ focusCountry: "none" }), /Standard \(Castilian\)/);
   assert.match(dialectSummary({ focusCountry: "CL", regionalShare: 0.25 }), /Chile variants.*25%/);
+  assert.match(dialectSummary({ focusCountry: "PE", regionalShare: 0.25 }), /Peru variants.*25%/);
 });

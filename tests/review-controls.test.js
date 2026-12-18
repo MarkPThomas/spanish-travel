@@ -35,7 +35,7 @@ test("flashcard answer submission is explicit for chosen or typed answers", () =
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v28/);
+  assert.match(sw, /spanish-app-v29/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
@@ -94,7 +94,7 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
   // Page scrolls once to the card top on each swap instead.
   assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v28/);
+  assert.match(sw, /spanish-app-v29/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -116,5 +116,5 @@ test("word and choices are first and visible in the challenge", () => {
   // A stale shell without the Options fold cannot throw before render.
   assert.match(app, /function setOptionsSummary\(text\) \{\s+const summary = document\.querySelector\("\.card-options summary"\);\s+if \(summary\) summary\.textContent = text;/);
   assert.doesNotMatch(app, /querySelector\("\.card-options summary"\)\.textContent/);
-  assert.match(sw, /spanish-app-v28/);
+  assert.match(sw, /spanish-app-v29/);
 });

@@ -1,7 +1,7 @@
 // Offline-first: precache the app shell; network-first at runtime so a
 // refresh always gets the latest preview, cache is the offline fallback.
 // (Cache-first stranded the altitude app on stale shells, Dec 17 2026.)
-const CACHE = "spanish-app-v28";
+const CACHE = "spanish-app-v29";
 const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
   "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];

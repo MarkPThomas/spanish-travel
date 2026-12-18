@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * @typedef {'general'|'EC'|'CL'|'AR'} Country
+ * @typedef {'general'|'EC'|'PE'|'CL'|'AR'} Country
  * @typedef {[string, string, string, string, string]} RegionalTuple
  *   [es, en, pronunciation, example, usage/register note]
  * @typedef {[string, string, string, string, string]} VariantTuple
@@ -10,7 +10,7 @@
  * @typedef {Record<string, any> & {id: string, country?: string,
  *   category?: string}} CountryCard
  */
-// Country-tagged vocab/slang: 30 each Ecuador / Chile / Argentina.
+// Country-tagged vocab/slang: 30 each Ecuador / Peru / Chile / Argentina.
 // Tuple: [es, en, pronunciation, example, usage/register note]
 // Register matters: several are recognition-only for a visitor — the note
 // says so. When in doubt, usted + general Spanish is always safe.
@@ -112,10 +112,42 @@ export const REGIONAL = {
     ["el filo", "ridge / ridgeline", "ehl FEE-loh", "Seguimos el filo hasta la cumbre.", "Mountaineering term. Safe."],
     ["la canaleta", "gully / couloir", "lah kah-nah-LEH-tah", "Bajamos por la canaleta.", "Mountaineering term on Aconcagua. Safe."],
   ],
+  PE: [
+    ["pata", "friend / dude", "PAH-tah", "Salí con mis patas.", "Informal. Friends/peers; not officials or elders."],
+    ["mi causa", "my close friend", "mee KOW-sah", "Él es mi causa desde el colegio.", "Affectionate slang; also a potato dish. Close friends only."],
+    ["la chamba", "job / work (slang)", "lah CHAHM-bah", "Tengo mucha chamba hoy.", "Informal, universal. Peers/guides; 'trabajo' at counters."],
+    ["chambear", "to work (slang)", "chahm-beh-AHR", "Mañana chambeo temprano.", "Informal verb from 'chamba'. Peers/guides."],
+    ["el jato", "house / home (slang)", "ehl HAH-toh", "Vamos a mi jato.", "Informal. Friends only; 'casa' is neutral."],
+    ["la chela", "beer (informal)", "lah CHEH-lah", "Una chela fría, por favor.", "Informal but widely understood. Peers/guides."],
+    ["chupar", "to drink alcohol", "choo-PAHR", "No quiero chupar esta noche.", "Informal; literally 'to suck'. Friends/peers only."],
+    ["la juerga", "party / night out", "lah HWEHR-gah", "Hubo juerga anoche.", "Informal, often drinking-heavy. Friends/peers."],
+    ["juerguear", "to party", "hwehr-geh-AHR", "No juerguees antes de la cumbre.", "Informal verb. Friends/peers only."],
+    ["el roche", "embarrassment / shame", "ehl ROH-cheh", "¡Qué roche, me equivoqué!", "Informal, self-deprecating. Safe about yourself."],
+    ["bravazo", "awesome / excellent", "brah-VAH-soh", "¡Bravazo, llegamos a la cumbre!", "Informal compliment. Peers/guides."],
+    ["qué piña", "what bad luck!", "keh PEE-nyah", "Qué piña, se canceló el bus.", "Informal exclamation. Safe with peers/guides."],
+    ["misio", "broke / out of money", "MEE-see-oh", "Estoy misio hasta fin de mes.", "Informal, self-deprecating. Friends/peers."],
+    ["al toque", "right away / immediately", "ahl TOH-keh", "Voy al toque.", "Informal but universal. Safe with guides."],
+    ["ya pe", "okay then / come on (emphasis)", "yah peh", "Ya pe, vamos.", "From 'ya pues'; the final 'pe' softens/emphasizes. Informal."],
+    ["la combi", "minibus / shared van", "lah KOHM-bee", "La combi va al centro.", "Everyday transport word. Safe."],
+    ["el mototaxi", "motorized rickshaw taxi", "ehl moh-toh-TAHK-see", "Tomamos un mototaxi al mercado.", "Everyday in many towns. Safe; agree the fare first."],
+    ["el paradero", "bus stop", "ehl pah-rah-DEH-roh", "El paradero está en la esquina.", "Everyday. Safe."],
+    ["la pista", "road / street", "lah PEES-tah", "La pista está mojada.", "Everyday word for the roadway. Safe."],
+    ["la vereda", "sidewalk", "lah veh-REH-dah", "Camina por la vereda.", "Everyday. Safe."],
+    ["la bodega", "small corner store", "lah boh-DEH-gah", "Compré agua en la bodega.", "Everyday neighborhood shop. Safe."],
+    ["el cebiche", "ceviche (Peruvian spelling)", "ehl seh-BEE-cheh", "Un cebiche mixto, por favor.", "National dish; usually raw fish cured in lime. Safe."],
+    ["el anticucho", "grilled skewers (often beef heart)", "ehl ahn-tee-KOO-choh", "Anticuchos con papas, por favor.", "Street-food classic. Safe; ask what meat if unsure."],
+    ["la chicha morada", "purple corn drink", "lah CHEE-chah moh-RAH-dah", "Una chicha morada bien fría.", "Sweet, non-alcoholic. Safe."],
+    ["el abra", "mountain pass", "ehl AH-brah", "Cruzamos el abra al amanecer.", "Andean travel/mountaineering word. Safe, technical."],
+    ["el nevado", "snowcapped peak", "ehl neh-VAH-doh", "El nevado se ve desde el pueblo.", "What Peruvians call glaciated peaks. Safe."],
+    ["la apacheta", "stone cairn / offering pile at a pass", "lah ah-pah-CHEH-tah", "Dejamos una piedra en la apacheta.", "Andean tradition. Treat respectfully; don't dismantle."],
+    ["el chullo", "Andean earflap hat", "ehl CHOO-yoh", "Compré un chullo de alpaca.", "Everyday in the Sierra. Safe."],
+    ["la chompa", "sweater", "lah CHOHM-pah", "Ponte la chompa, hace frío.", "Everyday clothing word. Safe."],
+    ["el polo", "t-shirt", "ehl POH-loh", "Un polo limpio para mañana.", "Everyday; not the sport or a polo shirt. Safe."],
+  ],
 };
 
 
-// Cussing (Dec 17, 2026): 12 each Ecuador / Chile / Argentina — common
+// Cussing (Dec 17, 2026): 12 each Ecuador / Peru / Chile / Argentina — common
 // nouns AND verbs, country-tagged, every card with a register note.
 // Recognition first: most are insults from a stranger and only banter
 // among close friends. Tuple: [es, en, pronunciation, example, note, standard]
@@ -163,9 +195,23 @@ export const CUSSING = {
     ["mear", "to piss", "meh-AHR", "Paramos a mear detrás de una roca.", "⚠ Vulgar body verb. Friends only; 'orinar' is neutral.", "orinar (vulgar)"],
     ["garcar", "to screw someone over", "gahr-KAHR", "Nos garcaron con el precio del remis.", "⚠ Lunfardo, vulgar. Recognition first.", "engañar / perjudicar"],
   ],
+  PE: [
+    ["el cojudo", "idiot / asshole", "ehl koh-HOO-doh", "Ese cojudo nos cobró de más.", "⚠ Strong insult. Recognition only — never say it.", "idiota (insulto fuerte)"],
+    ["la cojudez", "bullshit / a stupid thing", "lah koh-hoo-DEHS", "Eso es una cojudez.", "⚠ Vulgar. About things/ideas; insulting about people.", "la tontería (vulgar)"],
+    ["el webón", "dude; idiot (vulgar)", "ehl weh-BOHN", "Oye, webón, pásame la cuerda.", "⚠ Peruvian spelling of huevón. Banter among close friends, insult otherwise.", "amigo / idiota (vulgar)"],
+    ["la webada", "bullshit / a stupid thing", "lah weh-VAH-dah", "No hables webadas.", "⚠ Peruvian spelling of huevada. Friends only.", "la tontería (vulgar)"],
+    ["el conchudo", "shameless jerk / cheeky bastard", "ehl kohn-CHOO-doh", "Qué conchudo, se metió en la fila.", "⚠ Strong, from 'concha' = nerve/cheek. Recognition first.", "sinvergüenza (insulto)"],
+    ["la cagada", "a screw-up / shitty situation", "lah kah-GAH-dah", "Qué cagada, perdimos el bus.", "⚠ Vulgar. About situations among friends.", "el desastre / error (vulgar)"],
+    ["la pichula", "dick", "lah pee-CHOO-lah", "Es una palabra muy vulgar en Perú.", "⚠ Very vulgar. Recognition only.", "el pene (vulgar)"],
+    ["fregar", "to bother / screw with", "freh-GAHR", "No friegues, estoy cansado.", "Mild-moderate euphemism. Peers/guides; skip officials.", "molestar"],
+    ["webear", "to mess around / joke / bother", "weh-beh-AHR", "Deja de webear y ponte los crampones.", "⚠ Vulgar-ish, from webón. Close friends only.", "molestar / bromear (vulgar)"],
+    ["carajear", "to curse / swear", "kah-rah-heh-AHR", "Carajeaba contra el viento.", "⚠ Vulgar verb. Friends only.", "decir palabrotas"],
+    ["fregarse", "to get screwed / be in trouble", "freh-GAHR-seh", "Nos fregamos: se cerró la pista.", "Mild-moderate. Peers/guides; 'estar fregado' = in trouble.", "estar en problemas"],
+    ["cojudear", "to treat someone like a fool / mess with", "koh-hoo-deh-AHR", "No me cojudees con el precio.", "⚠ Vulgar. Recognition first; accusatory if said to someone.", "engañar / tomar por idiota (vulgar)"],
+  ],
 };
 
-// Idioms (Dec 17, 2026): 30 — 12 general + 6 each EC/CL/AR. Verb idioms
+// Idioms (Dec 17, 2026): 36 — 12 general + 6 each EC/PE/CL/AR. Verb idioms
 // and noun idioms both, country-tagged, plain-Spanish standard paraphrase.
 // Tuple: [es, en, pronunciation, example, note, standard]
 /** @type {Record<string, string[][]>} */
@@ -208,16 +254,24 @@ export const IDIOMS = {
     ["no cazar una", "to not understand a thing", "noh kah-SAHR OO-nah", "Hablaban rápido y no cazaba una.", "Informal, self-deprecating. Peers only.", "no entender nada"],
     ["romper las bolas", "to bust someone's balls / annoy", "rohm-PEHR lahs BOH-lahs", "No rompas las bolas con el horario.", "⚠ Vulgar-ish. Close friends only.", "molestar (vulgar)"],
   ],
+  PE: [
+    ["meter floro", "to sweet-talk / lay on the BS", "meh-TEHR FLOH-roh", "Me metió floro y compré el mapa.", "Informal; 'floro' is persuasive talk. Peers/guides.", "convencer con palabrería"],
+    ["estar templado", "to be in love / hung up on someone", "ehs-TAHR tehm-PLAH-doh", "Está templado de la guía.", "Informal, teasing. Friends/peers.", "estar enamorado"],
+    ["no dar bola", "to ignore / pay no attention", "noh dahr BOH-lah", "No le des bola, siempre exagera.", "Informal. Peers/guides.", "ignorar / no hacer caso"],
+    ["estar hasta el perno", "to be fed up / in deep trouble", "ehs-TAHR AHS-tah ehl PEHR-noh", "Estoy hasta el perno de trabajo.", "Informal, expressive. Peers only.", "estar harto / en problemas"],
+    ["la hora peruana", "Peruvian time (arriving late)", "lah OH-rah peh-RWAH-nah", "Llegó a la hora peruana: una hora tarde.", "Noun idiom, self-deprecating local joke. Use gently.", "la costumbre de llegar tarde"],
+    ["agarrar de lorna", "to take advantage of / make a fool of", "ah-gah-RRAHR deh LOR-nah", "No te dejes agarrar de lorna en el mercado.", "Informal; a 'lorna' is a sucker. Peers/guides.", "aprovecharse de alguien"],
+  ],
 };
 
 /** @type {Country[]} */
-export const COUNTRIES = ["general", "EC", "CL", "AR"];
+export const COUNTRIES = ["general", "EC", "PE", "CL", "AR"];
 /** @type {Record<string, string>} */
 export const COUNTRY_LABELS = {
-  general: "General", EC: "Ecuador", CL: "Chile", AR: "Argentina",
+  general: "General", EC: "Ecuador", PE: "Peru", CL: "Chile", AR: "Argentina",
 };
 
-// Country filter: "all" = everything; "EC"/"CL"/"AR" = that country plus
+// Country filter: "all" = everything; "EC"/"PE"/"CL"/"AR" = that country plus
 // general Spanish (what you actually need on the ground there);
 // "general" = general only.
 /** @template {CountryCard} T
@@ -242,7 +296,7 @@ export const countryCounts = (cards) =>
 // neutral, widely understood forms, Latin-American address system (no
 // vosotros). Regional forms are layered on top, never instead of the base:
 // every card knows its standard form, and general cards may carry regional
-// variants for EC/CL/AR. (Terminology: "Castilian" = standard Spanish;
+// variants for EC/PE/CL/AR. (Terminology: "Castilian" = standard Spanish;
 // Catalan is a separate language and is not taught here.)
 //
 // Variant tuple: [country, form, pronunciation, example, usage/register note]
@@ -253,6 +307,8 @@ export const VARIANTS_BY_STANDARD = {
     ["CL", "la micro", "lah MEE-kroh", "La micro pasa por aquí.", "City bus in Chile. Everyday, safe."],
     ["AR", "el colectivo", "ehl koh-lehk-TEE-voh", "El colectivo va a Mendoza.", "City bus in Argentina — but a shared taxi in Chile."],
     ["AR", "el bondi", "ehl BOHN-dee", "El bondi tarda mucho.", "Informal bus slang in Argentina. Peers/guides."],
+    ["PE", "la combi", "lah KOHM-bee", "La combi va al centro.", "Minibus/shared van in Peru. Everyday, safe."],
+    ["PE", "el cúster", "ehl KOOS-tehr", "El cúster va a Huaraz.", "Small bus in Peru. Everyday, safe."],
   ],
   "¿cuánto cuesta?": [
     ["EC", "¿cuánto vale?", "KWAHN-toh VAH-leh", "¿Cuánto vale esto?", "More common in Ecuador. Safe anywhere."],
@@ -260,6 +316,7 @@ export const VARIANTS_BY_STANDARD = {
   "la tienda de campaña": [
     ["CL", "la carpa", "lah KAHR-pah", "Armamos la carpa aquí.", "Everyday tent word in Chile. Safe."],
     ["AR", "la carpa", "lah KAHR-pah", "La carpa está en el campamento.", "Everyday tent word in Argentina. Safe."],
+    ["PE", "la carpa", "lah KAHR-pah", "Armamos la carpa junto al lago.", "Everyday tent word in Peru. Safe."],
   ],
   "el saco de dormir": [
     ["AR", "la bolsa de dormir", "lah BOHL-sah deh dor-MEER", "La bolsa de dormir es muy caliente.", "Standard term in Argentina. Safe."],
@@ -273,11 +330,14 @@ export const VARIANTS_BY_STANDARD = {
   "ahora": [
     ["EC", "ahorita", "ah-oh-REE-tah", "Ahorita vengo.", "⚠ Elastic: now, soon, or later. Confirm a clock time."],
     ["CL", "al tiro", "ahl TEE-roh", "Voy al tiro.", "Right away in Chile. Informal but universal."],
+    ["PE", "al toque", "ahl TOH-keh", "Voy al toque.", "Right away in Peru. Informal but universal."],
+    ["PE", "ahorita", "ah-oh-REE-tah", "Ahorita vengo.", "⚠ Elastic in Peru too: now, soon, or later. Confirm a clock time."],
   ],
   "sí": [
     ["EC", "simón", "see-MOHN", "—¿Vienes? —Simón.", "Very informal 'yep' in Ecuador. Friends only."],
     ["CL", "sí po", "SEE poh", "Sí po, vamos.", "'Yeah, of course' in Chile. Informal; use sparingly."],
     ["AR", "dale", "DAH-leh", "—¿Vamos? —Dale.", "'OK / go ahead' in Argentina. Informal, friendly."],
+    ["PE", "ya pe", "yah peh", "—¿Vamos? —Ya pe.", "'Okay then / come on' in Peru. Informal, friendly."],
   ],
   "no": [
     ["EC", "nel", "NEHL", "—¿Quieres? —Nel, gracias.", "Very informal 'nope' in Ecuador. Friends only."],
@@ -285,64 +345,84 @@ export const VARIANTS_BY_STANDARD = {
   "el taxi": [
     ["AR", "un remis", "oon reh-MEES", "Pedí un remis al aeropuerto.", "Private hire car in Argentina. Everyday, safe."],
     ["CL", "el colectivo", "ehl koh-lehk-TEE-voh", "El colectivo va al centro.", "Shared taxi on a fixed route in Chile — a bus in Argentina."],
+    ["PE", "el mototaxi", "ehl moh-toh-TAHK-see", "Tomamos un mototaxi al mercado.", "Motorized rickshaw taxi in Peru. Agree the fare first."],
+    ["PE", "el colectivo", "ehl koh-lehk-TEE-voh", "El colectivo va a la plaza.", "Shared taxi/minibus on a fixed route in Peru."],
   ],
   "la parada": [
     ["CL", "el paradero", "ehl pah-rah-DEH-roh", "El paradero está en la esquina.", "Bus stop in Chile. Safe."],
+    ["PE", "el paradero", "ehl pah-rah-DEH-roh", "El paradero está en la esquina.", "Bus stop in Peru. Safe."],
   ],
   "la carretera": [
     ["AR", "la ruta", "lah ROO-tah", "La ruta a Mendoza está abierta.", "Highway/road in Argentina. Safe."],
+    ["PE", "la pista", "lah PEES-tah", "La pista a Huaraz está abierta.", "Road/street in Peru. Safe."],
   ],
   "todo recto": [
     ["CL", "siga derecho", "SEE-gah deh-REH-choh", "Siga derecho dos cuadras.", "Keep straight in Chile (usted form). Safe."],
     ["AR", "todo derecho", "TOH-doh deh-REH-choh", "Seguí todo derecho.", "Keep straight in Argentina. Safe."],
+    ["PE", "siga de frente", "SEE-gah deh FREHN-teh", "Siga de frente dos cuadras.", "Keep straight in Peru (usted form). Safe."],
   ],
   "la maleta": [
     ["AR", "la valija", "lah vah-LEE-hah", "La valija es grande.", "Suitcase in Argentina. Safe."],
   ],
   "facturar el equipaje": [
     ["AR", "despachar el equipaje", "dehs-pah-CHAHR ehl eh-kee-PAH-heh", "Quiero despachar el equipaje.", "Check luggage in Argentina. Safe."],
+    ["PE", "despachar el equipaje", "dehs-pah-CHAHR ehl eh-kee-PAH-heh", "Quiero despachar el equipaje.", "Check luggage in Peru. Safe."],
   ],
   "el boleto": [
     ["EC", "el pasaje", "ehl pah-SAH-heh", "Un pasaje a Baños, por favor.", "Bus/plane ticket in Ecuador. Safe."],
     ["CL", "el pasaje", "ehl pah-SAH-heh", "El pasaje cuesta tres lucas.", "Ticket in Chile. Safe."],
     ["AR", "el pasaje", "ehl pah-SAH-heh", "El pasaje a Mendoza, por favor.", "Ticket in Argentina. Safe."],
+    ["PE", "el pasaje", "ehl pah-SAH-heh", "El pasaje a Cusco, por favor.", "Bus/plane ticket in Peru. Safe."],
   ],
   "alquilar un coche": [
     ["CL", "arrendar un auto", "ah-rehn-DAHR oon OW-toh", "Quiero arrendar un auto.", "Rent a car in Chile (auto, not coche). Safe."],
     ["AR", "alquilar un auto", "ahl-kee-LAHR oon OW-toh", "Quiero alquilar un auto.", "Rent a car in Argentina. Safe."],
     ["EC", "alquilar un carro", "ahl-kee-LAHR oon KAH-roh", "Quiero alquilar un carro.", "Rent a car in Ecuador. Safe."],
+    ["PE", "alquilar un carro", "ahl-kee-LAHR oon KAH-roh", "Quiero alquilar un carro.", "Rent a car in Peru (carro, not coche). Safe."],
   ],
   "la medicina": [
     ["CL", "el remedio", "ehl reh-MEH-dee-oh", "Necesito un remedio para la tos.", "Medicine in Chile. Safe."],
     ["AR", "el remedio", "ehl reh-MEH-dee-oh", "El remedio está en la farmacia.", "Medicine in Argentina. Safe."],
+    ["PE", "el remedio", "ehl reh-MEH-dee-oh", "Necesito un remedio para el soroche.", "Medicine in Peru. Safe."],
   ],
   "el menú": [
     ["CL", "la carta", "lah KAHR-tah", "La carta, por favor.", "Menu in Chile; 'el menú' is often the set lunch."],
     ["AR", "la carta", "lah KAHR-tah", "La carta, por favor.", "Menu in Argentina; 'el menú' is often the set lunch."],
+    ["PE", "el menú", "ehl meh-NOO", "El menú de hoy, por favor.", "In Peru 'el menú' is the set lunch; ask for 'la carta' for the full menu."],
   ],
   "agua embotellada": [
     ["CL", "agua mineral", "AH-gwah mee-neh-RAHL", "Agua mineral sin gas, por favor.", "Bottled water in Chile; say sin/con gas."],
     ["AR", "agua mineral", "AH-gwah mee-neh-RAHL", "Agua mineral sin gas, por favor.", "Bottled water in Argentina; say sin/con gas."],
+    ["PE", "agua mineral", "AH-gwah mee-neh-RAHL", "Agua mineral sin gas, por favor.", "Bottled water in Peru; say sin/con gas."],
   ],
   "la cerveza": [
     ["CL", "una chela", "OO-nah CHEH-lah", "Una chela fría, por favor.", "Informal beer in Chile. Peers/guides."],
     ["AR", "una birra", "OO-nah BEE-rah", "Una birra fría, por favor.", "Informal beer in Argentina. Peers/guides."],
+    ["PE", "una chela", "OO-nah CHEH-lah", "Una chela fría, por favor.", "Informal beer in Peru. Peers/guides."],
   ],
   "el jugo": [
     ["AR", "el jugo", "ehl HOO-goh", "Un jugo de naranja.", "Same word in Argentina (zumo is Spain). Safe."],
   ],
   "las papas": [
     ["EC", "las papas", "lahs PAH-pahs", "Papas con queso.", "Potatoes across the Andes (patatas is Spain). Safe."],
+    ["PE", "las papas", "lahs PAH-pahs", "Papas con queso.", "Potatoes in Peru — hundreds of native varieties. Safe."],
   ],
   "la frazada": [
     ["CL", "la frazada", "lah frah-SAH-dah", "Necesito otra frazada.", "Blanket in Chile/Argentina; la manta is the neutral standard."],
     ["AR", "la frazada", "lah frah-SAH-dah", "Necesito otra frazada.", "Blanket in Argentina/Chile; la manta is the neutral standard."],
+    ["PE", "la frazada", "lah frah-SAH-dah", "Necesito otra frazada.", "Blanket in Peru; la manta is the neutral standard."],
   ],
   "¿habla inglés?": [
     ["AR", "¿hablás inglés?", "ah-BLAHS een-GLEHS", "Che, ¿hablás inglés?", "Vos form (informal) in Argentina. Usted ¿habla…? stays safe."],
   ],
   "disculpe": [
     ["AR", "perdoná", "pehr-doh-NAH", "Perdoná, ¿dónde está el baño?", "Vos command (informal) in Argentina. Disculpe stays safe."],
+  ],
+  "el coche": [
+    ["PE", "el carro", "ehl KAH-roh", "El carro está en la pista.", "Car in Peru (coche is Spain). Safe."],
+  ],
+  "el sendero": [
+    ["PE", "la trocha", "lah TROH-chah", "Seguimos la trocha hasta el abra.", "Trail/dirt track in Peru. Safe, mountain-useful."],
   ],
 };
 
@@ -393,6 +473,24 @@ export const STANDARD_EQUIVALENTS = {
   "AR:pibe / piba": "chico / chica", "AR:morfar": "comer",
   "AR:viento zonda": "viento cálido y seco (foehn)", "AR:el filo": "la cresta / arista",
   "AR:la canaleta": "el corredor / canal de nieve",
+  "PE:pata": "amigo", "PE:mi causa": "mi amigo cercano",
+  "PE:la chamba": "el trabajo", "PE:chambear": "trabajar",
+  "PE:el jato": "la casa", "PE:la chela": "la cerveza",
+  "PE:chupar": "beber alcohol", "PE:la juerga": "la fiesta",
+  "PE:juerguear": "ir de fiesta", "PE:el roche": "la vergüenza",
+  "PE:bravazo": "genial", "PE:qué piña": "¡qué mala suerte!",
+  "PE:misio": "sin dinero", "PE:al toque": "enseguida",
+  "PE:ya pe": "bueno, vamos (énfasis)", "PE:la combi": "autobús pequeño",
+  "PE:el mototaxi": "taxi motorizado de tres ruedas",
+  "PE:el paradero": "la parada", "PE:la pista": "la carretera / calle",
+  "PE:la vereda": "la acera", "PE:la bodega": "la tienda pequeña",
+  "PE:el cebiche": "ceviche (pescado crudo en limón)",
+  "PE:el anticucho": "brochetas a la parrilla",
+  "PE:la chicha morada": "bebida de maíz morado",
+  "PE:el abra": "el puerto de montaña", "PE:el nevado": "la montaña con glaciar",
+  "PE:la apacheta": "montículo de piedras en un puerto",
+  "PE:el chullo": "gorro andino con orejeras", "PE:la chompa": "el suéter",
+  "PE:el polo": "la camiseta",
 };
 
 /** @type {(es: string) => CardVariant[]} */

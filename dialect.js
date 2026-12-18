@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * @typedef {'none'|'EC'|'CL'|'AR'} FocusCountry
+ * @typedef {'none'|'EC'|'PE'|'CL'|'AR'} FocusCountry
  * @typedef {{base: string, focusCountry: string, regionalShare: number,
  *   variantDisplay: string, drillTarget: string}} DialectSettings
  * @typedef {import('./deck.js').Card} Card
@@ -30,10 +30,10 @@
 import { COUNTRY_LABELS } from "./regional.js";
 
 /** @type {FocusCountry[]} */
-export const FOCUS_COUNTRIES = ["none", "EC", "CL", "AR"];
+export const FOCUS_COUNTRIES = ["none", "EC", "PE", "CL", "AR"];
 /** @type {Record<string, string>} */
 export const FOCUS_LABELS = {
-  none: "No focus — standard only", EC: "Ecuador", CL: "Chile", AR: "Argentina",
+  none: "No focus — standard only", EC: "Ecuador", PE: "Peru", CL: "Chile", AR: "Argentina",
 };
 // Mixture presets: share of drill reps that target the regional form
 // (and of new cards introduced as regional). Slider allows 0–80%.
@@ -184,6 +184,9 @@ export function addressGuidance(settings) {
     none: base + " Set a focus country to layer local address forms.",
     EC: base + " Ecuador: usted is the safe default and widely used even " +
       "among acquaintances; mirror tú when a guide or peer uses it with you.",
+    PE: base + " Peru: tú with peers and guides, usted with officials, " +
+      "elders, and strangers; diminutives and softeners (ahorita, nomás, " +
+      "ya pe) make requests sound friendly.",
     CL: base + " Chile: tú is standard informal, usted more common than in " +
       "Argentina — when unsure, usted. You may hear Chilean voseo " +
       "(¿cachai?, tenís) — recognition only; answer in tú/usted.",
@@ -209,7 +212,7 @@ export function personsForFocus(settings) {
 // voice when the exact locale is not installed.
 /** @type {(settings?: Partial<DialectSettings>|null) => string} */
 export const ttsLocale = (settings) => ({
-  none: "es-ES", EC: "es-EC", CL: "es-CL", AR: "es-AR",
+  none: "es-ES", EC: "es-EC", PE: "es-PE", CL: "es-CL", AR: "es-AR",
 }[normalizeDialectSettings(settings).focusCountry]);
 
 /** @type {(settings?: Partial<DialectSettings>|null) => string} */

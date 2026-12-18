@@ -6,12 +6,12 @@
  *   country: string, note: string, standard: string,
  *   variants: CardVariant[]}} Card
  */
-// Seed deck: travel Spanish for Ecuador / Argentina / Chile mountaineering.
+// Seed deck: travel Spanish for Ecuador / Peru / Argentina / Chile mountaineering.
 // Tuple: [es, en, pronunciation hint (approx., English-based), example (es)]
-// Every card carries country: "general" | "EC" | "CL" | "AR" (regional.js)
+// Every card carries country: "general" | "EC" | "PE" | "CL" | "AR" (regional.js)
 // and a usage/register note ("" for general cards). Dialect layer: every
 // card also carries `standard` (the standard/Castilian form taught as the
-// base) and `variants` (regional forms for EC/CL/AR, possibly empty).
+// base) and `variants` (regional forms for EC/PE/CL/AR, possibly empty).
 // General cards: standard = es, variants from regional.js. Regional
 // cards: es is the local form, standard is its standard equivalent.
 import { REGIONAL, CUSSING, IDIOMS, variantsForStandard, standardEquivalent } from "./regional.js";
@@ -1242,6 +1242,8 @@ const RETAG = {
   "el soroche": { country: "EC", standard: "el mal de altura",
     variants: [{ country: "EC", form: "el soroche", pronunciation: "ehl soh-ROH-cheh",
       example: "Tengo soroche, necesito bajar.", note: "Ecuador/Peru word. In Argentina/Chile say la puna." },
+      { country: "PE", form: "el soroche", pronunciation: "ehl soh-ROH-cheh",
+      example: "Tengo soroche, necesito bajar.", note: "Peru/Ecuador word. In Argentina/Chile say la puna." },
       { country: "AR", form: "la puna", pronunciation: "lah POO-nah",
       example: "Tengo puna, necesito bajar.", note: "Argentina/Chile word for altitude sickness." },
       { country: "CL", form: "la puna", pronunciation: "lah POO-nah",
@@ -1253,8 +1255,10 @@ const RETAG = {
       { country: "CL", form: "la puna", pronunciation: "lah POO-nah",
       example: "Tengo puna, necesito bajar.", note: "Chile/Argentina word for altitude sickness." },
       { country: "EC", form: "el soroche", pronunciation: "ehl soh-ROH-cheh",
-      example: "Tengo soroche, necesito bajar.", note: "Ecuador/Peru word for altitude sickness." }],
-    note: "Argentina/Chile word. In Ecuador say el soroche." },
+      example: "Tengo soroche, necesito bajar.", note: "Ecuador/Peru word for altitude sickness." },
+      { country: "PE", form: "el soroche", pronunciation: "ehl soh-ROH-cheh",
+      example: "Tengo soroche, necesito bajar.", note: "Peru/Ecuador word for altitude sickness." }],
+    note: "Argentina/Chile word. In Ecuador/Peru say el soroche." },
 };
 
 /** @type {Card[]} */

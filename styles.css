@@ -47,10 +47,11 @@ table.conj th,table.conj td{border:1px solid var(--line);padding:6px 10px;text-a
 .chip .chip-country{font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .chip[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:1px}
 .chip-ec{background:#fef9c3;border-color:#a16207;color:#713f12}
+.chip-pe{background:#fff1f2;border-color:#be123c;color:#881337}
 .chip-cl{background:#fee2e2;border-color:#b91c1c;color:#7f1d1d}
 .chip-ar{background:#dbeafe;border-color:#1d4ed8;color:#1e3a8a}
 @media (prefers-color-scheme:dark){
- .chip-ec{background:#422006;color:#fde68a}.chip-cl{background:#450a0a;color:#fecaca}
+ .chip-ec{background:#422006;color:#fde68a}.chip-pe{background:#4c0519;color:#fecdd3}.chip-cl{background:#450a0a;color:#fecaca}
  .chip-ar{background:#172554;color:#bfdbfe}}
 #dialect-settings label{font-size:.9rem;color:var(--muted)}
 #dialect-share{vertical-align:middle}

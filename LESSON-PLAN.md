@@ -69,7 +69,7 @@ Rule of thumb: drill to *acquire* a performance for today, mix and space to
   (tú/usted, ustedes; no vosotros). Terminology, gently: *Catalan*
   (*català*) is a separate language, not a kind of Spanish, and is not
   taught here. On top of the base, set a **focus country** (Ecuador /
-  Chile / Argentina / none) and a **mixture ratio**: e.g. focus Chile at
+  Peru / Chile / Argentina / none) and a **mixture ratio**: e.g. focus Chile at
   25% means most reps drill the proper form that also works in Chile
   (*el autobús*) and about a quarter drill the Chile-specific form
   (*la micro*), with the other always shown for contrast. Regional
@@ -80,8 +80,8 @@ Rule of thumb: drill to *acquire* a performance for today, mix and space to
   standard-only (variants shown for recognition, not drilled), or
   regional-leaning. Every regional card knows its standard equivalent
   (*la palta* → *el aguacate*), and general cards carry variants where
-  they exist (*el boleto* → EC/CL/AR *el pasaje*). Address follows the
-  focus: usted-safe default in Ecuador, tú/usted in Chile (Chilean
+  they exist (*el boleto* → EC/PE/CL/AR *el pasaje*). Address follows the
+  focus: usted-safe default in Ecuador, tú/usted in Peru and Chile (Chilean
   voseo recognition-only), vos as the Argentina informal layer over
   standard tú (*tenés* beside *tienes* in grammar tables, ◆ Argentina
   chip). Slang register notes still apply — some forms are
