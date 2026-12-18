@@ -12,18 +12,19 @@ import { ACTIVITY_CATEGORIES } from "../itinerary.js";
 // animals/sports/architecture/mountaineering are new (Dec 17, 2026).
 const TOPICS = ["colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "body", "bones", "vehicles"];
+  "body", "bones", "vehicles", "directions", "geometry"];
 const byCat = (cat) => DECK.filter((c) => c.category === cat);
 
 test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
-  const sizes = { colors: 30, counting: 35, weather: 31, dates: 33,
-    animals: 57, sports: 30, architecture: 31, mountaineering: 69,
-    body: 41, bones: 33, vehicles: 34, food: 33 };
+  const sizes = { colors: 30, counting: 38, weather: 47, dates: 36,
+    animals: 60, sports: 33, architecture: 31, mountaineering: 71,
+    body: 44, bones: 36, vehicles: 37, directions: 38, geometry: 41,
+    food: 36 };
   for (const cat of [...TOPICS, "food"]) {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 806);
+  assert.equal(DECK.length, 945);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -49,6 +50,8 @@ const VERBS = {
   sports: ["ganar", "perder", "correr", "nadar", "esquiar", "entrenar"],
   architecture: ["construir", "diseñar", "restaurar"],
   mountaineering: ["escalar", "asegurar", "rapelar", "encordarse"],
+  directions: ["doblar", "seguir", "acercarse", "alejarse", "orientarse"],
+  geometry: ["medir", "dibujar", "cortar", "formar"],
 };
 test("audit: every general category has nouns and >=3 common verbs", () => {
   for (const [cat, verbs] of Object.entries(VERBS)) {
@@ -145,7 +148,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v21/);
+  assert.match(sw, /spanish-app-v22/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -260,5 +263,71 @@ test("cussing/idioms are proficiency domains with calibrator coverage", () => {
     const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
     assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   }
-  assert.equal(CALIBRATOR_LENGTH, 27);
+  assert.equal(CALIBRATOR_LENGTH, 29);
+});
+
+// Dec 17, 2026 adjective audit: every general category carries common
+// nouns, verbs, AND at least three explicit adjectives (water / to wet /
+// wet is the model word family). Supplements were appended, never
+// swapped in, so existing card ids/progress are untouched.
+const ADJECTIVES = {
+  travel: ["listo", "ocupado", "libre"],
+  mountain: ["empinado", "nevado", "rocoso"],
+  medical: ["grave", "leve", "hinchado"],
+  altitude: ["alto", "aclimatado", "mareado"],
+  transport: ["cancelado", "directo", "puntual", "lleno"],
+  lodging: ["tranquilo", "ruidoso", "limpio", "cómodo", "vacío"],
+  food: ["picante", "dulce", "salado"],
+  colors: ["rojo", "azul", "claro", "oscuro", "brillante"],
+  counting: ["primero", "segundo", "par", "impar", "doble"],
+  weather: ["despejado", "húmedo", "seco", "mojado", "caliente", "frío",
+            "templado", "fresco", "helado", "congelado"],
+  dates: ["próximo", "pasado", "diario"],
+  animals: ["salvaje", "manso", "peligroso"],
+  sports: ["rápido", "fuerte", "lesionado"],
+  architecture: ["colonial", "antiguo", "moderno"],
+  mountaineering: ["angosto", "calentita", "técnico", "expuesto"],
+  body: ["derecho", "izquierdo", "dolorido"],
+  bones: ["roto", "duro", "flexible"],
+  vehicles: ["nuevo", "viejo", "eléctrico"],
+  directions: ["superior", "inferior", "central", "lateral"],
+  geometry: ["redondo", "triangular", "plano", "liso", "áspero", "suave",
+             "blando", "puntiagudo", "afilado", "grueso", "delgado",
+             "estrecho", "profundo", "hueco"],
+};
+test("audit: every general category has >=3 explicit adjectives", () => {
+  for (const [cat, adjs] of Object.entries(ADJECTIVES)) {
+    const es = byCat(cat).map((c) => c.es);
+    for (const a of adjs) assert.ok(es.includes(a), `${cat} missing adjective ${a}`);
+  }
+  // The model family: noun + verb + adjective.
+  assert.ok(byCat("food").some((c) => c.es === "el agua"), "el agua (noun)");
+  assert.ok(byCat("weather").some((c) => c.es === "mojar"), "mojar (verb)");
+  assert.ok(byCat("weather").some((c) => c.es === "mojado"), "mojado (adjective)");
+});
+
+test("directions/geometry cover position, compass, shape, texture cores", () => {
+  const es = (cat) => byCat(cat).map((c) => c.es);
+  for (const w of ["el norte", "el sur", "el este", "el oeste",
+                   "la izquierda", "la derecha", "la brújula", "arriba",
+                   "abajo", "encima de", "debajo de", "delante de",
+                   "detrás de", "al lado de", "entre", "dentro de",
+                   "fuera de", "hacia", "doblar", "orientarse"])
+    assert.ok(es("directions").includes(w), `directions missing ${w}`);
+  for (const w of ["la forma", "la textura", "el círculo", "el triángulo",
+                   "el cuadrado", "el rectángulo", "la línea", "la curva",
+                   "el ángulo", "el cubo", "la esfera", "el cono",
+                   "la pirámide", "redondo", "plano", "liso", "áspero",
+                   "medir", "dibujar"])
+    assert.ok(es("geometry").includes(w), `geometry missing ${w}`);
+  // Weather temperature expansion: adjectives, nouns, and verbs.
+  for (const w of ["caliente", "frío", "templado", "fresco", "helado",
+                   "congelado", "el termómetro", "la sensación térmica",
+                   "calentar", "enfriar", "congelarse", "derretirse",
+                   "mojar", "sudar", "tiritar"])
+    assert.ok(es("weather").includes(w), `weather missing ${w}`);
+  // New sets ride matching lessons.
+  assert.ok(ACTIVITY_CATEGORIES.hike.includes("directions"));
+  assert.ok(ACTIVITY_CATEGORIES.city.includes("directions"));
+  assert.ok(ACTIVITY_CATEGORIES.city.includes("geometry"));
 });

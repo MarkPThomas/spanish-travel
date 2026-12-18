@@ -15,7 +15,7 @@
  */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
-// Domains: the 21 vocab categories (travel…vehicles, slang,
+// Domains: the 23 vocab categories (travel…geometry, slang,
 // cussing, idioms) + grammar +
 // listening + speaking. Each domain holds a 0–100 score.
 //
@@ -40,7 +40,7 @@ export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
   "food", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "body", "bones", "vehicles",
+  "body", "bones", "vehicles", "directions", "geometry",
   "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
@@ -316,6 +316,14 @@ export const CALIBRATOR_BANK = [
   item("vehicles", 2, "type", "Say in Spanish: the train", "el tren"),
   item("vehicles", 3, "type", "Say in Spanish: the cable car", "el teleferico"),
   item("vehicles", 4, "type", "Say in Spanish: drive slowly on the mountain road", "maneja despacio en la carretera de montana"),
+  item("directions", 1, "type", "Say in Spanish: north", "el norte"),
+  item("directions", 2, "type", "Say in Spanish: to the left", "a la izquierda"),
+  item("directions", 3, "type", "Say in Spanish: behind the rock", "detras de la roca"),
+  item("directions", 4, "type", "Say in Spanish: the compass points north", "la brujula apunta al norte"),
+  item("geometry", 1, "type", "Say in Spanish: the circle", "el circulo"),
+  item("geometry", 2, "type", "Say in Spanish: round", "redondo"),
+  item("geometry", 3, "type", "Say in Spanish: smooth ice", "hielo liso"),
+  item("geometry", 4, "type", "Say in Spanish: the volcano is a perfect cone", "el volcan es un cono perfecto"),
   item("slang", 1, "type", "In Ecuador, 'chévere' means… (one English word)", "great"),
   item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
   item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
@@ -341,13 +349,14 @@ export const CALIBRATOR_BANK = [
   item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
 ];
-export const CALIBRATOR_LENGTH = 27;
+export const CALIBRATOR_LENGTH = 29;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "body", "bones", "vehicles", "slang", "cussing", "idioms"];
+  "body", "bones", "vehicles", "directions", "geometry",
+  "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
 export function startCalibrator() {
