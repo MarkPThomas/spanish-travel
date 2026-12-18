@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { IG_AUTHORS, IG_POSTS, analyzePassage, analyzeToken, fold }
+import { IG_AUTHORS, IG_POSTS, analyzePassage, analyzeToken, fold,
+  tooltipAbove }
   from "../read.js";
 import { buildSession } from "../learn.js";
 import { DECK } from "../deck.js";
@@ -98,6 +99,33 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v17 precaches read.js", 
   assert.match(app, /from "\.\/ocr\.js"/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /safe\(renderIgPosts\);/);
-  assert.match(sw, /spanish-app-v36/);
+  assert.match(sw, /spanish-app-v37/);
   assert.ok(sw.includes('"read.js"'));
+});
+
+test("word detail is a tooltip always above the word, no scroll-away", () => {
+  const view = { width: 390, scrollX: 0, scrollY: 600 };
+  const tip = { width: 340, height: 180 };
+  // Mid-passage word: box sits above it, arrow centered on the word.
+  const mid = tooltipAbove({ left: 170, top: 400, width: 50, height: 24 },
+    tip, view);
+  assert.equal(mid.top + tip.height, 400 + 600 - 10, "box bottom above word");
+  assert.equal(mid.scrollDeltaY, 0);
+  assert.equal(mid.left + mid.arrowX, 195, "arrow points at word center");
+  // Word at the left edge: box clamps in, arrow still points at it.
+  const edge = tooltipAbove({ left: 4, top: 400, width: 40, height: 24 },
+    tip, view);
+  assert.equal(edge.left, 8);
+  assert.equal(edge.left + edge.arrowX, 24);
+  // Word near viewport top: never flips below — small scroll makes room.
+  const top = tooltipAbove({ left: 170, top: 60, width: 50, height: 24 },
+    tip, view);
+  assert.ok(top.scrollDeltaY < 0, "scrolls up just enough");
+  assert.equal(top.top + tip.height, 60 + 600 - 10, "still above the word");
+  const html = read("index.html"), app = read("app.js"), css = read("styles.css");
+  assert.match(html, /id="read-detail" class="read-detail" role="dialog"/);
+  assert.doesNotMatch(app, /read-detail"\)\.scrollIntoView/);
+  assert.match(app, /tooltipAbove\(btn\.getBoundingClientRect\(\)/);
+  assert.match(css, /\.read-detail\{position:absolute/);
+  assert.match(css, /\.read-detail::after/);
 });

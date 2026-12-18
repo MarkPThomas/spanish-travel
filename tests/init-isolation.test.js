@@ -36,6 +36,14 @@ class El {
 test("init populates word + choices even when grammar select is empty", async () => {
   const els = {};
   for (const m of html.matchAll(/id="([^"]+)"/g)) els[m[1]] = new El(m[1]);
+  // Mixed shell: v36 app.js against a cached shell without the dial /
+  // badge elements (Mark, Dec 18: "No words, dial not interactive").
+  // renderCard must still populate the word and choices.
+  for (const id of ["difficulty-dial", "difficulty-needle",
+    "future-difficulty-needle", "difficulty-label",
+    "next-difficulty-preview", "card-category", "card-country",
+    "card-format", "card-area", "card-mode", "card-support"])
+    delete els[id];
   // Deliberately leave #grammar-verb value "" — the mixed-shell state
   // that made renderGrammar throw "unknown verb" before startSession.
   const conf = ["1", "2", "3"].map((c) => { const e = new El(); e.dataset.conf = c; return e; });

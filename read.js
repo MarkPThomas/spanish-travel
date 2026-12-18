@@ -457,3 +457,34 @@ export function analyzePassage(text) {
   if (cursor < src.length) segments.push({ text: src.slice(cursor) });
   return segments;
 }
+
+/** Tooltip placement for a tapped passage word: always above the word
+ *  (never below it, so the text after the word stays visible and the
+ *  page never scrolls down to a detail card). Horizontally centered on
+ *  the word, clamped inside the viewport; the arrow keeps pointing at
+ *  the word even when the box is clamped. Coordinates are document
+ *  (page) coordinates for an absolutely-positioned tooltip, so it
+ *  scrolls with the passage. If the word is too close to the top of
+ *  the viewport for the box to fit above it, scrollDeltaY is the small
+ *  upward scroll that makes room instead of flipping below.
+ *  @param {{left:number,top:number,width:number,height:number}} token
+ *    token rect in viewport coordinates
+ *  @param {{width:number,height:number}} tip tooltip size
+ *  @param {{width:number,scrollX:number,scrollY:number}} view
+ *  @returns {{left:number,top:number,arrowX:number,scrollDeltaY:number}} */
+export function tooltipAbove(token, tip, view, gap = 10, margin = 8) {
+  const centerX = token.left + token.width / 2;
+  const maxLeft = Math.max(margin, view.width - tip.width - margin);
+  const left = Math.min(Math.max(centerX - tip.width / 2, margin), maxLeft);
+  const arrowX = Math.min(Math.max(centerX - left, 16),
+    Math.max(16, tip.width - 16));
+  const topViewport = token.top - gap - tip.height;
+  const scrollDeltaY = topViewport < margin ? topViewport - margin : 0;
+  return {
+    left: left + view.scrollX,
+    // After scrolling by scrollDeltaY the word moves down by that much,
+    // so in document coordinates the box top is unchanged.
+    top: topViewport + view.scrollY,
+    arrowX, scrollDeltaY,
+  };
+}

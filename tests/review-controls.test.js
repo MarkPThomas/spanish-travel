@@ -38,7 +38,7 @@ test("flashcard submission is dynamic-scored, no self-grade interruption", () =>
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v36/);
+  assert.match(sw, /spanish-app-v37/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
@@ -94,7 +94,7 @@ test("difficulty indicator dial is visible on the flashcard", () => {
   assert.match(css, /\.difficulty-dial\{flex:0 0 138px/);
   assert.match(css, /#difficulty-needle\{stroke:#000[^}]*transition:transform/);
   assert.match(css, /#future-difficulty-needle\{stroke:#2563eb[^}]*transition:transform/);
-  assert.match(sw, /spanish-app-v36/);
+  assert.match(sw, /spanish-app-v37/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -139,7 +139,7 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
   // Page scrolls once to the card top on each swap instead.
   assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v36/);
+  assert.match(sw, /spanish-app-v37/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -160,5 +160,5 @@ test("word and choices are first and visible in the challenge", () => {
   assert.match(app, /\$\("#btn-mic"\)\.hidden = mode\.response !== "speak";/);
   assert.match(app, /\$\("#card-es"\)\.textContent =/);
   assert.match(css, /#select-options:not\(\[hidden\]\)\{display:flex\}/);
-  assert.match(sw, /spanish-app-v36/);
+  assert.match(sw, /spanish-app-v37/);
 });

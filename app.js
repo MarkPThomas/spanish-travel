@@ -10,7 +10,8 @@ import { buildOppositesRound, buildOppositesHardRound, answerOpposite,
   nextOpposite, oppositesHardScore } from "./opposites.js";
 import { buildFillBlankRound, answerFillBlank, nextFillBlank,
   fillBlankScore } from "./fillblank.js";
-import { IG_AUTHORS, IG_POSTS, analyzePassage } from "./read.js";
+import { IG_AUTHORS, IG_POSTS, analyzePassage, tooltipAbove }
+  from "./read.js";
 import { ocrImage, imageFromTransfer, takeSharedScreenshot, warmOcrEngine,
   ocrEngineReady, savePendingOcr, loadPendingOcr, clearPendingOcr,
   ocrResumeDecision } from "./ocr.js";
@@ -42,6 +43,7 @@ import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
 const ALL_CARDS = [...DECK, ...GRAMMAR_CARDS];
 const byId = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
 const $ = (s) => document.querySelector(s);
+const setText = (s, v) => { const el = $(s); if (el) el.textContent = v; };
 let progress = {};
 let profile = emptyProfile();
 let session = [];
@@ -150,8 +152,8 @@ async function updateSettings(patch) {
   const hearing = areaScores(profile).hearing;
   for (const entry of session)
     entry.ttsRate = rateForCard(settings, hearing, entry.stage);
-  if (current) $("#card-area").textContent =
-    `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`;
+  if (current) setText("#card-area",
+    `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`);
 }
 document.querySelectorAll(".tts-rate").forEach((btn) =>
   btn.addEventListener("click", async () => {
@@ -265,16 +267,16 @@ function syncNextDifficultyControls() {
       `${SESSION_MODE_LABELS[adjusted.recall]} / ` +
       `${SESSION_MODE_LABELS[adjusted.response]}`
     : `Current ${currentTotal} of 8, no next question`);
-  $("#difficulty-label").textContent = next
+  setText("#difficulty-label", next
     ? `Current ${currentTotal}/8 · Next ${nextTotal}/8`
-    : `Current ${currentTotal}/8 · Next —`;
-  $("#next-difficulty-preview").textContent = !next
+    : `Current ${currentTotal}/8 · Next —`);
+  setText("#next-difficulty-preview", !next
     ? "No next question in this session."
     : `${snapped === 0 ? "Same mode"
         : snapped > 0 ? `Harder +${snapped}` : `Easier ${snapped}`} · next ` +
       `${nextTotal}/8 · ${SESSION_MODE_LABELS[adjusted.delivery]} / ` +
       `${SESSION_MODE_LABELS[adjusted.recall]} / ` +
-      `${SESSION_MODE_LABELS[adjusted.response]}`;
+      `${SESSION_MODE_LABELS[adjusted.response]}`);
 }
 {
   const dial = $("#difficulty-dial");
@@ -290,7 +292,7 @@ function syncNextDifficultyControls() {
     if (!nextEntry()) return;
     difficultyDrag = { pointerId: e.pointerId, startX: e.clientX,
       startPending: pendingNextDifficulty };
-    dial.setPointerCapture?.(e.pointerId);
+    try { dial.setPointerCapture?.(e.pointerId); } catch {}
     dial.classList.add("dragging");
     e.preventDefault();
   });
@@ -382,24 +384,34 @@ function renderCard() {
   $("#hint-text").textContent = "";
   $("#btn-hint").disabled = false;
   $("#attempt").value = "";
-  $("#card-category").textContent = card.category;
-  $("#card-country").textContent = current.dialect?.target === "regional"
+  // Word first, unconditionally: secondary badge/dial UI (which a
+  // stale/mixed shell may lack) must never blank the challenge.
+  setText("#card-es", mode.delivery === "listening" ? "🎧"
+    : card.kind === "grammar" ? card.prompt
+    : mode.recall === "aided" ? promptCard.es : card.en);
+  setText("#card-prompt-label", card.kind === "grammar"
+    ? `Conjugate${mode.delivery === "reading" ? `: ${card.prompt}` : ""}`
+    : mode.recall === "aided" ? "What does this mean?"
+    : "How do you say this in Spanish?");
+  setText("#card-category", card.category);
+  setText("#card-country", current.dialect?.target === "regional"
     ? `◆ ${FOCUS_LABELS[settings.dialect.focusCountry]} form`
-    : "Standard form";
-  $("#card-format").textContent =
-    `${SESSION_MODE_LABELS[mode.delivery]} → ${SESSION_MODE_LABELS[mode.response]}`;
-  $("#card-area").textContent =
-    `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`;
-  $("#card-mode").textContent = difficultyText(breakdown);
+    : "Standard form");
+  setText("#card-format",
+    `${SESSION_MODE_LABELS[mode.delivery]} → ${SESSION_MODE_LABELS[mode.response]}`);
+  setText("#card-area",
+    `${current.stage} word · 🔊 ${rateLabel(settings.ttsRate)}`);
+  setText("#card-mode", difficultyText(breakdown));
   // Dual-needle dial: full black needle = this question (word stage +
   // delivery + recall + response, 1-8); blue needle = next question.
-  $("#difficulty-needle").setAttribute("transform",
+  $("#difficulty-needle")?.setAttribute("transform",
     `rotate(${difficultyAngle(breakdown.total)} 50 48)`);
-  $("#difficulty-dial").title =
+  const dialEl = $("#difficulty-dial");
+  if (dialEl) dialEl.title =
     `Current: ${difficultyText(breakdown)}. Drag left/right for next.`;
   syncNextDifficultyControls();
-  $("#card-support").textContent = SESSION_MODE_LABELS[mode.recall]
-    + (current.stretch ? " · ⭐ mature stretch" : "");
+  setText("#card-support", SESSION_MODE_LABELS[mode.recall]
+    + (current.stretch ? " · ⭐ mature stretch" : ""));
   // Exactly one answer surface: options, typed entry, or speaking —
   // never entry alongside visible options.
   const optsEl = $("#select-options");
@@ -1029,7 +1041,8 @@ function renderReadOutput() {
   const out = $("#read-output");
   out.innerHTML = readSegments.map((seg, i) => seg.token
     ? `<button type="button" class="read-token token-${seg.token.kind}` +
-      `${i === readSelected ? " selected" : ""}" data-read-token="${i}">` +
+      `${i === readSelected ? " selected" : ""}" data-read-token="${i}"` +
+      ` aria-haspopup="dialog" aria-expanded="${i === readSelected}">` +
       `${esc(seg.text)}</button>`
     : esc(seg.text)).join("");
 }
@@ -1085,12 +1098,44 @@ function openReadDetail(i) {
   if (!lines.length) lines.push("Say it aloud in the sentence.");
   $("#read-detail-body").innerHTML =
     lines.map((l) => `<p>${l}</p>`).join("");
-  $("#read-detail").hidden = false;
-  $("#read-detail").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const detail = $("#read-detail");
+  detail.hidden = false;
+  positionReadTooltip();
 }
+// Detail as a tooltip anchored above the tapped word: no scrolling
+// down away from the word, and the text after it stays visible.
+function positionReadTooltip() {
+  const detail = $("#read-detail");
+  const btn = document.querySelector(
+    `[data-read-token="${readSelected}"]`);
+  if (detail.hidden || !btn) return;
+  const place = () => tooltipAbove(btn.getBoundingClientRect(),
+    { width: detail.offsetWidth, height: detail.offsetHeight },
+    { width: innerWidth, scrollX, scrollY });
+  let pos = place();
+  if (pos.scrollDeltaY) { scrollBy(0, pos.scrollDeltaY); pos = place(); }
+  detail.style.left = pos.left + "px";
+  detail.style.top = pos.top + "px";
+  detail.style.setProperty("--arrow-x", pos.arrowX + "px");
+}
+function closeReadDetail() {
+  $("#read-detail").hidden = true; readSelected = null; renderReadOutput();
+}
+addEventListener("resize", positionReadTooltip);
+addEventListener("click", (e) => {
+  if (!$("#read-detail").hidden &&
+      !e.target.closest("#read-detail,[data-read-token]"))
+    closeReadDetail();
+});
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#read-detail").hidden) closeReadDetail();
+});
 $("#read-output").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-read-token]");
-  if (btn) openReadDetail(Number(btn.dataset.readToken));
+  if (!btn) return;
+  const i = Number(btn.dataset.readToken);
+  if (i === readSelected && !$("#read-detail").hidden) closeReadDetail();
+  else openReadDetail(i);
 });
 $("#btn-read-analyze").addEventListener("click", analyzeReadText);
 $("#btn-read-clear").addEventListener("click", () => {
@@ -1107,9 +1152,7 @@ $("#btn-read-say").addEventListener("click", () => {
   const seg = readSegments[readSelected];
   if (seg) speak(seg.text, ttsLocale(settings.dialect), settings.ttsRate);
 });
-$("#btn-read-close").addEventListener("click", () => {
-  $("#read-detail").hidden = true; readSelected = null; renderReadOutput();
-});
+$("#btn-read-close").addEventListener("click", closeReadDetail);
 $("#btn-read-example").addEventListener("click", () => {
   $("#read-text").value =
     "Que no nos falten las ganas de subir. La cumbre está despejada y " +
@@ -1396,9 +1439,9 @@ $("#file-import").addEventListener("change", async (e) => {
   // word and choices, so the session starts no matter what.
   const safe = (fn) => { try { fn(); } catch { /* secondary UI only */ } };
   safe(syncRateControls); safe(syncDialectControls); safe(syncSessionModeControls); safe(setNet);
+  startSession();
   safe(renderBrowse); safe(renderGrammar); safe(renderPassage);
   safe(renderIgPosts); safe(newMatchRound);
-  startSession();
   // Restore where he was (a reload must not reset home to Review),
   // restore any OCR'd/pasted Read text, then resume an interrupted
   // OCR job if one was stashed before the reset.

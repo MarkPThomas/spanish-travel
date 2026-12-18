@@ -132,8 +132,22 @@ nav{flex-wrap:wrap}
 .read-token.token-phrase,.read-token.token-adjective{color:#15803d;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .read-token.token-function{color:#7e22ce;font-style:italic}
 .read-token.selected{outline:2px solid var(--accent);outline-offset:1px}
-.read-detail{text-align:left;margin:12px 0}
-.read-detail h3{margin:0 0 6px}
+/* Word detail: tooltip above the tapped word (positioned in app.js via
+   tooltipAbove), arrow pointing down at the word. Compact so adjacent
+   passage text stays visible; long details scroll inside the tooltip. */
+.read-detail{position:absolute;z-index:50;width:min(340px,calc(100vw - 16px));
+ text-align:left;margin:0;
+ padding:12px 14px;background:var(--card);border:1px solid var(--line);
+ border-radius:12px;box-shadow:0 10px 28px rgb(0 0 0/.28);font-size:.95rem}
+.read-detail::after{content:"";position:absolute;left:var(--arrow-x,50%);
+ bottom:-7px;width:12px;height:12px;background:var(--card);
+ border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+ transform:translateX(-50%) rotate(45deg)}
+.read-detail h3{margin:0 0 6px;font-size:1.1rem}
+.read-detail p{margin:6px 0}
+.read-detail .row{justify-content:flex-start;margin:8px 0 0}
+.read-detail .row button{min-height:38px;padding:6px 12px}
+#read-detail-body{max-height:min(38vh,340px);overflow:auto}
 .ig-author{margin:16px 0 8px}
 .ig-post{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .ig-post .meta{font-size:.85rem;color:var(--muted)}
@@ -176,7 +190,7 @@ nav{flex-wrap:wrap}
 .difficulty-dial:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .difficulty-dial.dragging{cursor:grabbing}
 .difficulty-dial.no-next{cursor:default}
-.difficulty-dial svg{display:block;width:130px;height:76px;margin:0 auto}
+.difficulty-dial svg{display:block;width:130px;height:76px;margin:0 auto;pointer-events:none}
 .dial-seg{fill:none;stroke-width:9;stroke-linecap:butt}
 .dial-1{stroke:#22c55e}.dial-2{stroke:#eab308}
 .dial-3{stroke:#f97316}.dial-4{stroke:#dc2626}
