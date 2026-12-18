@@ -1974,8 +1974,9 @@ $("#file-import").addEventListener("change", async (e) => {
         if (btn) btn.addEventListener("click", async () => {
           btn.textContent = "Checking…";
           await check();
-          // Network-first shell: a reload now gets the newest
-          // deployed index/app (or the cached shell if offline).
+          // Cache-first shell: if a new SW was found it precaches,
+          // activates, and controllerchange reloads into it; this
+          // reload covers the already-current case.
           setTimeout(() => location.reload(), 600);
         });
       }).catch(() => {});

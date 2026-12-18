@@ -129,5 +129,5 @@ test("verb activity UI wiring: gate, matrix, drag/drop, speak, persistence", () 
   assert.match(app, /submitVerbTense\(currentVerbState\(\), currentVerb\(\), verbActivity\.tense\)/);
   assert.match(app, /safe\(renderVerbActivity\)/);
   assert.match(sw, /verb-activity\.js/);
-  assert.match(sw, /spanish-app-v55/);
+  assert.match(sw, /spanish-app-v56/);
 });

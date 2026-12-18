@@ -18,9 +18,13 @@ function idb() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") return reject(new Error("no-indexeddb"));
     const req = indexedDB.open(DB_NAME, 1);
+    // Never let a blocked/stalled IDB open hang init on a blank card:
+    // time out and fall through to localStorage/memory.
+    const timer = setTimeout(() => reject(new Error("indexeddb-timeout")), 1500);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => { clearTimeout(timer); resolve(req.result); };
+    req.onerror = () => { clearTimeout(timer); reject(req.error); };
+    req.onblocked = () => { clearTimeout(timer); reject(new Error("indexeddb-blocked")); };
   });
 }
 /** @param {string} [key] @returns {Promise<any>} */

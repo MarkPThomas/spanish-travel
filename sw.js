@@ -1,7 +1,13 @@
-// Offline-first: precache the app shell; network-first at runtime so a
-// refresh always gets the latest preview, cache is the offline fallback.
-// (Cache-first stranded the altitude app on stale shells, Dec 17 2026.)
-const CACHE = "spanish-app-v55";
+// Offline-first: precache the app shell in a versioned cache and serve
+// it cache-first, so load is instant on slow/absent signal. Updates
+// arrive via the SW lifecycle: app.js registers with
+// updateViaCache:"none", checks on load/focus/visibility, and reloads
+// once on controllerchange — a new version precaches (reload) under its
+// own cache name, activates, and the page reloads into it. Network-first
+// (v41-v55) revalidated ~25 assets / 665KB on every load with no
+// timeout, which on plane Wi-Fi stalled blank and looked broken
+// (Dec 18 2026).
+const CACHE = "spanish-app-v56";
 const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
   "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "ocr.js", "session-mode.js", "verb-activity.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
@@ -77,14 +83,19 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
+  // Cache-first within this version's precache (ignoreSearch so
+  // /?preview=1&v=NN navigations hit the precached index). A miss
+  // (first install, unprecached file) goes to network and is stored.
   e.respondWith(
-    fetch(e.request, { cache: "no-cache" }).then((res) => {
-      if (res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-      }
-      return res;
-    }).catch(() => caches.match(e.request)
-      .then((hit) => hit || caches.match("index.html")))
+    caches.match(e.request, { ignoreSearch: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(e.request).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match("index.html"));
+    })
   );
 });
