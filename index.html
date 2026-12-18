@@ -159,13 +159,20 @@
   </section>
 
   <section id="view-match" hidden>
-    <h2>Match the strips</h2>
-    <p class="muted">Drag each Spanish strip onto its English match — or
+    <h2 id="match-title">Match the strips</h2>
+    <p id="match-instructions" class="muted">Drag each Spanish strip onto its English match — or
     tap a Spanish strip, then tap its translation. Aided recall: all the
     answers are in front of you, so this doesn't change your review
     intervals.</p>
     <div class="row">
-      <label>Vocab set
+      <label>Mode
+        <select id="match-mode" aria-label="Match mode">
+          <option value="translation">Translation match</option>
+          <option value="opposites-pairs">Opposites — pairs</option>
+          <option value="opposites-hard">Opposites — hard (type it)</option>
+        </select>
+      </label>
+      <label id="match-category-label">Vocab set
         <select id="match-category" aria-label="Match vocab set">
           <option value="">All vocab</option>
         </select>
@@ -185,6 +192,20 @@
       <div id="match-en" class="match-col" aria-label="English strips"></div>
     </div>
     <p id="match-done" role="status" hidden></p>
+    <div id="opposites-hard" hidden>
+      <p class="muted">What is the opposite in Spanish?</p>
+      <p><strong id="opposites-prompt"></strong>
+        <span id="opposites-prompt-en" class="muted"></span>
+        <button id="btn-opposites-listen" type="button" aria-label="Listen to the prompt">🔊</button></p>
+      <div class="row">
+        <input id="opposites-answer" type="text" autocomplete="off"
+          autocapitalize="none" placeholder="Type the opposite…"
+          aria-label="Type the Spanish opposite">
+        <button id="btn-opposites-submit" class="primary">Submit answer</button>
+        <button id="btn-opposites-next" hidden>Next</button>
+      </div>
+      <p id="opposites-feedback" role="status"></p>
+    </div>
   </section>
 
   <section id="view-browse" hidden>

@@ -6,6 +6,8 @@ import { MIDNIGHT_PASSAGE, PASSAGE_SEGMENTS, analysisById,
   paradigmRows } from "./passage.js";
 import { buildRound, createMatchState, attemptMatch, matchScore }
   from "./match.js";
+import { buildOppositesRound, buildOppositesHardRound, answerOpposite,
+  nextOpposite, oppositesHardScore } from "./opposites.js";
 import { IG_AUTHORS, IG_POSTS, analyzePassage } from "./read.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
@@ -455,12 +457,75 @@ for (const c of CATEGORIES.filter((c) => !["slang", "cussing", "idioms"].include
   matchCategory.insertAdjacentHTML("beforeend",
     `<option value="${c}">${c}</option>`);
 let matchState = null;
+let oppositesHardState = null;
+const matchMode = () => $("#match-mode").value;
 function newMatchRound() {
-  matchState = createMatchState(buildRound(DECK, {
-    category: matchCategory.value,
-    size: Number($("#match-size").value),
-  }));
-  renderMatch();
+  const mode = matchMode(), size = Number($("#match-size").value);
+  $("#match-category-label").hidden = mode !== "translation";
+  $("#match-board").hidden = mode === "opposites-hard";
+  $("#opposites-hard").hidden = mode !== "opposites-hard";
+  $("#match-done").hidden = true;
+  if (mode === "translation") {
+    $("#match-title").textContent = "Match the strips";
+    $("#match-instructions").textContent =
+      "Drag each Spanish strip onto its English match — or tap a Spanish " +
+      "strip, then tap its translation. Aided recall: all the answers are " +
+      "in front of you, so this doesn't change your review intervals.";
+    matchState = createMatchState(buildRound(DECK, {
+      category: matchCategory.value, size }));
+    renderMatch();
+  } else if (mode === "opposites-pairs") {
+    $("#match-title").textContent = "Opposites — pairs";
+    $("#match-instructions").textContent =
+      "Drag each Spanish strip onto its opposite — or tap a strip, then " +
+      "tap its opposite. Aided recall: every answer is in front of you.";
+    matchState = createMatchState(buildOppositesRound({ size }));
+    renderMatch();
+  } else {
+    $("#match-title").textContent = "Opposites — hard";
+    $("#match-instructions").textContent =
+      "No strips to choose from: recall the opposite in Spanish and type it.";
+    oppositesHardState = buildOppositesHardRound({ size });
+    renderOppositesHard();
+  }
+}
+function renderOppositesHard() {
+  const q = oppositesHardState.questions[oppositesHardState.index];
+  $("#match-score").textContent = oppositesHardScore(oppositesHardState);
+  const input = $("#opposites-answer"), submit = $("#btn-opposites-submit"),
+    next = $("#btn-opposites-next"), feedback = $("#opposites-feedback");
+  if (!q) {
+    $("#opposites-prompt").textContent = "Round done";
+    $("#opposites-prompt-en").textContent = "";
+    input.hidden = submit.hidden = next.hidden = true;
+    feedback.textContent = oppositesHardState.correct ===
+      oppositesHardState.questions.length
+      ? "✅ Perfect round — every opposite recalled. New round?"
+      : `✅ Round done: ${oppositesHardScore(oppositesHardState)}. New round?`;
+    return;
+  }
+  $("#opposites-prompt").textContent = q.prompt;
+  $("#opposites-prompt-en").textContent = `(${q.promptEn})`;
+  input.hidden = false; input.value = ""; input.disabled = false;
+  submit.hidden = false; submit.disabled = false; next.hidden = true;
+  feedback.textContent = "";
+  input.focus();
+}
+function submitOpposite() {
+  if (!oppositesHardState || oppositesHardState.locked) return;
+  const { correct, question: q } = answerOpposite(
+    oppositesHardState, $("#opposites-answer").value);
+  $("#match-score").textContent = oppositesHardScore(oppositesHardState);
+  $("#opposites-feedback").textContent = correct
+    ? `✅ ${q.prompt} ↔ ${q.answer} (${q.promptEn} ↔ ${q.answerEn})`
+    : `❌ ${q.prompt} ↔ ${q.answer} (${q.promptEn} ↔ ${q.answerEn})`;
+  $("#opposites-answer").disabled = true;
+  $("#btn-opposites-submit").hidden = true;
+  const next = $("#btn-opposites-next");
+  next.hidden = false;
+  next.textContent = oppositesHardState.index >=
+    oppositesHardState.questions.length - 1 ? "Finish" : "Next";
+  next.focus();
 }
 function renderMatch() {
   const strip = (p, lang) => {
@@ -481,7 +546,7 @@ function renderMatch() {
   done.hidden = !finished;
   if (finished)
     done.textContent = matchState.mistakes === 0
-      ? "✅ Perfect round — every strip matched first try. New round?"
+      ? "✅ Perfect round — every pair matched first try. New round?"
       : `✅ Round done with ${matchState.mistakes} ` +
         `mistake${matchState.mistakes === 1 ? "" : "s"}. New round?`;
   wireMatchStrips();
@@ -549,6 +614,18 @@ function wireMatchStrips() {
     }));
 }
 $("#btn-match-new").addEventListener("click", newMatchRound);
+$("#match-mode").addEventListener("change", newMatchRound);
+$("#btn-opposites-submit").addEventListener("click", submitOpposite);
+$("#opposites-answer").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") submitOpposite();
+});
+$("#btn-opposites-next").addEventListener("click", () => {
+  nextOpposite(oppositesHardState); renderOppositesHard();
+});
+$("#btn-opposites-listen").addEventListener("click", () => {
+  const q = oppositesHardState?.questions[oppositesHardState.index];
+  if (q) speak(q.prompt, ttsLocale(settings.dialect), currentRate());
+});
 matchCategory.addEventListener("change", newMatchRound);
 $("#match-size").addEventListener("change", newMatchRound);
 

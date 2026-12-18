@@ -102,6 +102,8 @@ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
 @keyframes strip-shake{20%{transform:translateX(-5px)}45%{transform:translateX(5px)}
  70%{transform:translateX(-3px)}90%{transform:translateX(2px)}}
 #match-done{font-weight:600}
+#opposites-prompt{font-size:1.6rem}
+#opposites-feedback{font-weight:600;min-height:1.4em}
 @media (prefers-color-scheme:dark){
  .strip{color:#e8ebe9;border-color:#4a524c;background:
   linear-gradient(90deg,transparent 15px,#8a4a4a 15px,#8a4a4a 16px,transparent 16px),

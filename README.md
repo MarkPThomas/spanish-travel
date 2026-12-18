@@ -56,8 +56,10 @@ young cards, generation-first typed attempt checked on reveal, confidence tap
 before reveal with calibration tracking, per-card elaboration note with
 rotating relate-it prompts, failed cards re-queued later in the session,
 session-end reflection + calibration summary, dialect focus + mixture ratio (standard Castilian base, regional variants as ◆ country-tagged chips with tap/hover usage notes, drill targeting by share; browse country filter separate), grammar reference
-tables, Match tab (index-card strips: drag/tap-tap Spanish onto English,
-aided recall, no SRS change), decayed domain+area proficiency profile + placement calibrator, itinerary
+tables, Match tab (index-card strips: drag/tap-tap Spanish onto English;
+Opposites pairs mode — Spanish strip onto its Spanish opposite — and
+hard mode — type the opposite of a shown Spanish word; aided/pure
+recall, no SRS change), decayed domain+area proficiency profile + placement calibrator, itinerary
 trip lessons, 🔊 TTS, 🎤 mic pronunciation check, progress stats,
 deck browse/search, export/import JSON (progress + profile + settings).
 
