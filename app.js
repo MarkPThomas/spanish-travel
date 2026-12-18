@@ -241,8 +241,11 @@ function renderCard() {
     : current.dialect?.chips?.length
       ? `Standard form · ${current.dialect.chips.map((c) => `${c.countryLabel}: ${c.form}`).join(" · ")}`
       : "";
+  $("#challenge").hidden = false;
   $("#answer").hidden = true;
   $("#btn-reveal").hidden = false;
+  $("#grade-actions").hidden = true;
+  $("#card-body").scrollTop = 0;
   $("#mic-result").textContent = recognitionAvailable()
     ? "" : "🎤 Speech recognition isn't available in this browser — listen and repeat aloud instead.";
   $("#btn-mic").disabled = !recognitionAvailable();
@@ -355,7 +358,11 @@ $("#btn-reveal").addEventListener("click", () => {
   $("#elaboration-prompt").textContent =
     "Relate it: " + elaborationPrompt(progress[card.id]);
   $("#elaboration").value = progress[card.id]?.note || "";
-  $("#answer").hidden = false; $("#btn-reveal").hidden = true;
+  $("#challenge").hidden = true;
+  $("#answer").hidden = false;
+  $("#btn-reveal").hidden = true;
+  $("#grade-actions").hidden = false;
+  $("#card-body").scrollTop = 0;
 });
 $("#btn-tts").addEventListener("click", () => current && speakPrompt(settings.ttsRate));
 $("#btn-mic").addEventListener("click", async () => {

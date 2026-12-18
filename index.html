@@ -85,7 +85,9 @@
     text to lean on); a hint moves a rep back toward aided recall and
     earns a little less interval.</p>
     <p id="queue-info" class="muted"></p>
-    <article id="card" class="card">
+    <article id="card" class="card review-frame" aria-label="Flashcard">
+      <div id="card-body" class="review-frame-body">
+      <div id="challenge">
       <p><span id="card-category" class="badge"></span> <span id="card-country" class="badge"></span> <span id="card-format" class="badge"></span> <span id="card-area" class="badge"></span> <span id="card-mode" class="badge"></span> <span id="card-support" class="badge"></span></p>
       <p id="card-prompt-label" class="muted"></p>
       <p id="card-es" class="es"></p>
@@ -116,7 +118,7 @@
         <button data-conf="2">Fairly sure</button>
         <button data-conf="3">Certain</button>
       </div>
-      <button id="btn-reveal" class="primary">Submit answer</button>
+      </div>
       <div id="answer" hidden>
         <p id="attempt-feedback" role="status"></p>
         <p id="card-answer-es" class="es"></p>
@@ -130,12 +132,18 @@
           <textarea id="elaboration" rows="2"
             placeholder="Your association / own sentence (saved with this card)"></textarea>
         </label>
-        <p class="muted">How did you do? Tap one to continue.</p>
-        <div class="grades">
-          <button data-grade="again">Again</button>
-          <button data-grade="hard">Hard</button>
-          <button data-grade="good">Good</button>
-          <button data-grade="easy">Easy</button>
+      </div>
+      </div>
+      <div class="review-frame-actions">
+        <button id="btn-reveal" class="primary">Submit answer</button>
+        <div id="grade-actions" hidden>
+          <p class="muted">How did you do? Tap one to continue.</p>
+          <div class="grades">
+            <button data-grade="again">Again</button>
+            <button data-grade="hard">Hard</button>
+            <button data-grade="good">Good</button>
+            <button data-grade="easy">Easy</button>
+          </div>
         </div>
       </div>
     </article>

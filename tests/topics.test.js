@@ -140,7 +140,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v16/);
+  assert.match(sw, /spanish-app-v17/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {

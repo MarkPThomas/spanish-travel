@@ -137,3 +137,23 @@ nav{flex-wrap:wrap}
  .read-token.token-verb{color:#fca5a5}.read-token.token-noun{color:#93c5fd}
  .read-token.token-phrase,.read-token.token-adjective{color:#86efac}.read-token.token-function{color:#d8b4fe}
  .ig-vocab span{background:#243028}}
+
+/* Flashcard frame: the card stays put while its interior swaps from
+   challenge to result to the next challenge. Submit/grades live in the
+   frame footer, always visible; only long interior content scrolls. */
+[hidden]{display:none!important}
+.review-frame{position:sticky;top:8px;z-index:2;height:min(84dvh,820px);
+ min-height:min(560px,84dvh);display:flex;flex-direction:column;
+ overflow:hidden;padding:0}
+.review-frame-body{flex:1;min-height:0;overflow-y:auto;
+ overscroll-behavior:contain;scrollbar-gutter:stable;padding:24px}
+.review-frame-actions{flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+ border-top:1px solid var(--line);background:var(--card)}
+.review-frame-actions #btn-reveal{margin-top:0}
+#grade-actions p{margin:0}
+#grade-actions .grades{margin-top:8px}
+@media (max-width:640px){
+ .review-frame-body{padding:16px}
+ .review-frame .es{font-size:clamp(1.65rem,8vw,2rem)}
+ .review-frame .row{margin:8px 0}
+}

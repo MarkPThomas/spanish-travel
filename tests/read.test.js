@@ -83,7 +83,7 @@ test("flashcard category mode: session stays in the chosen category", () => {
     "empty category stays mixed");
 });
 
-test("UI wiring: category picker, Read tab OCR + IG, SW v16 precaches read.js", () => {
+test("UI wiring: category picker, Read tab OCR + IG, SW v17 precaches read.js", () => {
   const html = read("index.html"), app = read("app.js"), sw = read("sw.js");
   for (const id of ["review-category", "btn-new-session", "view-read",
     "ocr-file", "ocr-preview", "ocr-status", "read-text",
@@ -98,6 +98,6 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v16 precaches read.js", 
   assert.match(app, /TextDetector/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /renderIgPosts\(\);/);
-  assert.match(sw, /spanish-app-v16/);
+  assert.match(sw, /spanish-app-v17/);
   assert.ok(sw.includes('"read.js"'));
 });
