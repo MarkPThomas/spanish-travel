@@ -119,9 +119,10 @@ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
 /* Speech-speed segmented buttons + chosen flashcard option. */
 .tts-speed{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
 .tts-rate{padding:8px 10px;min-height:40px}
-.tts-rate.active,#select-options button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
-#select-options button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.tts-rate.active,#select-options button.active,#verb-vocab-choices button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+#select-options button[aria-pressed="true"],#verb-vocab-choices button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
 #select-options button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#verb-vocab-choices button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 
 /* Read tab: OCR submit, interactive passage tokens, IG sample posts. */
 nav{flex-wrap:wrap}

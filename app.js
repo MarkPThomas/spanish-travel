@@ -1163,6 +1163,8 @@ try {
     byVerb: saved.byVerb || {} };
 } catch {}
 let selectedVerbChip = null;
+let selectedVerbVocabChoice = null;
+let lastVerbVocabTap = null;
 const currentVerb = () => verbPoolList[verbActivity.index];
 function currentVerbState() {
   const verb = currentVerb();
@@ -1191,7 +1193,8 @@ function renderVerbActivity() {
   const choices = $("#verb-vocab-choices");
   choices.innerHTML = vocabChoices(verb, verbPoolList).map((choice) =>
     `<button type="button" data-vocab-choice="${choice.replace(/"/g, "&quot;")}"
-      aria-pressed="${state.vocab.attempt === choice}">${choice}</button>`)
+      class="${choice === selectedVerbVocabChoice ? "active" : ""}"
+      aria-pressed="${choice === selectedVerbVocabChoice}">${choice}</button>`)
     .join("");
   $("#verb-vocab-attempt").value =
     vocabChoices(verb, verbPoolList).includes(state.vocab.attempt)
@@ -1285,18 +1288,50 @@ function renderVerbMatrix() {
         : "Type each form; accents count.");
 }
 function checkVerbVocab(attempt) {
+  if (!String(attempt || "").trim()) {
+    setText("#verb-vocab-feedback",
+      "Tap a meaning to select it, then submit — or double-tap it.");
+    return;
+  }
   const verb = currentVerb();
   const state = currentVerbState();
+  selectedVerbVocabChoice =
+    vocabChoices(verb, verbPoolList).includes(attempt) ? attempt : null;
+  lastVerbVocabTap = null;
   answerVocab(state, verb, attempt);
   persistVerbActivity();
   renderVerbActivity();
 }
+// Same selection as the other vocab: a single tap only selects the
+// meaning; Submit answer checks it. Double-tapping/clicking the same
+// choice within 500 ms submits it directly. A different choice, or a
+// slower repeat tap, only changes/keeps the selection — no try counted.
 $("#verb-vocab-choices")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-vocab-choice]");
-  if (btn) checkVerbVocab(btn.dataset.vocabChoice);
+  if (!btn) return;
+  const now = Date.now();
+  const submit = isDoubleTap(lastVerbVocabTap, btn.dataset.vocabChoice, now);
+  selectedVerbVocabChoice = btn.dataset.vocabChoice;
+  lastVerbVocabTap = submit ? null
+    : { option: btn.dataset.vocabChoice, at: now };
+  $("#verb-vocab-attempt").value = "";
+  document.querySelectorAll("[data-vocab-choice]").forEach((x) => {
+    x.classList.toggle("active", x === btn);
+    x.setAttribute("aria-pressed", String(x === btn));
+  });
+  if (submit) checkVerbVocab(btn.dataset.vocabChoice);
+});
+$("#verb-vocab-attempt")?.addEventListener("input", (e) => {
+  if (!e.target.value) return;
+  selectedVerbVocabChoice = null; lastVerbVocabTap = null;
+  document.querySelectorAll("[data-vocab-choice]").forEach((x) => {
+    x.classList.remove("active");
+    x.setAttribute("aria-pressed", "false");
+  });
 });
 $("#verb-vocab-check")?.addEventListener("click", () =>
-  checkVerbVocab($("#verb-vocab-attempt").value));
+  checkVerbVocab($("#verb-vocab-attempt").value.trim()
+    ? $("#verb-vocab-attempt").value : selectedVerbVocabChoice));
 $("#verb-vocab-attempt")?.addEventListener("keydown", (e) => {
   if (e.key === "Enter") checkVerbVocab(e.target.value);
 });
@@ -1304,12 +1339,14 @@ $("#verb-vocab-say")?.addEventListener("click", () =>
   speak(currentVerb().es, ttsLocale(settings.dialect), settings.ttsRate));
 $("#verb-prev")?.addEventListener("click", () => {
   verbActivity.index = Math.max(0, verbActivity.index - 1);
-  selectedVerbChip = null; renderVerbActivity();
+  selectedVerbChip = null; selectedVerbVocabChoice = null;
+  lastVerbVocabTap = null; renderVerbActivity();
 });
 $("#verb-next")?.addEventListener("click", () => {
   verbActivity.index = Math.min(verbPoolList.length - 1,
     verbActivity.index + 1);
-  selectedVerbChip = null; renderVerbActivity();
+  selectedVerbChip = null; selectedVerbVocabChoice = null;
+  lastVerbVocabTap = null; renderVerbActivity();
 });
 $("#verb-tense-tabs")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-verb-tense]");

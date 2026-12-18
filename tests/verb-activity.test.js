@@ -7,6 +7,7 @@ import { VERB_TENSES, VERB_MODES, VERB_MATRIX, VERB_PERSON_HINTS,
   answerVocab, setVerbAnswer, submitVerbTense, verbTenseProgress }
   from "../verb-activity.js";
 import { DECK } from "../deck.js";
+import { isDoubleTap } from "../learn.js";
 
 const read = (name) =>
   readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
@@ -129,5 +130,31 @@ test("verb activity UI wiring: gate, matrix, drag/drop, speak, persistence", () 
   assert.match(app, /submitVerbTense\(currentVerbState\(\), currentVerb\(\), verbActivity\.tense\)/);
   assert.match(app, /safe\(renderVerbActivity\)/);
   assert.match(sw, /verb-activity\.js/);
-  assert.match(sw, /spanish-app-v56/);
+  assert.match(sw, /spanish-app-v57/);
+});
+
+test("verb definition: single tap selects, submit or double-tap checks", () => {
+  // Same fast path as flashcards/fill-blank: same choice within 500 ms.
+  assert.equal(isDoubleTap({ option: "to speak", at: 1000 },
+    "to speak", 1500), true);
+  assert.equal(isDoubleTap({ option: "to speak", at: 1000 },
+    "to speak", 1501), false); // slow repeat only keeps selection
+  assert.equal(isDoubleTap({ option: "to speak", at: 1000 },
+    "to eat", 1100), false); // different choice only changes selection
+  // Single tap selects/highlights and counts no try: the click handler
+  // checks only on double-tap, never unconditionally.
+  assert.match(app, /isDoubleTap\(lastVerbVocabTap, btn\.dataset\.vocabChoice, now\)/);
+  assert.match(app, /selectedVerbVocabChoice = btn\.dataset\.vocabChoice/);
+  assert.match(app, /if \(submit\) checkVerbVocab\(btn\.dataset\.vocabChoice\)/);
+  assert.doesNotMatch(app,
+    /if \(btn\) checkVerbVocab\(btn\.dataset\.vocabChoice\);/);
+  // Submit answer checks the selected choice (typed meaning wins when
+  // present; typing clears the selection, selecting clears the typing).
+  assert.match(html, />Submit answer<\/button>/);
+  assert.match(html, /Tap the answer; double-tap to submit/);
+  assert.match(app, /selectedVerbVocabChoice\)\);/);
+  assert.match(app, /class="\$\{choice === selectedVerbVocabChoice \? "active"/);
+  const css = read("styles.css");
+  assert.match(css, /#verb-vocab-choices button\.active/);
+  assert.match(css, /#verb-vocab-choices button\{touch-action:manipulation/);
 });
