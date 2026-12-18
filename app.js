@@ -181,11 +181,12 @@ function nextCard() {
 function renderCard() {
   const { card, format } = current;
   const promptCard = current.promptCard || card;
-  confidence = null; hintsUsed = 0;
+  confidence = 3; hintsUsed = 0;
   $("#hint-text").textContent = "";
   $("#btn-hint").disabled = false;
-  document.querySelectorAll("[data-conf]").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll("[data-conf]").forEach((b) => b.classList.toggle("active", b.dataset.conf === "3"));
   $("#attempt").value = "";
+  document.querySelector(".card-options summary").textContent = "Options · confidence: Certain";
   $("#card-category").textContent = card.category;
   $("#card-country").textContent = current.dialect?.target === "regional"
     ? `◆ ${FOCUS_LABELS[settings.dialect.focusCountry]} form`
@@ -245,7 +246,7 @@ function renderCard() {
   $("#answer").hidden = true;
   $("#btn-reveal").hidden = false;
   $("#grade-actions").hidden = true;
-  $("#card-body").scrollTop = 0;
+  $("#card").scrollIntoView({ block: "start" });
   $("#mic-result").textContent = recognitionAvailable()
     ? "" : "🎤 Speech recognition isn't available in this browser — listen and repeat aloud instead.";
   $("#btn-mic").disabled = !recognitionAvailable();
@@ -290,6 +291,8 @@ document.querySelectorAll("[data-conf]").forEach((btn) =>
     confidence = Number(btn.dataset.conf);
     document.querySelectorAll("[data-conf]").forEach((b) =>
       b.classList.toggle("active", b === btn));
+    document.querySelector(".card-options summary").textContent =
+      `Options · confidence: ${btn.textContent}`;
   }));
 $("#attempt").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !$("#btn-reveal").hidden) {
@@ -362,7 +365,7 @@ $("#btn-reveal").addEventListener("click", () => {
   $("#answer").hidden = false;
   $("#btn-reveal").hidden = true;
   $("#grade-actions").hidden = false;
-  $("#card-body").scrollTop = 0;
+  $("#card").scrollIntoView({ block: "start" });
 });
 $("#btn-tts").addEventListener("click", () => current && speakPrompt(settings.ttsRate));
 $("#btn-mic").addEventListener("click", async () => {

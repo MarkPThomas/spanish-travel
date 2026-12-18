@@ -34,7 +34,7 @@ test("flashcard answer submission is explicit for chosen or typed answers", () =
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v17/);
+  assert.match(sw, /spanish-app-v18/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -56,26 +56,28 @@ test("native phone shell: footer clearance, exact rate buttons, submit", () => {
   assert.match(review, /How did you do\? Tap one to continue\./);
 });
 
-test("flashcard is a static frame; only its interior swaps/scrolls", () => {
-  assert.match(html, /<article id="card" class="card review-frame"/);
-  assert.match(html, /<div id="card-body" class="review-frame-body">/);
-  assert.match(html, /<div id="challenge">/);
-  assert.match(html, /<div class="review-frame-actions">/);
-  assert.match(html, /<div id="grade-actions" hidden>/);
-  const challenge = html.indexOf('id="challenge"');
-  const answer = html.indexOf('id="answer"');
-  const actions = html.indexOf('class="review-frame-actions"');
-  const submit = html.indexOf('id="btn-reveal"');
-  const grades = html.indexOf('id="grade-actions"');
-  assert.ok(challenge < answer && answer < actions);
-  assert.ok(actions < submit && submit < grades);
-  assert.match(css, /\.review-frame\{position:sticky;top:8px;z-index:2;height:min\(84dvh,820px\)/);
-  assert.match(css, /display:flex;flex-direction:column;\s+overflow:hidden;padding:0/);
-  assert.match(css, /\.review-frame-body\{flex:1;min-height:0;overflow-y:auto;/);
-  assert.match(css, /overscroll-behavior:contain/);
-  assert.match(css, /\.review-frame-actions\{flex:none;/);
-  assert.match(css, /\[hidden\]\{display:none!important\}/);
-  assert.match(app, /\$\("#challenge"\)\.hidden = false;\s+\$\("#answer"\)\.hidden = true;\s+\$\("#btn-reveal"\)\.hidden = false;\s+\$\("#grade-actions"\)\.hidden = true;\s+\$\("#card-body"\)\.scrollTop = 0;/);
-  assert.match(app, /\$\("#challenge"\)\.hidden = true;\s+\$\("#answer"\)\.hidden = false;\s+\$\("#btn-reveal"\)\.hidden = true;\s+\$\("#grade-actions"\)\.hidden = false;\s+\$\("#card-body"\)\.scrollTop = 0;/);
-  assert.equal((app.match(/\$\("#card-body"\)\.scrollTop = 0;/g) || []).length, 2);
+test("flashcard has no nested scroll: constants/secondary collapse", () => {
+  // Session-constant setup is one closed fold above the card.
+  assert.match(html, /<details class="session-settings">\s+<summary>Session settings<\/summary>/);
+  assert.ok(html.indexOf('class="session-settings"') < html.indexOf('id="review-category"'));
+  assert.ok(html.indexOf('id="dialect-settings"') < html.indexOf('id="queue-info"'));
+  assert.ok(html.indexOf('class="tts-speed"') < html.indexOf('id="queue-info"'));
+  // Per-card essentials visible; badges/options/answer extras expandable.
+  assert.match(html, /<article id="card" class="card review-card"/);
+  assert.match(html, /<details class="card-details"><summary>Card details<\/summary>/);
+  assert.match(html, /<details class="card-options"><summary>Options · confidence: Certain<\/summary>/);
+  assert.match(html, /<details class="answer-details"><summary>Example, variants & note<\/summary>/);
+  assert.ok(html.indexOf('id="card-en"') < html.indexOf('class="answer-details"'));
+  assert.ok(html.indexOf('id="card-example"') > html.indexOf('class="answer-details"'));
+  // Certain is the definite default, known or not.
+  assert.match(html, /<button data-conf="3" class="active">Certain<\/button>/);
+  assert.match(app, /confidence = 3; hintsUsed = 0;/);
+  // No frame, fixed height, sticky card, or inner scroll anywhere.
+  assert.doesNotMatch(html + css + app, /review-frame|card-body/);
+  assert.doesNotMatch(css, /\.review-card\{[^}]*overflow/);
+  assert.doesNotMatch(css, /\.review-card\{[^}]*(position:sticky|height:)/);
+  assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
+  // Page scrolls once to the card top on each swap instead.
+  assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
+  assert.match(sw, /spanish-app-v18/);
 });

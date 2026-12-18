@@ -25,6 +25,8 @@
 
 <main>
   <section id="view-review">
+    <details class="session-settings">
+      <summary>Session settings</summary>
     <div class="row">
       <label>Flashcards
         <select id="review-category" aria-label="Flashcard category">
@@ -84,57 +86,58 @@
     they're due as stretch reps, mostly pure generation (no options, no
     text to lean on); a hint moves a rep back toward aided recall and
     earns a little less interval.</p>
-    <p id="queue-info" class="muted"></p>
-    <article id="card" class="card review-frame" aria-label="Flashcard">
-      <div id="card-body" class="review-frame-body">
+    </details>
+    <p id="queue-info" class="muted queue-info"></p>
+    <article id="card" class="card review-card" aria-label="Flashcard">
       <div id="challenge">
-      <p><span id="card-category" class="badge"></span> <span id="card-country" class="badge"></span> <span id="card-format" class="badge"></span> <span id="card-area" class="badge"></span> <span id="card-mode" class="badge"></span> <span id="card-support" class="badge"></span></p>
+      <details class="card-details"><summary>Card details</summary><p><span id="card-category" class="badge"></span> <span id="card-country" class="badge"></span> <span id="card-format" class="badge"></span> <span id="card-area" class="badge"></span> <span id="card-mode" class="badge"></span> <span id="card-support" class="badge"></span></p></details>
       <p id="card-prompt-label" class="muted"></p>
       <p id="card-es" class="es"></p>
       <p id="card-dialect" class="muted"></p>
       <p id="card-pron" class="muted"></p>
-      <div class="row">
+      <div id="select-options" class="row" hidden></div>
+      <div class="row card-tools">
         <button id="btn-tts">🔊 Listen</button>
         <button id="btn-mic">🎤 Say it</button>
+        <button id="btn-hint">💡 Hint</button>
       </div>
       <p id="mic-result" role="status"></p>
-      <div id="select-options" class="row" hidden></div>
-      <div class="row">
-        <button id="btn-hint">💡 Hint</button>
-        <span id="hint-text" class="muted" role="status"></span>
+      <p id="hint-text" class="muted" role="status"></p>
+      <label class="attempt">Your answer — choose above or type it, then submit
+        <input id="attempt" type="text" autocomplete="off" autocapitalize="off"
+               placeholder="Your attempt (saying it aloud counts too)">
+      </label>
+      <details class="card-options"><summary>Options · confidence: Certain</summary>
+      <div class="row" id="confidence" aria-label="How confident are you?">
+        <span class="muted">Confidence:</span>
+        <button data-conf="1">Guessing</button>
+        <button data-conf="2">Fairly sure</button>
+        <button data-conf="3" class="active">Certain</button>
       </div>
       <div class="row">
         <span class="muted">Mode:</span>
         <button id="btn-easier">⬇ Easier</button>
         <button id="btn-harder">⬆ Harder</button>
       </div>
-      <label class="attempt">Your answer — choose above or type it, then submit
-        <input id="attempt" type="text" autocomplete="off" autocapitalize="off"
-               placeholder="Your attempt (saying it aloud counts too)">
-      </label>
-      <div class="row" id="confidence" aria-label="How confident are you?">
-        <span class="muted">Confidence:</span>
-        <button data-conf="1">Guessing</button>
-        <button data-conf="2">Fairly sure</button>
-        <button data-conf="3">Certain</button>
-      </div>
+      </details>
       </div>
       <div id="answer" hidden>
         <p id="attempt-feedback" role="status"></p>
         <p id="card-answer-es" class="es"></p>
+        <p id="card-en" class="en"></p>
+        <details class="answer-details"><summary>Example, variants & note</summary>
         <p id="card-standard" class="muted"></p>
         <div id="variant-chips" class="variant-chips"></div>
         <p id="variant-note" class="note" role="status"></p>
-        <p id="card-en" class="en"></p>
         <p id="card-example" class="muted"></p>
         <p id="card-note" class="note"></p>
         <label class="attempt"><span id="elaboration-prompt"></span>
           <textarea id="elaboration" rows="2"
             placeholder="Your association / own sentence (saved with this card)"></textarea>
         </label>
+        </details>
       </div>
-      </div>
-      <div class="review-frame-actions">
+      <div class="review-actions">
         <button id="btn-reveal" class="primary">Submit answer</button>
         <div id="grade-actions" hidden>
           <p class="muted">How did you do? Tap one to continue.</p>
