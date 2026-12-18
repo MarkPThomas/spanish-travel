@@ -72,6 +72,71 @@ test("drill-down: known verb, deck verb form, noun gender, function word", () =>
   assert.equal(fold("¿Dónde está el niño?"), "donde esta el niño");
 });
 
+test("tooltip definitions restored for inflected OCR forms", () => {
+  // Plural/gendered/participle/conjugated surfaces resolve to their
+  // lemma's definition instead of ending-only grammar with no meaning.
+  const cases = [
+    ["montañas", "noun", "the mountain"],
+    ["grietas", "noun", "the crevasse"],
+    ["maletas", "noun", "the suitcase"],
+    ["vientos", "noun", "the wind"],
+    ["despejada", "adjective", "clear (sky)"],
+    ["hermosos", "adjective", "beautiful"],
+    ["salvajes", "adjective", "wild"],
+    ["reales", "adjective", "real / royal"],
+    ["fuertes", "adjective", "strong"],
+    ["facturadas", "adjective", "to check luggage"],
+    ["cubiertas", "adjective", "covered"],
+    ["falten", "verb", "to be missing / to lack"],
+    ["esperando", "verb", "to wait / to hope"],
+    ["necesito", "verb", "to need"],
+    ["hospeda", "verb", "to stay / to lodge"],
+    ["noche", "noun", "night"],
+    ["cumbre", "noun", "the summit"],
+    ["tengo", "verb", "to have"],
+    ["está", "verb", "to be (state/place)"],
+    ["están", "verb", "to be (state/place)"],
+  ];
+  for (const [word, kind, definition] of cases) {
+    const token = analyzeToken(word);
+    assert.equal(token.kind, kind, word);
+    assert.equal(token.definition, definition, word);
+  }
+  // Every token in the sample OCR passages carries a definition.
+  for (const text of [
+    "Que no nos falten las ganas de subir. La cumbre está despejada " +
+      "y el glaciar tiene grietas, pero la cordada llega al " +
+      "campamento base antes del atardecer.",
+    "Los glaciares ecuatoriales son hermosos, salvajes y reales. " +
+      "Se experimentan, no solo se ven.",
+    "¿Me está esperando el conductor? Necesito ir al hotel donde " +
+      "se hospeda Serhiy. Tengo dos maletas facturadas.",
+    "Las montañas están cubiertas de nieve y los vientos son " +
+      "fuertes durante la noche.",
+  ]) {
+    const tokens = analyzePassage(text).filter((s) => s.token);
+    assert.ok(tokens.length > 5, text);
+    assert.deepEqual(tokens.filter((s) => !s.token.definition)
+      .map((s) => s.text), [], text);
+  }
+  // Accents decide function vs verb; se ven is ver, bare ven is venir.
+  assert.equal(analyzeToken("se").kind, "function");
+  assert.match(analyzeToken("se").definition, /reflexive/);
+  assert.equal(analyzeToken("sé").definition, "to know (facts)");
+  assert.equal(analyzeToken("esta").kind, "function");
+  assert.equal(analyzeToken("este").kind, "function");
+  assert.equal(analyzeToken("este", "el").definition, "east");
+  assert.equal(analyzeToken("ven", "se").definition, "to see");
+  assert.equal(analyzeToken("ven").definition, "to come");
+  assert.match(analyzeToken("nos").definition, /us\/to us/);
+  assert.match(analyzeToken("la").definition, /article/);
+  // Tooltip leads with the definition, not buried grammar/category.
+  const app = read("app.js");
+  assert.match(app, /<strong>Definition:<\/strong>/);
+  assert.ok(app.indexOf("Definition:</strong>") <
+    app.indexOf("Category: ${esc(c.category)}"));
+});
+
 test("flashcard category mode: session stays in the chosen category", () => {
   const all = [...DECK, ...GRAMMAR_CARDS];
   for (const category of ["colors", "mountaineering", "cussing", "grammar"]) {
@@ -99,7 +164,7 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v17 precaches read.js", 
   assert.match(app, /from "\.\/ocr\.js"/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /safe\(renderIgPosts\);/);
-  assert.match(sw, /spanish-app-v47/);
+  assert.match(sw, /spanish-app-v48/);
   assert.ok(sw.includes('"read.js"'));
 });
 

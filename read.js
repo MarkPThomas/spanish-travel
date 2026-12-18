@@ -258,6 +258,65 @@ const FUNCTION_WORDS = {
   hay: "verb form — there is/are (haber)",
 };
 
+// Common words outside the deck whose definitions the tooltip still
+// owes the reader (folded lemma -> [definition, kind]). Deck cards win
+// when both exist; conjugated/inflected forms reach these lemmas via
+// lemmaCandidates below, so OCR text does not go definitionless just
+// because a word is plural, gendered, a participle, or conjugated.
+const COMMON_DEFINITIONS = {
+  faltar: ["to be missing / to lack", "verb"],
+  esperar: ["to wait / to hope", "verb"],
+  necesitar: ["to need", "verb"],
+  hospedarse: ["to stay / to lodge", "verb"],
+  ver: ["to see", "verb"], decir: ["to say / to tell", "verb"],
+  hacer: ["to do / to make", "verb"], saber: ["to know (facts)", "verb"],
+  conocer: ["to know / to meet", "verb"], venir: ["to come", "verb"],
+  dar: ["to give", "verb"], poner: ["to put / to place", "verb"],
+  seguir: ["to follow / to continue", "verb"],
+  encontrar: ["to find", "verb"], llamar: ["to call", "verb"],
+  pensar: ["to think", "verb"], sentir: ["to feel", "verb"],
+  mirar: ["to look at", "verb"], dejar: ["to leave / to let", "verb"],
+  tomar: ["to take / to drink", "verb"], trabajar: ["to work", "verb"],
+  escribir: ["to write", "verb"], leer: ["to read", "verb"],
+  abrir: ["to open", "verb"], cerrar: ["to close", "verb"],
+  empezar: ["to begin", "verb"], ayudar: ["to help", "verb"],
+  buscar: ["to look for", "verb"], llevar: ["to carry / to wear", "verb"],
+  traer: ["to bring", "verb"], quedar: ["to remain / to stay", "verb"],
+  pasar: ["to pass / to happen", "verb"], volver: ["to return", "verb"],
+  crear: ["to create", "verb"], cubrir: ["to cover", "verb"],
+  cubierto: ["covered", "adjective"],
+  hermoso: ["beautiful", "adjective"], real: ["real / royal", "adjective"],
+  noche: ["night", "noun"], dia: ["day", "noun"],
+  vez: ["time / occasion", "noun"], cosa: ["thing", "noun"],
+  gente: ["people", "noun"], vida: ["life", "noun"],
+  mundo: ["world", "noun"], parte: ["part", "noun"],
+  lugar: ["place", "noun"], momento: ["moment", "noun"],
+  historia: ["story / history", "noun"], nombre: ["name", "noun"],
+  casa: ["house / home", "noun"], luz: ["light", "noun"],
+  sol: ["sun", "noun"], luna: ["moon", "noun"],
+  cielo: ["sky / heaven", "noun"], tierra: ["earth / land", "noun"],
+  fuego: ["fire", "noun"], aire: ["air", "noun"],
+  fuerza: ["strength / force", "noun"], "sueño": ["sleep / dream", "noun"],
+  silencio: ["silence", "noun"], mirada: ["look / gaze", "noun"],
+  recuerdo: ["memory / souvenir", "noun"], paso: ["step / pass", "noun"],
+  temporada: ["season", "noun"], orgullo: ["pride", "noun"],
+  pasion: ["passion", "noun"], dicha: ["happiness / fortune", "noun"],
+  encuentro: ["meeting / encounter", "noun"],
+  promesa: ["promise", "noun"], emocion: ["emotion", "noun"],
+};
+// Irregular forms whose lemma no ending rule recovers (folded form ->
+// lemma). "ven" is handled in analyzeToken: se ven = are seen (ver),
+// bare ven = come (venir). Accented sé (saber) is matched exactly so
+// unaccented se stays the reflexive pronoun.
+const COMMON_FORMS = {
+  veo: "ver", ves: "ver", ve: "ver", vemos: "ver",
+  digo: "decir", dices: "decir", dice: "decir", decimos: "decir",
+  dicen: "decir", hago: "hacer", haces: "hacer", hace: "hacer",
+  hacemos: "hacer", hacen: "hacer", sabes: "saber", sabe: "saber",
+  sabemos: "saber", saben: "saber", vengo: "venir", vienes: "venir",
+  viene: "venir", venimos: "venir", vienen: "venir",
+};
+
 // Deck phrase index: folded surface -> card. Longest phrase wins at
 // tokenize time, so "campamento base" beats "campamento".
 function cleanSurfaces(card) {
@@ -278,11 +337,87 @@ function cleanSurfaces(card) {
   return [...out];
 }
 const DECK_INDEX = new Map();
-for (const card of DECK)
+for (const card of DECK) {
   for (const surface of cleanSurfaces(card))
     if (!DECK_INDEX.has(surface)) DECK_INDEX.set(surface, card);
+  // Verb-phrase cards (facturar el equipaje) also answer to their
+  // infinitive alone, so facturadas can find its definition.
+  const first = fold(card.es).split(" ")[0];
+  if (/(ar|er|ir)$/.test(first) && !DECK_INDEX.has(first))
+    DECK_INDEX.set(first, card);
+}
 const MAX_PHRASE_WORDS = Math.max(
   ...[...DECK_INDEX.keys()].map((s) => s.split(" ").length));
+
+// Lemma candidates for an inflected surface, most exact first:
+// singular/gender variants before verb derivations, so montañas finds
+// la montaña (not a phantom verb) and despejada finds despejado.
+// Candidates only count when they land on a deck card or a common
+// definition — the derivation itself never invents a meaning.
+/** @param {string} key folded single word @returns {string[]} */
+function lemmaCandidates(key) {
+  const out = [];
+  const add = (w) => { if (w && w.length >= 2 && !out.includes(w)) out.push(w); };
+  const addVariants = (w) => {
+    add(w);
+    if (/ces$/.test(w)) add(w.slice(0, -3) + "z");
+    if (/es$/.test(w)) add(w.slice(0, -2));
+    if (/s$/.test(w)) add(w.slice(0, -1));
+    for (const base of [...out]) {
+      if (/as$/.test(base)) { add(base.slice(0, -2) + "o"); add(base.slice(0, -1)); }
+      else if (/os$/.test(base)) { add(base.slice(0, -2) + "o"); add(base.slice(0, -2) + "a"); }
+      else if (/a$/.test(base)) add(base.slice(0, -1) + "o");
+      else if (/o$/.test(base)) add(base.slice(0, -1) + "a");
+    }
+  };
+  addVariants(key);
+  // Participles and gerunds back to adjective lemma / infinitive.
+  for (const base of [key, ...out]) {
+    const participle = base.match(/^(.*)(ado|ada|ados|adas|ido|ida|idos|idas)$/);
+    if (participle) {
+      const [, stem, ending] = participle;
+      if (ending.startsWith("a")) { add(stem + "ado"); add(stem + "ar"); }
+      else { add(stem + "ido"); add(stem + "er"); add(stem + "ir"); }
+    }
+    if (/ando$/.test(base)) add(base.slice(0, -4) + "ar");
+    if (/iendo$/.test(base)) {
+      add(base.slice(0, -5) + "er"); add(base.slice(0, -5) + "ir");
+    }
+  }
+  // Regular conjugation endings back to infinitives (present,
+  // preterite, imperfect, subjunctive), reflexive -se included.
+  const endings = [
+    [/amos$/, ["ar"]], [/emos$/, ["er"]], [/imos$/, ["ir"]],
+    [/aban$|abas$|aba$/, ["ar"]], [/ian$|ias$|ia$/, ["er", "ir"]],
+    [/aron$/, ["ar"]], [/ieron$/, ["er", "ir"]],
+    [/aste$/, ["ar"]], [/iste$/, ["er", "ir"]],
+    [/as$/, ["ar"]], [/es$/, ["er", "ir", "ar"]],
+    [/a$/, ["ar"]], [/e$/, ["er", "ir", "ar"]],
+    [/an$/, ["ar"]], [/en$/, ["er", "ir", "ar"]],
+    [/o$/, ["ar", "er", "ir"]], [/i$/, ["er", "ir"]],
+  ];
+  for (const [re, infinitives] of endings) {
+    const m = key.match(re);
+    if (!m) continue;
+    const stem = key.slice(0, key.length - m[0].length);
+    if (stem.length < 2) continue;
+    for (const inf of infinitives) { add(stem + inf); add(stem + inf + "se"); }
+  }
+  return out;
+}
+
+/** Deck/common lookup for an inflected word: first candidate that
+ *  lands on a card or a common definition wins.
+ *  @param {string} key @returns {{lemma: string, card: any,
+ *    common: [string, string]|null}|null} */
+function lookupLemma(key) {
+  for (const candidate of lemmaCandidates(key)) {
+    const card = DECK_INDEX.get(candidate) || null;
+    const common = COMMON_DEFINITIONS[candidate] || null;
+    if (card || common) return { lemma: candidate, card, common };
+  }
+  return null;
+}
 
 // Known verb forms from the grammar paradigms: folded form -> analyses.
 const VERB_FORMS = new Map();
@@ -384,36 +519,92 @@ function genderNumber(word, prevWord) {
  *  @param {{proper?: boolean}} [opts] */
 export function analyzeToken(surface, prevWord = "", opts = {}) {
   const key = fold(surface);
-  const card = DECK_INDEX.get(key) || null;
-  const verbForms = VERB_FORMS.get(key) || [];
+  const lower = surface.toLowerCase();
+  // Inflected forms (plurals, gendered adjectives, participles,
+  // conjugations) resolve to their lemma's card/definition instead of
+  // falling through to ending-only analysis with no meaning.
+  const irregularLemma = lower === "sé" ? "saber"
+    : key === "ven" ? (fold(prevWord) === "se" ? "ver" : "venir")
+    : COMMON_FORMS[key] || null;
+  const exactCard = DECK_INDEX.get(key) || null;
+  const exactFunction = FUNCTION_WORDS[lower] || null;
+  const lemmaHit = !key.includes(" ") && !opts.proper &&
+      !(exactFunction && !exactCard)
+    ? (irregularLemma
+        ? { lemma: irregularLemma,
+            card: DECK_INDEX.get(irregularLemma) || null,
+            common: COMMON_DEFINITIONS[irregularLemma] || null }
+        : lookupLemma(key))
+    : null;
+  const card = exactCard || lemmaHit?.card || null;
+  const common = lemmaHit?.common || null;
+  let verbForms = VERB_FORMS.get(key) || [];
+  // Accents decide: unaccented se is the reflexive pronoun (not sé,
+  // ser command), sé is saber, esta/este are demonstratives while
+  // está/esté are estar. Folded paradigm lookup must not blur them.
+  if (["se", "sé", "esta", "este"].includes(lower)) verbForms = [];
   const deckVerb = !verbForms.length && !key.includes(" ")
     ? DECK_VERB_FORMS.get(key) || null : null;
   const article = ARTICLES[key] || null;
-  const fn = FUNCTION_WORDS[surface.toLowerCase()] ||
-    FUNCTION_WORDS[key] || null;
-  const ending = !verbForms.length && !deckVerb && !card && !article &&
-      !fn && !opts.proper
-    ? ENDING_ANALYSES.find(([re]) => re.test(surface.toLowerCase()))
+  const fn = lower === "sé" ||
+      (lower === "este" && ARTICLES[fold(prevWord)])
+    ? null
+    : FUNCTION_WORDS[lower] ||
+      (!verbForms.length ? FUNCTION_WORDS[key] || null : null);
+  const ending = !verbForms.length && !deckVerb && !article && !fn &&
+      !opts.proper &&
+      (!card && !common ||
+        /(ando|iendo|ado|ada|ados|adas|ido|ida|idos|idas)$/.test(key))
+    ? ENDING_ANALYSES.find(([re]) => re.test(lower))
     : null;
   let kind;
   if (opts.proper) kind = "noun";
   else if (verbForms.length || deckVerb) kind = "verb";
   else if (article || fn) kind = "function";
+  else if (common && !card) kind = common[1];
   else if (card) {
     // Deck verbs are stored as infinitives; article-led cards are nouns.
-    kind = /(ar|er|ir)$/.test(fold(card.es).split(" ")[0]) &&
-      !/^(el|la|los|las)\s/.test(fold(card.es)) ? "verb" : "noun";
-    if (/^(hace|está|hay)\s/.test(fold(card.es))) kind = "phrase";
-    if (key.includes(" ")) kind = kind === "verb" ? "verb" : "phrase";
+    const cardKey = fold(card.es);
+    if (/^(hace|esta|hay)\s/.test(cardKey)) kind = "phrase";
+    else if (/(ar|er|ir)$/.test(cardKey.split(" ")[0]) &&
+        !/^(el|la|los|las)\s/.test(cardKey))
+      // A participle of a verb card reads as an adjective in place
+      // (maletas facturadas); the definition still comes from the card.
+      kind = /(ado|ada|ados|adas|ido|ida|idos|idas)$/.test(key)
+        ? "adjective" : "verb";
+    else if (key.includes(" ")) kind = "phrase";
+    else if (/^(el|la|los|las|un|una|unos|unas)\s/.test(cardKey) ||
+        /^the\s/.test(card.en)) kind = "noun";
+    else if (/(o|a|e)$/.test(cardKey) &&
+        !["counting", "dates"].includes(card.category)) kind = "adjective";
+    else kind = "noun";
   } else kind = ending[2];
+  const verbForm = verbForms[0] || null;
+  // The definition the tooltip leads with: every known word carries
+  // one, whatever surface form OCR produced.
+  const definition = opts.proper ? "Proper noun (name)"
+    : exactFunction && (!exactCard || ["no", "solo"].includes(key) ||
+        (lower === "este" && !ARTICLES[fold(prevWord)]))
+      ? exactFunction
+    : exactCard?.en ||
+      (verbForm ? (verbForm.gloss.startsWith("can")
+        ? verbForm.gloss : `to ${verbForm.gloss}`) : null) ||
+      common?.[0] || card?.en ||
+      fn || (article ? `article — ${article}` : null);
   return {
-    surface, kind, card: card || deckVerb?.card || null,
+    surface, kind,
+    // A grammar-paradigm verb needs no lemma card beside it (está is
+    // estar, not the idiom card that happens to start with estar).
+    card: exactCard || deckVerb?.card || (verbForm ? null : card),
+    definition, lemma: lemmaHit?.lemma || card?.es ||
+      verbForm?.infinitive || deckVerb?.infinitive || null,
     // One definite verb choice even when paradigms overlap (fui: ser).
-    verbForm: verbForms[0] || null, deckVerb, article,
+    verbForm, deckVerb, article,
     functionNote: fn, proper: Boolean(opts.proper),
-    genderNumber: (kind === "noun" || kind === "phrase" ||
-        kind === "adjective") && !opts.proper &&
-        (!card || /^(el|la|los|las|un|una|unos|unas)\s/.test(fold(card.es)))
+    genderNumber: !opts.proper &&
+        (kind === "adjective" ||
+          (kind === "noun" || kind === "phrase") &&
+          (!card || /^(el|la|los|las|un|una|unos|unas)\s/.test(fold(card.es))))
       ? genderNumber(key.split(" ").at(-1), prevWord) : null,
     endingAnalysis: ending ? ending[1] : null,
   };

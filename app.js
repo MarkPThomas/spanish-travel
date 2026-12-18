@@ -1148,21 +1148,28 @@ function openReadDetail(i) {
     { verb: "verb", noun: "noun", adjective: "adjective", phrase: "phrase",
       function: "function word" }[t.kind];
   const lines = [];
-  if (t.article) lines.push(`Article — ${t.article}.`);
-  if (t.functionNote) lines.push(t.functionNote + ".");
-  if (t.proper) lines.push("Proper noun.");
+  // Definition first, always: an inflected OCR form resolves to its
+  // lemma's meaning instead of showing grammar with no definition.
+  if (t.definition)
+    lines.push(`<strong>Definition:</strong> ${esc(t.definition)}`);
+  if (t.lemma && t.lemma.toLowerCase() !== seg.text.toLowerCase() &&
+      !t.card)
+    lines.push(`Lemma: ${esc(t.lemma)}`);
+  if (t.article && !t.definition) lines.push(`Article — ${t.article}.`);
+  if (t.functionNote && t.functionNote !== t.definition)
+    lines.push(t.functionNote + ".");
   if (t.verbForm) {
     const v = t.verbForm;
     lines.push(v.tense === "infinitive"
-      ? `Infinitive ${v.infinitive} — to ${v.gloss}.`
-      : `${v.infinitive} (to ${v.gloss}) — ${v.tenseLabel}, ${v.personLabel}.`);
+      ? `Infinitive ${v.infinitive}.`
+      : `${v.infinitive} — ${v.tenseLabel}, ${v.personLabel}.`);
   }
   if (t.deckVerb)
     lines.push(`${t.deckVerb.infinitive} — ${t.deckVerb.tenseLabel}` +
       `${t.deckVerb.personLabel ? ", " + t.deckVerb.personLabel : ""}.`);
   if (t.card) {
     const c = t.card;
-    lines.push(`<strong>${esc(c.es)}</strong> — ${esc(c.en)}` +
+    lines.push(`<strong>${esc(c.es)}</strong>` +
       `${c.pronunciation ? " · " + esc(c.pronunciation) : ""}`);
     lines.push(`Category: ${esc(c.category)} · ` +
       `${esc(COUNTRY_LABELS[c.country || "general"])}`);
