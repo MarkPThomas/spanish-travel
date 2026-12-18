@@ -160,24 +160,55 @@ export function difficultyRange(entries) {
 }
 
 /** Plan the next question for a target WORD difficulty (1-4): bring
- *  the queued entry whose stage is closest (earliest on ties) forward.
+ *  the queued entry whose stage is closest forward. When every queued
+ *  word is the same stage (a fresh session is all stage-1 "new"), the
+ *  lexically hardest/easiest of them breaks the tie, so dragging harder
+ *  still brings a harder word even though no higher stage exists yet.
  *  The mode is never touched — delivery/recall/response change only
  *  by their manual toggles or dice, never by dragging difficulty.
- *  @param {{stage: string}[]} entries @param {number} target
- *  @returns {{index: number, total: number, stage: string}|null} */
+ *  @param {{stage: string, card?: {es?: string}}[]} entries
+ *  @param {number} target
+ *  @returns {{index: number, total: number, stage: string,
+ *    target: number, exact: boolean}|null} */
 export function planNextDifficulty(entries, target) {
   if (!entries?.length) return null;
   const wanted = Math.max(1, Math.min(MAX_DIFFICULTY,
     Math.round(Number(target) || 1)));
+  const lexical = (entry) => {
+    const es = String(entry.card?.es || "");
+    return es.split(/\s+/).filter(Boolean).length * 100 + es.length;
+  };
   let best = null;
   entries.forEach((entry, index) => {
     const total = WORD_DIFFICULTY[entry.stage] ?? 1;
-    const rank = [Math.abs(total - wanted), index];
+    // Tie-break toward the dragged direction: harder target picks the
+    // longest phrase among equally-close stages, easier the shortest.
+    const tie = wanted > total ? -lexical(entry)
+      : wanted < total ? lexical(entry) : 0;
+    const rank = [Math.abs(total - wanted), tie, index];
     if (!best || rank[0] < best.rank[0] ||
-        (rank[0] === best.rank[0] && rank[1] < best.rank[1]))
+        (rank[0] === best.rank[0] && (rank[1] < best.rank[1] ||
+          (rank[1] === best.rank[1] && rank[2] < best.rank[2]))))
       best = { index, total, stage: entry.stage, rank };
   });
-  return best && { index: best.index, total: best.total, stage: best.stage };
+  return best && { index: best.index, total: best.total,
+    stage: best.stage, target: wanted, exact: best.total === wanted };
+}
+
+/** Dial label: once the learner drags, the value shown is the TARGET
+ *  they selected — never the closest queued stage. (Bug: in an all-new
+ *  queue the label read "Next 1/4" no matter how far the blue needle
+ *  was dragged, because it displayed the plan's closest stage instead
+ *  of the dragged target; the preview line names that closest word.)
+ *  @param {number} currentTotal @param {number|null} pending
+ *  @param {{total: number}|null} plan @returns {string} */
+export function nextDifficultyLabel(currentTotal, pending, plan) {
+  if (!plan) return `Word ${currentTotal}/4 · Next —`;
+  if (pending === null || pending === undefined)
+    return `Word ${currentTotal}/4 · Next ${plan.total}/4`;
+  const selected = Math.max(1, Math.min(MAX_DIFFICULTY,
+    snapDifficultyPending(pending)));
+  return `Word ${currentTotal}/4 · Next target ${selected}/4`;
 }
 
 /** @param {ReturnType<typeof difficultyBreakdown>} d @returns {string} */

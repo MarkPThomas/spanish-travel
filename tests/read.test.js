@@ -96,6 +96,20 @@ test("tooltip definitions restored for inflected OCR forms", () => {
     ["tengo", "verb", "to have"],
     ["está", "verb", "to be (state/place)"],
     ["están", "verb", "to be (state/place)"],
+    // Everyday caption words outside the deck (Dec 18: definitions
+    // still mostly missing on real OCR text).
+    ["jornada", "noun", "day / day's journey"],
+    ["increíble", "adjective", "incredible / amazing"],
+    ["grandes", "adjective", "big / great"],
+    ["disfrutando", "verb", "to enjoy"],
+    ["hicieron", "verb", "to do / to make"],
+    ["experiencia", "noun", "experience"],
+    ["cambiara", "verb", "to change"],
+    ["siguió", "verb", "to follow / to continue"],
+    ["tiñó", "verb", "to dye / to tinge"],
+    ["amanecimos", "verb", "to dawn / to wake up at dawn"],
+    ["felicitaciones", "noun", "congratulation"],
+    ["mejores", "adjective", "better / best"],
   ];
   for (const [word, kind, definition] of cases) {
     const token = analyzeToken(word);
@@ -113,6 +127,13 @@ test("tooltip definitions restored for inflected OCR forms", () => {
       "se hospeda Serhiy. Tengo dos maletas facturadas.",
     "Las montañas están cubiertas de nieve y los vientos son " +
       "fuertes durante la noche.",
+    // Realistic IG-caption Spanish, not deck-curated text.
+    "Una jornada increíble en la montaña, compartiendo con grandes " +
+      "amigos y disfrutando de cada momento. Gracias a todos los que " +
+      "hicieron posible esta experiencia inolvidable.",
+    "Felicitaciones a todo el equipo por el esfuerzo, la paciencia " +
+      "y la buena onda durante la travesía. Sin duda, una de las " +
+      "mejores salidas del año.",
   ]) {
     const tokens = analyzePassage(text).filter((s) => s.token);
     assert.ok(tokens.length > 5, text);
@@ -164,7 +185,7 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v17 precaches read.js", 
   assert.match(app, /from "\.\/ocr\.js"/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /safe\(renderIgPosts\);/);
-  assert.match(sw, /spanish-app-v49/);
+  assert.match(sw, /spanish-app-v50/);
   assert.ok(sw.includes('"read.js"'));
 });
 

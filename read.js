@@ -296,13 +296,64 @@ const COMMON_DEFINITIONS = {
   sol: ["sun", "noun"], luna: ["moon", "noun"],
   cielo: ["sky / heaven", "noun"], tierra: ["earth / land", "noun"],
   fuego: ["fire", "noun"], aire: ["air", "noun"],
-  fuerza: ["strength / force", "noun"], "sueño": ["sleep / dream", "noun"],
+  fuerza: ["strength / force", "noun"], sueno: ["sleep / dream", "noun"],
   silencio: ["silence", "noun"], mirada: ["look / gaze", "noun"],
   recuerdo: ["memory / souvenir", "noun"], paso: ["step / pass", "noun"],
   temporada: ["season", "noun"], orgullo: ["pride", "noun"],
   pasion: ["passion", "noun"], dicha: ["happiness / fortune", "noun"],
   encuentro: ["meeting / encounter", "noun"],
   promesa: ["promise", "noun"], emocion: ["emotion", "noun"],
+  // Everyday caption vocabulary (IG posts): without these, real OCR
+  // text still went definitionless on common words outside the deck.
+  disfrutar: ["to enjoy", "verb"], avanzar: ["to advance / to move forward", "verb"],
+  alcanzar: ["to reach / to achieve", "verb"], probar: ["to try / to taste", "verb"],
+  amanecer: ["to dawn / to wake up at dawn", "verb"],
+  cambiar: ["to change", "verb"], compartir: ["to share", "verb"],
+  lograr: ["to achieve / to manage to", "verb"],
+  conseguir: ["to get / to achieve", "verb"],
+  intentar: ["to try / to attempt", "verb"],
+  permitir: ["to allow / to permit", "verb"],
+  agradecer: ["to thank / to be grateful for", "verb"],
+  felicitar: ["to congratulate", "verb"], tenirse: ["to be dyed / tinged", "verb"],
+  "teñir": ["to dye / to tinge", "verb"], sonar: ["to dream / to sound", "verb"],
+  despertar: ["to wake up", "verb"], descansar: ["to rest", "verb"],
+  caminar: ["to walk", "verb"], subir: ["to go up / to climb", "verb"],
+  bajar: ["to go down / to descend", "verb"], llegar: ["to arrive", "verb"],
+  salir: ["to leave / to go out", "verb"], entrar: ["to enter", "verb"],
+  quedarse: ["to stay / to remain", "verb"], irse: ["to leave / to go away", "verb"],
+  jornada: ["day / day's journey", "noun"], experiencia: ["experience", "noun"],
+  grupo: ["group", "noun"], vista: ["view / sight", "noun"],
+  cordillera: ["mountain range", "noun"], esfuerzo: ["effort", "noun"],
+  duda: ["doubt", "noun"], onda: ["wave / vibe", "noun"],
+  felicitacion: ["congratulation", "noun"], energia: ["energy", "noun"],
+  semana: ["week", "noun"], ano: ["year", "noun"],
+  amigo: ["friend", "noun"], amiga: ["friend (female)", "noun"],
+  equipo: ["team / equipment", "noun"], salida: ["outing / departure / exit", "noun"],
+  travesia: ["crossing / traverse", "noun"], aventura: ["adventure", "noun"],
+  desafio: ["challenge", "noun"], logro: ["achievement", "noun"],
+  meta: ["goal / finish line", "noun"],
+  increible: ["incredible / amazing", "adjective"],
+  grande: ["big / great", "adjective"], posible: ["possible", "adjective"],
+  inolvidable: ["unforgettable", "adjective"],
+  impresionante: ["impressive / stunning", "adjective"],
+  bueno: ["good", "adjective"], mejor: ["better / best", "adjective"],
+  nuevo: ["new", "adjective"], primero: ["first", "adjective"],
+  ultimo: ["last / latest", "adjective"], mismo: ["same", "adjective"],
+  propio: ["own", "adjective"], cierto: ["certain / true", "adjective"],
+  claro: ["clear / light-colored", "adjective"],
+  fuerte: ["strong", "adjective"], dificil: ["difficult", "adjective"],
+  facil: ["easy", "adjective"], importante: ["important", "adjective"],
+  especial: ["special", "adjective"], perfecto: ["perfect", "adjective"],
+  maravilloso: ["wonderful / marvelous", "adjective"],
+  espectacular: ["spectacular", "adjective"],
+  finalmente: ["finally", "adverb"], completamente: ["completely", "adverb"],
+  realmente: ["really / truly", "adverb"], simplemente: ["simply", "adverb"],
+  seguramente: ["surely / probably", "adverb"],
+  varios: ["several / various", "adjective"],
+  cada: ["each / every", "adjective"], todo: ["all / everything", "adjective"],
+  otro: ["other / another", "adjective"], mucho: ["much / a lot", "adjective"],
+  poco: ["little / few", "adjective"], tanto: ["so much", "adjective"],
+  cuanto: ["how much", "adjective"],
 };
 // Irregular forms whose lemma no ending rule recovers (folded form ->
 // lemma). "ven" is handled in analyzeToken: se ven = are seen (ver),
@@ -312,7 +363,14 @@ const COMMON_FORMS = {
   veo: "ver", ves: "ver", ve: "ver", vemos: "ver",
   digo: "decir", dices: "decir", dice: "decir", decimos: "decir",
   dicen: "decir", hago: "hacer", haces: "hacer", hace: "hacer",
-  hacemos: "hacer", hacen: "hacer", sabes: "saber", sabe: "saber",
+  hacemos: "hacer", hacen: "hacer", hice: "hacer", hiciste: "hacer",
+  hizo: "hacer", hicimos: "hacer", hicieron: "hacer",
+  sigo: "seguir", sigues: "seguir", sigue: "seguir",
+  seguimos: "seguir", siguen: "seguir", siguio: "seguir",
+  siguieron: "seguir", volvi: "volver", volviste: "volver",
+  volvio: "volver", volvimos: "volver", volvieron: "volver",
+  "tiño": "teñir", "tiñeron": "teñir",
+  sabes: "saber", sabe: "saber",
   sabemos: "saber", saben: "saber", vengo: "venir", vienes: "venir",
   viene: "venir", venimos: "venir", vienen: "venir",
 };
@@ -387,8 +445,11 @@ function lemmaCandidates(key) {
   // Regular conjugation endings back to infinitives (present,
   // preterite, imperfect, subjunctive), reflexive -se included.
   const endings = [
-    [/amos$/, ["ar"]], [/emos$/, ["er"]], [/imos$/, ["ir"]],
+    [/amos$/, ["ar"]], [/emos$/, ["er"]], [/imos$/, ["er", "ir"]],
     [/aban$|abas$|aba$/, ["ar"]], [/ian$|ias$|ia$/, ["er", "ir"]],
+    [/aran$|aras$|ara$/, ["ar"]], [/ieran$|ieras$|iera$/, ["er", "ir"]],
+    [/aria$|arias$|arian$/, ["ar"]], [/eria$|erias$|erian$/, ["er"]],
+    [/iria$|irias$|irian$/, ["ir"]],
     [/aron$/, ["ar"]], [/ieron$/, ["er", "ir"]],
     [/aste$/, ["ar"]], [/iste$/, ["er", "ir"]],
     [/as$/, ["ar"]], [/es$/, ["er", "ir", "ar"]],
@@ -561,7 +622,10 @@ export function analyzeToken(surface, prevWord = "", opts = {}) {
   if (opts.proper) kind = "noun";
   else if (verbForms.length || deckVerb) kind = "verb";
   else if (article || fn) kind = "function";
-  else if (common && !card) kind = common[1];
+  // A conjugated form of a common verb is a verb even when a deck
+  // noun shares the lemma (amanecimos vs el amanecer).
+  else if (common && (!card || (common[1] === "verb" &&
+      lemmaHit?.lemma !== key))) kind = common[1];
   else if (card) {
     // Deck verbs are stored as infinitives; article-led cards are nouns.
     const cardKey = fold(card.es);

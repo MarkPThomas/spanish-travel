@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { AIDED_RECALL_CHOICES, normalizeSessionMode, normalizeRandomize,
   rollSessionMode, difficultyBreakdown,
   modeWeight, difficultyRange,
-  planNextDifficulty, difficultyDragPending,
+  planNextDifficulty, nextDifficultyLabel, difficultyDragPending,
   snapDifficultyPending, DIFFICULTY_DRAG_STEP_PX,
   difficultyText, formatForSessionMode, scoreAttempt, emptyScore,
   applyScore, scoreText, recordModeResult, modeAnalyticsSummary,
@@ -219,7 +219,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v49", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v50", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -253,7 +253,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v49",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v49/);
+  assert.match(sw, /spanish-app-v50/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -282,6 +282,26 @@ test("next-word difficulty: dial picks word only, never the mode", () => {
   assert.equal(planNextDifficulty([{ stage: "new" }], 4).total, 1);
   assert.equal(planNextDifficulty(
     [{ stage: "young" }, { stage: "mature" }], 3).index, 0);
+  // Regression (Mark, Dec 18): in an all-new queue, dragging harder
+  // moved the blue needle but the value stayed at 1, because the label
+  // showed the closest queued stage instead of the dragged target.
+  const allNew = [{ stage: "new", card: { es: "hola" } },
+    { stage: "new", card: { es: "el campamento base" } },
+    { stage: "new", card: { es: "gracias" } }];
+  const hardPlan = planNextDifficulty(allNew, 4);
+  assert.deepEqual([hardPlan.target, hardPlan.total, hardPlan.exact],
+    [4, 1, false]);
+  assert.equal(hardPlan.index, 1); // lexically hardest new word forward
+  assert.equal(nextDifficultyLabel(1, 4, hardPlan),
+    "Word 1/4 · Next target 4/4");
+  assert.equal(nextDifficultyLabel(1, 2.6, hardPlan),
+    "Word 1/4 · Next target 3/4");
+  assert.equal(nextDifficultyLabel(1, null, hardPlan),
+    "Word 1/4 · Next 1/4");
+  assert.match(app, /nextDifficultyLabel\(currentTotal, pendingNextDifficulty, plan\)/);
+  assert.match(app, /closest queued \$\{nextTotal\}\/4/);
+  assert.match(app, /externalDifficultyCandidate\(target, plan\)/);
+  assert.match(app, /session\.unshift\(externalDifficultyEntry\(external\)\)/);
   assert.equal(snapDifficultyPending(1.6), 2);
   // Dual needles: black current word + blue next word, dragged.
   assert.match(html, /id="difficulty-label">Word 1\/4 · Next 1\/4</);
@@ -296,7 +316,7 @@ test("next-word difficulty: dial picks word only, never the mode", () => {
   assert.match(app, /addEventListener\("pointerup", endDrag\)/);
   assert.match(app, /pendingNextDifficulty = snapDifficultyPending\(pendingNextDifficulty\);/);
   assert.doesNotMatch(app, /pointermove"[\s\S]{0,400}renderCard\(\)/);
-  assert.match(app, /planNextDifficulty\(session, pendingNextDifficulty\)/);
+  assert.match(app, /planNextDifficulty\(session, target\)/);
   assert.match(app, /session\.unshift\(session\.splice\(plan\.index, 1\)\[0\]\)/);
   assert.match(app, /difficultyRange\(nextEntries\(\)\)/);
   assert.match(css, /#difficulty-needle\{stroke:#000/);

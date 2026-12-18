@@ -135,7 +135,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v35 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v49/);
+  assert.match(sw, /spanish-app-v50/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));
@@ -219,8 +219,12 @@ test("v35: OCR reset recovery — stash, resume cap, deferred SW reload", () => 
   assert.match(app, /sessionStorage\.setItem\("spanish-active-view", view\)/);
   assert.match(app, /sessionStorage\.getItem\("spanish-active-view"\)/);
   assert.match(app, /sessionStorage\.setItem\("spanish-read-text", text\)/);
-  // SW update never reloads mid-OCR / on Read; deferred to leaving Read.
-  assert.match(app, /if \(ocrBusy \|\| ocrWarmPromise \|\| activeView === "read"\)/);
+  // SW update never reloads mid-OCR, but being on Read alone must not
+  // defer it forever: that stranded the old shell (missing tooltip
+  // definitions) while tapping OCR words. Draft+view restore on init.
+  assert.match(app, /if \(ocrBusy \|\| ocrWarmPromise\) \{/);
+  assert.doesNotMatch(app, /ocrWarmPromise \|\| activeView === "read"/);
+  assert.doesNotMatch(app, /activeView !== "read"\)\s*\n?\s*location\.reload/);
   assert.match(app, /pendingSwReload = true;/);
   assert.match(app, /function maybeApplySwReload\(\)/);
   // Memory: sequential worker->preprocess, canvas+worker released,

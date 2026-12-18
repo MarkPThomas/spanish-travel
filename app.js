@@ -24,13 +24,15 @@ import { emptyProfile, ensureAreas, recordCardResult, profileSummary,
   answerCalibrator, checkCalibratorAnswer, profileFromCalibrator,
   CALIBRATOR_LENGTH } from "./profile.js";
 import { DEFAULT_ITINERARY, assembleLessons, lessonForDate } from "./itinerary.js";
-import { review, applyStretchResult, stats } from "./srs.js";
+import { review, applyStretchResult, stats, stageFor, isDue, isMature }
+  from "./srs.js";
 import { buildSession, sessionComposition, interleave, assignFormats,
   hintFor, MAX_HINT_LEVEL, selectOptions, isDoubleTap,
   elaborationPrompt } from "./learn.js";
 import { normalizeSessionMode, normalizeRandomize, rollSessionMode,
   difficultyBreakdown, difficultyText,
-  difficultyRange, planNextDifficulty, difficultyDragPending,
+  difficultyRange, planNextDifficulty, nextDifficultyLabel,
+  difficultyDragPending,
   snapDifficultyPending,
   formatForSessionMode, scoreAttempt, emptyScore, applyScore, scoreText,
   recordModeResult, modeAnalyticsSummary, modeLessonAdvice,
@@ -80,14 +82,14 @@ addEventListener("online", setNet); addEventListener("offline", setNet);
 let activeView = "review";
 let ocrBusy = false;       // a screenshot is processing
 let ocrWarmPromise = null; // engine warm-up in flight (runOcr awaits it)
-let pendingSwReload = false; // update arrived mid-OCR / on Read: defer
+let pendingSwReload = false; // update arrived mid-OCR: defer until idle
 function showView(view) {
   activeView = view;
   try { sessionStorage.setItem("spanish-active-view", view); } catch {}
   // A deferred update reload applies once he leaves Read (and OCR is
   // not running); the destination view is already saved above, so the
   // reload lands there, not home.
-  if (pendingSwReload && view !== "read" && !ocrBusy && !ocrWarmPromise) location.reload();
+  if (pendingSwReload && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
   for (const v of ["review", "match", "browse", "grammar", "read", "stats"])
@@ -264,6 +266,41 @@ function nextEntries() {
   return [];
 }
 function nextEntry() { return nextEntries()[0] || null; }
+// If no queued word is as hard/easy as the dragged target, a card
+// outside the queue at a closer stage can be pulled in as the next
+// question — otherwise an all-new queue could never honor "harder".
+function externalDifficultyCandidate(target, queuedPlan) {
+  if (!queuedPlan || queuedPlan.exact) return null;
+  const queuedDistance = Math.abs(queuedPlan.total - target);
+  const inSession = new Set(session.map((e) => e.card.id));
+  if (current) inSession.add(current.card.id);
+  const focus = settings.dialect.focusCountry;
+  const pool = filterByCountry(ALL_CARDS, focus !== "none" ? focus : "all")
+    .filter((c) => !reviewCategory || c.category === reviewCategory)
+    .filter((c) => !inSession.has(c.id));
+  let best = null;
+  for (const card of pool) {
+    const state = progress[card.id];
+    const stage = stageFor(state);
+    const total = difficultyBreakdown(stage).word;
+    const distance = Math.abs(total - target);
+    if (distance >= queuedDistance) continue;
+    const rank = [distance, isDue(state) ? 0 : 1,
+      state?.lastReviewed || 0, card.id];
+    if (!best || rank[0] < best.rank[0] ||
+        (rank[0] === best.rank[0] && (rank[1] < best.rank[1] ||
+          (rank[1] === best.rank[1] && (rank[2] < best.rank[2] ||
+            (rank[2] === best.rank[2] && rank[3] < best.rank[3]))))))
+      best = { card, state, stage, total, rank };
+  }
+  return best;
+}
+function externalDifficultyEntry(candidate) {
+  const bucket = isMature(candidate.state) && !isDue(candidate.state)
+    ? "stretch" : "due";
+  return assignFormats([candidate.card], progress,
+    { ...sessionOpts(), bucketOf: new Map([[candidate.card.id, bucket]]) })[0];
+}
 function syncNextDifficultyControls() {
   const dial = $("#difficulty-dial");
   if (!dial) return;
@@ -280,27 +317,42 @@ function syncNextDifficultyControls() {
         snapped ?? difficultyBreakdown(entries[0].stage).word)
     : null;
   const nextTotal = plan?.total ?? null;
+  // The displayed value follows the DRAGGED TARGET, not the closest
+  // queued stage: in an all-new queue the plan's closest is always 1,
+  // which made the value read 1 however far the needle was dragged.
+  const selectedTotal = snapped ?? nextTotal;
+  const external = snapped === null ? null
+    : externalDifficultyCandidate(snapped, plan);
   const futureDisplayTotal = pendingNextDifficulty ?? nextTotal ?? currentTotal;
   $("#future-difficulty-needle")?.setAttribute("transform",
     `rotate(${difficultyAngle(futureDisplayTotal)} 50 48)`);
   dial.classList.toggle("no-next", !plan);
   dial.setAttribute("aria-disabled", String(!plan));
-  dial.setAttribute("aria-valuenow", String(nextTotal ?? currentTotal));
+  dial.setAttribute("aria-valuenow", String(selectedTotal ?? currentTotal));
   dial.setAttribute("aria-valuetext", plan
-    ? `Current word ${currentTotal} of 4, next word ${nextTotal} of 4`
+    ? `Current word ${currentTotal} of 4, next target ${selectedTotal} of 4` +
+      (external ? `, pulling in a ${external.total} of 4 word`
+        : plan.exact || snapped === null ? ""
+        : `, closest queued word ${nextTotal} of 4`)
     : `Current word ${currentTotal} of 4, no next question`);
-  setText("#difficulty-label", plan
-    ? `Word ${currentTotal}/4 · Next ${nextTotal}/4`
-    : `Word ${currentTotal}/4 · Next —`);
+  setText("#difficulty-label",
+    nextDifficultyLabel(currentTotal, pendingNextDifficulty, plan));
   const randomize = normalizeRandomize(settings.randomize);
   const diceNote = [randomize.delivery && "🎲 delivery",
     randomize.recall && "🎲 recall",
     randomize.response && "🎲 response"].filter(Boolean).join(" · ");
   setText("#next-difficulty-preview", !plan
     ? "No next question in this session."
-    : `${snapped === null ? "Next word" : `Target word ${snapped}/4`}` +
-      ` · next ${nextTotal}/4 (${plan.stage}) · mode unchanged` +
-      (diceNote ? ` · ${diceNote} rolls per card` : ""));
+    : snapped === null
+      ? `Next word ${nextTotal}/4 (${plan.stage}) · mode unchanged` +
+        (diceNote ? ` · ${diceNote} rolls per card` : "")
+      : `Target word ${snapped}/4 · ` +
+        (external
+          ? `pulls in ${external.total}/4 (${external.stage})`
+          : plan.exact ? `next ${nextTotal}/4 (${plan.stage})`
+          : `closest queued ${nextTotal}/4 (${plan.stage})`) +
+        ` · mode unchanged` +
+        (diceNote ? ` · ${diceNote} rolls per card` : ""));
 }
 {
   const dial = $("#difficulty-dial");
@@ -656,11 +708,16 @@ async function advanceAfterResult() {
   difficultyDrag = null;
   $("#difficulty-dial")?.classList.remove("dragging");
   if (pendingNextDifficulty !== null && session.length) {
-    // Bring the queued word closest to the target difficulty forward.
+    // Bring the queued word closest to the target difficulty forward,
+    // or pull in a closer-stage card from outside the queue when the
+    // queue itself cannot reach the target (e.g. all-new queue).
     // Mode is untouched: it changes only manually or by dice.
-    const plan = planNextDifficulty(session, pendingNextDifficulty);
+    const target = pendingNextDifficulty;
+    const plan = planNextDifficulty(session, target);
+    const external = externalDifficultyCandidate(target, plan);
     pendingNextDifficulty = null;
-    if (plan && plan.index > 0)
+    if (external) session.unshift(externalDifficultyEntry(external));
+    else if (plan && plan.index > 0)
       session.unshift(session.splice(plan.index, 1)[0]);
   } else pendingNextDifficulty = null;
   nextCard();
@@ -1338,8 +1395,13 @@ async function recoverPendingOcr() {
   return true;
 }
 function maybeApplySwReload() {
-  if (pendingSwReload && !ocrBusy && !ocrWarmPromise && activeView !== "read")
+  if (pendingSwReload && !ocrBusy && !ocrWarmPromise) {
+    // Preserve the Read draft across the update reload; init restores
+    // it and re-analyzes with the new shell (definitions included).
+    try { sessionStorage.setItem("spanish-read-text",
+      $("#read-text").value.trim()); } catch {}
     location.reload();
+  }
 }
 $("#ocr-file").addEventListener("change", (e) => {
   const file = e.target.files?.[0];
@@ -1567,14 +1629,19 @@ $("#file-import").addEventListener("change", async (e) => {
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || reloaded) return;
-      // Never reload partway through OCR (or while on Read with a
-      // screenshot/result up): that reset home and lost the image.
-      // Defer until OCR finishes and he leaves Read; the active view
-      // is saved, so the eventual reload lands in the right place.
-      if (ocrBusy || ocrWarmPromise || activeView === "read") {
+      // Never reload partway through OCR: that reset home and lost
+      // the image. But do NOT defer merely for being on Read — that
+      // stranded the running page on the old shell indefinitely while
+      // tapping OCR words, so fixes (e.g. tooltip definitions) never
+      // arrived. View + Read draft are restored on init, and an
+      // interrupted OCR job is stashed, so reloading on Read is safe.
+      if (ocrBusy || ocrWarmPromise) {
         pendingSwReload = true;
         return;
       }
+      try { sessionStorage.setItem("spanish-read-text",
+        document.querySelector("#read-text")?.value.trim() || ""); }
+      catch {}
       reloaded = true; location.reload();
     });
     // updateViaCache:"none": GitHub Pages serves sw.js with a
