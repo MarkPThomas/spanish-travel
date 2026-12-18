@@ -35,14 +35,14 @@ export default function ReviewScreen({ state }: { state: AppState }) {
   };
   const resetCard = () => { setAttempt(""); setConfidence(2); setRevealed(false);
     setHints(0); setNote(""); };
-  if (!session) return <ScrollView style={ui.screen}>
+  if (!session) return <ScrollView style={ui.screen} contentContainerStyle={ui.screenContent}>
     <Text style={ui.h1}>Review</Text>
     <Text style={ui.muted}>Interleaved session: due cards, ~30% new, mature
       stretch cards at harder modes. Generate the answer first, rate your
-      confidence, then reveal and grade honestly.</Text>
+      confidence, then submit and grade honestly.</Text>
     <View style={{ marginTop: 16 }}><Btn label="Start session (20 cards)" onPress={start} /></View>
   </ScrollView>;
-  if (!entry) return <ScrollView style={ui.screen}>
+  if (!entry) return <ScrollView style={ui.screen} contentContainerStyle={ui.screenContent}>
     <Text style={ui.h1}>Session done</Text>
     <Text style={ui.muted}>{done} cards graded. Progress saved offline ({state.backend}).</Text>
     <View style={{ marginTop: 16 }}><Btn label="Another session" onPress={start} /></View>
@@ -54,9 +54,9 @@ export default function ReviewScreen({ state }: { state: AppState }) {
   const englishPrompt = entry.promptChannel.endsWith("-en");
   const promptText = entry.format === "cloze" ? clozeFor(card).prompt
     : englishPrompt ? card.en : card.es;
-  const speakPrompt = () => speak(englishPrompt ? card.en : card.es,
-    { language: englishPrompt ? "en-US" : ttsLocale(state.settings.dialect),
-      rate: entry.ttsRate });
+  const speakPrompt = (rate = state.settings.ttsRate) =>
+    speak(englishPrompt ? card.en : card.es,
+      { language: englishPrompt ? "en-US" : ttsLocale(state.settings.dialect), rate });
   const check = checkAttempt(entry.format, card, attempt);
   const hint = hints > 0 ? hintFor(card, entry.format, hints) : null;
 
@@ -73,10 +73,16 @@ export default function ReviewScreen({ state }: { state: AppState }) {
   };
   const tryListen = async () => { const r = await listenOnce(ttsLocale(state.settings.dialect));
     setNote(r.reason); };
-  const bumpRate = (d: number) => state.updateSettings({ ...state.settings,
-    ttsRate: clampRate(state.settings.ttsRate + d) });
+  const bumpRate = (d: number) => {
+    // Manual speed wins exactly and replays immediately. Previously this
+    // only changed the stored ceiling while playback kept entry.ttsRate,
+    // so Rate −/+ appeared to do nothing on the current card.
+    const ttsRate = clampRate(state.settings.ttsRate + d);
+    state.updateSettings({ ...state.settings, ttsRate, autoAdvance: false });
+    speakPrompt(ttsRate);
+  };
 
-  return <ScrollView style={ui.screen} keyboardShouldPersistTaps="handled">
+  return <ScrollView style={ui.screen} contentContainerStyle={ui.screenContent} keyboardShouldPersistTaps="handled">
     <Text style={ui.muted}>{idx + 1} / {session.length} · {entry.bucket} · {entry.stage} ·
       tier {entry.difficulty} · {entry.support}
       {comp ? ` · session: ${comp.due} due / ${comp.new} new / ${comp.stretch} stretch` : ""}</Text>
@@ -90,15 +96,16 @@ export default function ReviewScreen({ state }: { state: AppState }) {
         ? <Text style={ui.muted}>Target: {entry.dialect.targetCountry} local form
             (standard shown after reveal)</Text> : null}
       <View style={[ui.row, { marginTop: 12 }]}>
-        <Btn label={`▶ Hear prompt (${rateLabel(entry.ttsRate)})`} onPress={speakPrompt} />
+        <Btn label={`▶ Hear prompt (${rateLabel(state.settings.ttsRate)})`} onPress={speakPrompt} />
         <Btn label="Rate −" onPress={() => bumpRate(-0.05)} />
         <Btn label="Rate +" onPress={() => bumpRate(0.05)} />
       </View>
-      <Text style={ui.muted}>TTS ceiling {rateLabel(state.settings.ttsRate)} — capped at
-        native 1.00×; younger cards play slower.</Text>
+      <Text style={ui.muted}>Speech speed {rateLabel(state.settings.ttsRate)} — Rate −/+
+        changes it and replays this prompt at the new speed.</Text>
     </View>
 
     {!revealed && entry.options ? <View style={{ gap: 8 }}>
+      <Text style={ui.muted}>Choose an answer, then tap Submit answer below.</Text>
       {entry.options.map((o) => <Btn key={o} label={o} on={attempt === o}
         onPress={() => setAttempt(o)} />)}
     </View> : null}
@@ -108,7 +115,8 @@ export default function ReviewScreen({ state }: { state: AppState }) {
         : "Type your answer from memory (accents optional)."}</Text>
       <TextInput style={ui.input} value={attempt} onChangeText={setAttempt}
         placeholder={englishPrompt || speaking ? "Tu respuesta…" : "Your answer…"}
-        placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} />
+        placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false}
+        returnKeyType="done" onSubmitEditing={() => setRevealed(true)} />
       {speaking ? <Btn label="🎙 Check my speech" onPress={tryListen} /> : null}
       {note ? <Text style={[ui.muted, { marginTop: 8 }]}>{note}</Text> : null}
     </> : null}
@@ -123,7 +131,7 @@ export default function ReviewScreen({ state }: { state: AppState }) {
       {hint ? <Text style={[ui.muted, { marginTop: 10 }]}>Hint {hint.level} ({hint.label}): {hint.text}</Text> : null}
       <View style={[ui.row, { marginTop: 14 }]}>
         {hints < 3 ? <Btn label="Hint" onPress={() => setHints(hints + 1)} /> : null}
-        <Btn label="Reveal" on onPress={() => setRevealed(true)} />
+        <Btn label="Submit answer" on onPress={() => setRevealed(true)} />
       </View>
     </> : <View style={ui.card}>
       <Text style={{ color: check.attempted ? (check.correct ? colors.good : colors.bad)
@@ -139,9 +147,9 @@ export default function ReviewScreen({ state }: { state: AppState }) {
       <Text style={[ui.muted, { marginTop: 8 }]}>{elaborationPrompt(state.progress[card.id])}</Text>
       <View style={[ui.row, { marginTop: 12 }]}>
         <Btn label="▶ Hear answer" onPress={() => speak(card.es,
-          { language: ttsLocale(state.settings.dialect), rate: entry.ttsRate })} />
+          { language: ttsLocale(state.settings.dialect), rate: state.settings.ttsRate })} />
       </View>
-      <Text style={ui.h2}>Grade</Text>
+      <Text style={ui.h2}>How did you do? Tap one to continue.</Text>
       <View style={ui.row}>
         <Btn label="Again" onPress={() => grade("again")} />
         <Btn label="Hard" onPress={() => grade("hard")} />

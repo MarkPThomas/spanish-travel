@@ -109,3 +109,9 @@ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
  .strip.matched{color:#a7d7b5;background:
   linear-gradient(90deg,transparent 15px,#3f6b4c 15px,#3f6b4c 16px,transparent 16px),
   repeating-linear-gradient(#243028,#243028 25px,#33503c 26px)}}
+
+/* Speech-speed segmented buttons + chosen flashcard option. */
+.tts-speed{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
+.tts-rate{padding:8px 10px;min-height:40px}
+.tts-rate.active,#select-options button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+#select-options button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}

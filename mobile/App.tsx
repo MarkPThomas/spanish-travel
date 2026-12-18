@@ -37,10 +37,10 @@ export default function App() {
       {tab === "Settings" && <SettingsScreen state={state} />}
     </View>
     <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border,
-      backgroundColor: colors.card }}>
+      backgroundColor: colors.card, paddingBottom: 8 }}>
       {TABS.map((t) => <Pressable key={t} onPress={() => setTab(t)}
         accessibilityRole="tab" accessibilityState={{ selected: tab === t }}
-        style={{ flex: 1, paddingVertical: 14, alignItems: "center" }}>
+        style={{ flex: 1, minHeight: 52, paddingVertical: 14, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ color: tab === t ? colors.accent : colors.muted,
           fontWeight: tab === t ? "700" : "500", fontSize: 15 }}>{t}</Text>
       </Pressable>)}

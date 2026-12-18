@@ -4,6 +4,9 @@ export const colors = { bg: "#101418", card: "#1b2129", border: "#2c3644",
   bad: "#ff7a7a", chip: "#26303d" };
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, padding: 16 },
+  // Scrollable content gets generous bottom clearance so the sticky tab
+  // footer never covers the last controls; they can scroll fully above it.
+  screenContent: { paddingBottom: 112 },
   h1: { color: colors.text, fontSize: 24, fontWeight: "700", marginBottom: 4 },
   h2: { color: colors.text, fontSize: 17, fontWeight: "700", marginTop: 18, marginBottom: 8 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },

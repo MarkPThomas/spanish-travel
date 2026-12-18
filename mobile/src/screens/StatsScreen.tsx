@@ -16,7 +16,7 @@ function Bar({ score }: { score: number }) {
 export default function StatsScreen({ state }: { state: AppState }) {
   const s = stats(SEED_DECK, state.progress);
   const cal = calibrationSummary(state.progress);
-  return <ScrollView style={ui.screen}>
+  return <ScrollView style={ui.screen} contentContainerStyle={ui.screenContent}>
     <Text style={ui.h1}>Stats</Text>
     <Text style={ui.muted}>{dialectSummary(state.settings.dialect)}</Text>
     <View style={[ui.card, { marginTop: 12 }]}>

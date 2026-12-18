@@ -70,8 +70,11 @@ function startSession() {
   nextCard();
 }
 function syncRateControls() {
-  document.querySelectorAll(".tts-rate").forEach((sel) =>
-    sel.value = String(settings.ttsRate));
+  document.querySelectorAll(".tts-rate").forEach((btn) => {
+    const active = Number(btn.dataset.rate) === settings.ttsRate;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
   document.querySelectorAll(".tts-auto").forEach((box) =>
     box.checked = settings.autoAdvance);
   const el = $("#tts-effective");
@@ -90,10 +93,17 @@ async function updateSettings(patch) {
   for (const entry of session)
     entry.ttsRate = rateForCard(settings, hearing, entry.stage);
   if (current) $("#card-area").textContent =
-    `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(current.ttsRate)}`;
+    `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(settings.ttsRate)}`;
 }
-document.querySelectorAll(".tts-rate").forEach((sel) =>
-  sel.addEventListener("change", () => updateSettings({ ttsRate: Number(sel.value) })));
+document.querySelectorAll(".tts-rate").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    // A manual speed choice wins exactly: auto-advance must not raise it
+    // back up (that made Slow/Careful sound identical), and replaying the
+    // prompt gives immediate audible confirmation at the chosen rate.
+    await updateSettings({ ttsRate: Number(btn.dataset.rate), autoAdvance: false });
+    if (current && !$("#view-review").hidden) speakPrompt(settings.ttsRate);
+    else speak("Así suena esta velocidad.", ttsLocale(settings.dialect), settings.ttsRate);
+  }));
 document.querySelectorAll(".tts-auto").forEach((box) =>
   box.addEventListener("change", () => updateSettings({ autoAdvance: box.checked })));
 function syncDialectControls() {
@@ -161,7 +171,7 @@ function renderCard() {
     : "Standard form";
   $("#card-format").textContent = FORMAT_LABELS[format];
   $("#card-area").textContent =
-    `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(current.ttsRate)}`;
+    `${AREA_LABELS[current.area]} · ${current.stage} · 🔊 ${rateLabel(settings.ttsRate)}`;
   $("#card-mode").textContent =
     `Mode ${current.modeOrder}/4: ${RESPONSE_MODES[current.modeOrder - 1].label}`;
   $("#card-support").textContent = SUPPORT_LABELS[current.support]
@@ -173,13 +183,15 @@ function renderCard() {
   optsEl.innerHTML = format === "select"
     ? (current.options || selectOptions(card, session.map((e) => e.card),
         progress[card.id]))
-        .map((o) => `<button data-option="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")
+        .map((o) => `<button type="button" aria-pressed="false" data-option="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")
     : "";
   optsEl.querySelectorAll("[data-option]").forEach((b) =>
     b.addEventListener("click", () => {
       $("#attempt").value = b.dataset.option;
-      optsEl.querySelectorAll("[data-option]").forEach((x) =>
-        x.classList.toggle("active", x === b));
+      optsEl.querySelectorAll("[data-option]").forEach((x) => {
+        x.classList.toggle("active", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      });
     }));
   $("#card-prompt-label").textContent = card.kind === "grammar"
     ? `Conjugate: ${card.prompt}` +
@@ -216,11 +228,11 @@ function renderCard() {
   $("#btn-tts").disabled = !ttsAvailable();
   if (isAudioPrompt(format)) speakPrompt();
 }
-function speakPrompt() {
+function speakPrompt(rate = current.ttsRate) {
   const meta = FORMAT_MATRIX[current.format];
   if (meta.promptLang === "en")
-    speak(current.card.en.split("/")[0], "en-US", current.ttsRate);
-  else speak((current.promptCard || current.card).es, ttsLocale(settings.dialect), current.ttsRate);
+    speak(current.card.en.split("/")[0], "en-US", rate);
+  else speak((current.promptCard || current.card).es, ttsLocale(settings.dialect), rate);
 }
 // Manual mode override: step easier/harder than the auto-assigned format;
 // the grade is then weighted by the mode actually used.
@@ -255,6 +267,12 @@ document.querySelectorAll("[data-conf]").forEach((btn) =>
     document.querySelectorAll("[data-conf]").forEach((b) =>
       b.classList.toggle("active", b === btn));
   }));
+$("#attempt").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !$("#btn-reveal").hidden) {
+    e.preventDefault();
+    $("#btn-reveal").click();
+  }
+});
 $("#btn-reveal").addEventListener("click", () => {
   if (!current) return;
   const { card, format } = current;
@@ -318,7 +336,7 @@ $("#btn-reveal").addEventListener("click", () => {
   $("#elaboration").value = progress[card.id]?.note || "";
   $("#answer").hidden = false; $("#btn-reveal").hidden = true;
 });
-$("#btn-tts").addEventListener("click", () => current && speakPrompt());
+$("#btn-tts").addEventListener("click", () => current && speakPrompt(settings.ttsRate));
 $("#btn-mic").addEventListener("click", async () => {
   if (!current) return;
   $("#mic-result").textContent = "🎤 Listening… say it in Spanish";

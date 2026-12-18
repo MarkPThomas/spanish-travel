@@ -5,13 +5,15 @@ import { FOCUS_COUNTRIES, FOCUS_LABELS, MIX_PRESETS, addressGuidance,
 import { clampRate, rateLabel } from "../core/speechText";
 import type { AppState } from "../state";
 import { ui } from "../theme";
+import { speak } from "../speech/tts";
+import { ttsLocale } from "../core/dialect";
 import { Btn, Stepper } from "../components";
 export default function SettingsScreen({ state }: { state: AppState }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const d = state.settings.dialect;
   const setDialect = (patch: Partial<typeof d>) =>
     state.updateSettings({ ...state.settings, dialect: { ...d, ...patch } });
-  return <ScrollView style={ui.screen}>
+  return <ScrollView style={ui.screen} contentContainerStyle={ui.screenContent}>
     <Text style={ui.h1}>Settings</Text>
     <Text style={ui.muted}>{dialectSummary(d)}</Text>
     <Text style={ui.h2}>Focus country</Text>
@@ -34,11 +36,16 @@ export default function SettingsScreen({ state }: { state: AppState }) {
       <Btn key={v} label={v} on={d.variantDisplay === v}
         onPress={() => setDialect({ variantDisplay: v })} />)}</View>
     <Text style={ui.h2}>Speech</Text>
-    <Stepper label="TTS rate ceiling" value={state.settings.ttsRate} min={0.6} max={1}
+    <Stepper label="Speech speed" value={state.settings.ttsRate} min={0.6} max={1}
       step={0.05} format={rateLabel}
-      onChange={(v) => state.updateSettings({ ...state.settings, ttsRate: clampRate(v) })} />
+      onChange={(v) => {
+        const ttsRate = clampRate(v);
+        state.updateSettings({ ...state.settings, ttsRate, autoAdvance: false });
+        speak("Así suena esta velocidad.",
+          { language: ttsLocale(state.settings.dialect), rate: ttsRate });
+      }} />
     <Text style={ui.muted}>0.60× slow practice to 1.00× native — never above native.
-      New/young cards play slower than the ceiling.</Text>
+      Changing speed plays a sample at exactly that speed.</Text>
     <View style={[ui.row, { marginTop: 10 }]}>
       <Btn label={`Auto-advance with hearing: ${state.settings.autoAdvance ? "on" : "off"}`}
         on={state.settings.autoAdvance}

@@ -54,14 +54,13 @@
     </div>
     <p id="dialect-summary" class="muted"></p>
     <div class="row">
-      <label>Speech speed
-        <select class="tts-rate" aria-label="Speech speed">
-          <option value="0.6">Slow 0.60×</option>
-          <option value="0.75">Careful 0.75×</option>
-          <option value="0.9">Natural− 0.90×</option>
-          <option value="1">Native 1.00×</option>
-        </select>
-      </label>
+      <div class="tts-speed" role="group" aria-label="Speech speed">
+        <span class="muted">Speech speed</span>
+        <button type="button" class="tts-rate" data-rate="0.6" aria-pressed="false">Slow 0.60×</button>
+        <button type="button" class="tts-rate" data-rate="0.75" aria-pressed="false">Careful 0.75×</button>
+        <button type="button" class="tts-rate" data-rate="0.9" aria-pressed="false">Natural− 0.90×</button>
+        <button type="button" class="tts-rate" data-rate="1" aria-pressed="false">Native 1.00×</button>
+      </div>
       <label><input type="checkbox" class="tts-auto"> Auto-advance speed as hearing improves</label>
     </div>
     <p class="muted">Three areas — Reading+Writing, Hearing, Speaking. New
@@ -95,7 +94,7 @@
         <button id="btn-easier">⬇ Easier</button>
         <button id="btn-harder">⬆ Harder</button>
       </div>
-      <label class="attempt">Generate it first — type your answer before revealing
+      <label class="attempt">Your answer — choose above or type it, then submit
         <input id="attempt" type="text" autocomplete="off" autocapitalize="off"
                placeholder="Your attempt (saying it aloud counts too)">
       </label>
@@ -105,7 +104,7 @@
         <button data-conf="2">Fairly sure</button>
         <button data-conf="3">Certain</button>
       </div>
-      <button id="btn-reveal" class="primary">Reveal answer</button>
+      <button id="btn-reveal" class="primary">Submit answer</button>
       <div id="answer" hidden>
         <p id="attempt-feedback" role="status"></p>
         <p id="card-answer-es" class="es"></p>
@@ -119,6 +118,7 @@
           <textarea id="elaboration" rows="2"
             placeholder="Your association / own sentence (saved with this card)"></textarea>
         </label>
+        <p class="muted">How did you do? Tap one to continue.</p>
         <div class="grades">
           <button data-grade="again">Again</button>
           <button data-grade="hard">Hard</button>
@@ -216,14 +216,13 @@
     feeds both Hearing and Speaking.</p>
     <div id="profile-areas"></div>
     <div class="row">
-      <label>Speech speed
-        <select class="tts-rate" aria-label="Speech speed">
-          <option value="0.6">Slow 0.60×</option>
-          <option value="0.75">Careful 0.75×</option>
-          <option value="0.9">Natural− 0.90×</option>
-          <option value="1">Native 1.00×</option>
-        </select>
-      </label>
+      <div class="tts-speed" role="group" aria-label="Speech speed">
+        <span class="muted">Speech speed</span>
+        <button type="button" class="tts-rate" data-rate="0.6" aria-pressed="false">Slow 0.60×</button>
+        <button type="button" class="tts-rate" data-rate="0.75" aria-pressed="false">Careful 0.75×</button>
+        <button type="button" class="tts-rate" data-rate="0.9" aria-pressed="false">Natural− 0.90×</button>
+        <button type="button" class="tts-rate" data-rate="1" aria-pressed="false">Native 1.00×</button>
+      </div>
       <label><input type="checkbox" class="tts-auto"> Auto-advance as hearing improves</label>
     </div>
     <p id="tts-effective" class="muted" role="status"></p>

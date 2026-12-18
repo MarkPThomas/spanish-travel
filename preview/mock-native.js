@@ -4,7 +4,7 @@
   if (!new URLSearchParams(location.search).has('preview')) return;
   const state = { altFt: 10152, timer: null };
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#111;color:#eee;padding:8px;font:13px system-ui;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+  bar.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#111;color:#eee;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));font:13px system-ui;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
   bar.innerHTML = `<strong>Mock native</strong>
     <label>Alt ft <input id="mn-alt" type="number" value="10152" style="width:80px"></label>
     <button id="mn-snap">Snapshot now</button>
@@ -12,6 +12,17 @@
     <button id="mn-notif">Test notification</button>
     <span id="mn-log" aria-live="polite"></span>`;
   document.body.appendChild(bar);
+  // Reserve exactly the bar's real height so the fixed footer never hides
+  // app content (it wraps taller on narrow phones). Scroll padding keeps
+  // focused fields and the submit/grade buttons clear of it too.
+  const reserveBarSpace = () => {
+    const h = Math.ceil(bar.getBoundingClientRect().height);
+    document.body.style.paddingBottom = `${h}px`;
+    document.documentElement.style.scrollPaddingBottom = `${h}px`;
+  };
+  reserveBarSpace();
+  if (window.ResizeObserver) new ResizeObserver(reserveBarSpace).observe(bar);
+  addEventListener('resize', reserveBarSpace);
   const log = (m) => { bar.querySelector('#mn-log').textContent = m; };
   function snapshot(src) {
     const alt = +bar.querySelector('#mn-alt').value;

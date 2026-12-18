@@ -25,7 +25,7 @@ export default function BrowseScreen({ state }: { state: AppState }) {
       {FILTERS.map((f) => <Btn key={f} label={COUNTRY_LABELS[f] || f} on={filter === f}
         onPress={() => setFilter(f)} />)}
     </View>
-    <FlatList data={cards} keyExtractor={(c) => c.id} renderItem={({ item: c }) => {
+    <FlatList contentContainerStyle={ui.screenContent} data={cards} keyExtractor={(c) => c.id} renderItem={({ item: c }) => {
       const pres = presentationFor(c, state.settings.dialect, state.progress[c.id]);
       return <View style={ui.card}>
         <Text style={{ color: colors.text, fontSize: 20, fontWeight: "700" }}>{c.es}</Text>

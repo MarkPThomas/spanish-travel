@@ -64,7 +64,7 @@ test("pairing: correct locks, wrong counts a mistake and stays in play", () => {
   assert.equal(matchScore(state), "5/5 matched · 1 mistake");
 });
 
-test("UI wiring: Match tab, drag + tap-tap strips, SW v13 precaches match.js", () => {
+test("UI wiring: Match tab, drag + tap-tap strips, SW v14 precaches match.js", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
@@ -80,6 +80,6 @@ test("UI wiring: Match tab, drag + tap-tap strips, SW v13 precaches match.js", (
   assert.match(app, /matchState\.selected/); // tap-tap path
   assert.match(css, /\.strip\{/);
   assert.match(css, /touch-action:none/);
-  assert.match(sw, /spanish-app-v13/);
+  assert.match(sw, /spanish-app-v14/);
   assert.match(sw, /"match\.js"/);
 });
