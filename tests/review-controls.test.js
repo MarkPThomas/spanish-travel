@@ -34,7 +34,7 @@ test("flashcard answer submission is explicit for chosen or typed answers", () =
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v18/);
+  assert.match(sw, /spanish-app-v19/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -79,5 +79,27 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
   // Page scrolls once to the card top on each swap instead.
   assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v18/);
+  assert.match(sw, /spanish-app-v19/);
+});
+
+test("word and choices are first and visible in the challenge", () => {
+  const challenge = html.slice(html.indexOf('id="challenge"'), html.indexOf('id="answer"'));
+  // Prompt word + answer choices precede every fold/tool/input, and are
+  // not nested inside a collapsed details element.
+  assert.ok(challenge.indexOf('id="card-prompt-label"') < challenge.indexOf('id="card-es"'));
+  assert.ok(challenge.indexOf('id="card-es"') < challenge.indexOf('id="select-options"'));
+  assert.ok(challenge.indexOf('id="select-options"') < challenge.indexOf('class="card-details"'));
+  assert.ok(challenge.indexOf('id="select-options"') < challenge.indexOf('card-tools'));
+  assert.ok(challenge.indexOf('id="select-options"') < challenge.indexOf('id="attempt"'));
+  assert.doesNotMatch(challenge.slice(0, challenge.indexOf('id="select-options"')), /<details/);
+  // Render unhides the challenge before secondary UI and populates both
+  // the prompt word and (for select cards) the choice buttons.
+  assert.match(app, /Core challenge first[\s\S]*?\$\("#challenge"\)\.hidden = false;/);
+  assert.match(app, /optsEl\.hidden = format !== "select";/);
+  assert.match(app, /\$\("#card-es"\)\.textContent =/);
+  assert.match(css, /#select-options:not\(\[hidden\]\)\{display:flex\}/);
+  // A stale shell without the Options fold cannot throw before render.
+  assert.match(app, /function setOptionsSummary\(text\) \{\s+const summary = document\.querySelector\("\.card-options summary"\);\s+if \(summary\) summary\.textContent = text;/);
+  assert.doesNotMatch(app, /querySelector\("\.card-options summary"\)\.textContent/);
+  assert.match(sw, /spanish-app-v19/);
 });

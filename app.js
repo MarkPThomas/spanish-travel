@@ -178,15 +178,25 @@ function nextCard() {
   }
   renderCard();
 }
+function setOptionsSummary(text) {
+  const summary = document.querySelector(".card-options summary");
+  if (summary) summary.textContent = text;
+}
 function renderCard() {
   const { card, format } = current;
   const promptCard = current.promptCard || card;
   confidence = 3; hintsUsed = 0;
+  // Core challenge first: a stale/mixed shell must never leave the word
+  // and choices blank because secondary fold/badge UI is absent.
+  $("#challenge").hidden = false;
+  $("#answer").hidden = true;
+  $("#btn-reveal").hidden = false;
+  $("#grade-actions").hidden = true;
   $("#hint-text").textContent = "";
   $("#btn-hint").disabled = false;
   document.querySelectorAll("[data-conf]").forEach((b) => b.classList.toggle("active", b.dataset.conf === "3"));
   $("#attempt").value = "";
-  document.querySelector(".card-options summary").textContent = "Options · confidence: Certain";
+  setOptionsSummary("Options · confidence: Certain");
   $("#card-category").textContent = card.category;
   $("#card-country").textContent = current.dialect?.target === "regional"
     ? `◆ ${FOCUS_LABELS[settings.dialect.focusCountry]} form`
@@ -291,8 +301,7 @@ document.querySelectorAll("[data-conf]").forEach((btn) =>
     confidence = Number(btn.dataset.conf);
     document.querySelectorAll("[data-conf]").forEach((b) =>
       b.classList.toggle("active", b === btn));
-    document.querySelector(".card-options summary").textContent =
-      `Options · confidence: ${btn.textContent}`;
+    setOptionsSummary(`Options · confidence: ${btn.textContent}`);
   }));
 $("#attempt").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !$("#btn-reveal").hidden) {

@@ -153,6 +153,8 @@ nav{flex-wrap:wrap}
 .review-card p:empty{display:none}
 .review-card .es{font-size:clamp(1.65rem,8vw,2rem);margin:8px 0 2px}
 .review-card .row{margin:8px 0}
+#select-options:not([hidden]){display:flex}
+#card-es{min-height:1.2em}
 .review-card .attempt{margin:8px 0}
 .review-actions{margin-top:12px}
 .review-actions #btn-reveal{margin-top:0}

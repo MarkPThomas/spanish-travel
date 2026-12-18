@@ -98,6 +98,6 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v17 precaches read.js", 
   assert.match(app, /TextDetector/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /renderIgPosts\(\);/);
-  assert.match(sw, /spanish-app-v18/);
+  assert.match(sw, /spanish-app-v19/);
   assert.ok(sw.includes('"read.js"'));
 });
