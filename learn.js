@@ -18,6 +18,7 @@ import { filterByCountry } from "./regional.js";
 import { normalizeDialectSettings, effectiveShare, presentationFor, isRegionalCard } from "./dialect.js";
 import { FORMATS, FORMAT_LABELS, FORMAT_MATRIX, eligibleFormats,
   formatPool, stageFor, rateForCard, normalizeSettings } from "./modality.js";
+import { AIDED_RECALL_CHOICES } from "./session-mode.js";
 
 export { FORMATS, FORMAT_LABELS };
 
@@ -274,10 +275,11 @@ export function stretchPool(state, opts = {}) {
   return pool.length ? pool : formatPool(state, opts.areaScores || null);
 }
 
-// Multiple-choice options for recognition-select: the correct English
-// gloss plus up to 3 distractors, same category preferred, deterministic
-// per card+review so re-renders don't reshuffle. Distractors drawn from
-// the supplied pool (session cards); fewer if the pool is tiny.
+// Multiple-choice options for aided recognition-select: always five
+// choices — the correct English gloss plus four distractors, same
+// category preferred, deterministic per card+review so re-renders don't
+// reshuffle. Callers pass the full deck so a small session/category can
+// never shrink the list; fewer only if the supplied pool itself is tiny.
 /** @param {Card} card @param {Card[]} pool
  *  @param {CardState|null|undefined} state @returns {string[]} */
 export function selectOptions(card, pool, state) {
@@ -290,7 +292,7 @@ export function selectOptions(card, pool, state) {
       || hash(card.id + a.id) - hash(card.id + b.id));
   const options = [correct];
   for (const c of candidates) {
-    if (options.length >= 4) break;
+    if (options.length >= AIDED_RECALL_CHOICES) break;
     const gloss = c.en.split("/")[0].trim();
     if (seen.has(normalizeText(gloss))) continue;
     seen.add(normalizeText(gloss));

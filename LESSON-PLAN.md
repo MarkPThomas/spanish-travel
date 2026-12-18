@@ -128,7 +128,7 @@ prompt-modality → response-modality cell, tiered easy→hard:
 **Response-mode ladder.** Independent of prompt channel (written ES /
 written EN / audio ES / audio EN — English TTS where the prompt is
 English), what you must *produce* climbs four modes as a card matures:
-**1 recognition-select** (tap the meaning; distractors from the same
+**1 recognition-select** (tap the meaning from five choices; distractors from the same
 category) → **2 written recall EN** → **3 written production ES** →
 **4 spoken production ES**. First exposure is always mode 1. Scaffolded
 variants (cloze context, dictation, read-aloud text) sit a tier below

@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { normalizeSessionMode, difficultyBreakdown, difficultyText,
-  formatForSessionMode, scoreAttempt, emptyScore, applyScore, scoreText }
+import { AIDED_RECALL_CHOICES, normalizeSessionMode, difficultyBreakdown,
+  difficultyText, formatForSessionMode, scoreAttempt, emptyScore,
+  applyScore, scoreText }
   from "../session-mode.js";
 import { normalizeSettings } from "../modality.js";
+import { DECK } from "../deck.js";
+import { selectOptions } from "../learn.js";
+import { GRAMMAR_CARDS, grammarOptions } from "../grammar.js";
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 const html = read("index.html"), app = read("app.js"), css = read("styles.css");
@@ -23,6 +27,28 @@ test("session mode toggles normalize; generation cannot choose from a list", () 
   assert.deepEqual(normalizeSettings({ sessionMode:
     { delivery: "listening", recall: "aided", response: "speak" } }).sessionMode,
     { delivery: "listening", recall: "aided", response: "speak" });
+});
+
+test("aided recall lists always have five choices", () => {
+  assert.equal(AIDED_RECALL_CHOICES, 5);
+  // Vocab flashcards draw distractors from the full deck in the UI, so a
+  // small session/category cannot shrink the list below five.
+  for (const card of DECK) {
+    const options = selectOptions(card, DECK, undefined);
+    assert.equal(options.length, 5, card.id);
+    assert.equal(new Set(options).size, 5, card.id);
+    assert.ok(options.includes(card.en.split("/")[0].trim()), card.id);
+  }
+  assert.match(app, /selectOptions\(card, ALL_CARDS, progress\[card\.id\]\)/);
+  // Grammar drills too, including commands (only three command persons)
+  // and paradigms whose distinct forms repeat.
+  for (const card of GRAMMAR_CARDS) {
+    const options = grammarOptions(card);
+    assert.equal(options.length, 5, card.id);
+    assert.equal(new Set(options).size, 5, card.id);
+    assert.ok(options.includes(card.es), card.id);
+    assert.deepEqual(grammarOptions(card), options, card.id);
+  }
 });
 
 test("difficulty = word stage + delivery + recall + response (1-8)", () => {
@@ -91,7 +117,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles, one answer surface, auto-advance, SW v32", () => {
+test("UI wiring: compact toggles, one answer surface, auto-advance, SW v33", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -114,6 +140,6 @@ test("UI wiring: compact toggles, one answer surface, auto-advance, SW v32", () 
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v32/);
+  assert.match(sw, /spanish-app-v33/);
   assert.match(sw, /"session-mode\.js"/);
 });

@@ -22,6 +22,9 @@ import { compareTranscript, normalizeText } from "./speech.js";
 
 export const DELIVERIES = ["reading", "listening"];
 export const RECALLS = ["aided", "generation"];
+// Mark's rule: whenever aided recall presents a list, it always has
+// exactly five choices (the answer plus four distractors).
+export const AIDED_RECALL_CHOICES = 5;
 export const RESPONSES = ["choose", "write", "speak"];
 /** @type {SessionMode} */
 export const DEFAULT_SESSION_MODE = { delivery: "reading", recall: "aided", response: "choose" };

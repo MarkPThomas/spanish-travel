@@ -13,7 +13,7 @@ const seeded = (seed = 42) => () => {
 const GENERAL = CATEGORIES.filter((c) =>
   !["slang", "cussing", "idioms"].includes(c));
 
-test("easy: sentence blank with four unique options incl. the answer", () => {
+test("easy: sentence blank with five unique options incl. the answer", () => {
   const state = buildFillBlankRound(DECK,
     { size: 8, mode: "easy", rng: seeded(7) });
   assert.equal(state.questions.length, 8);
@@ -22,8 +22,8 @@ test("easy: sentence blank with four unique options incl. the answer", () => {
     assert.ok(!q.prompt.startsWith("_____  ("),
       "no English-cue fallback prompts");
     assert.equal(q.sentence, q.prompt.replace("_____", q.answer));
-    assert.equal(q.options.length, 4);
-    assert.equal(new Set(q.options.map((o) => o.toLowerCase())).size, 4);
+    assert.equal(q.options.length, 5);
+    assert.equal(new Set(q.options.map((o) => o.toLowerCase())).size, 5);
     assert.ok(q.options.includes(q.answer));
     // Capitalization matches the answer, so case cannot give it away.
     const cap = /^[A-ZÁÉÍÓÚÑ]/.test(q.answer);
@@ -62,6 +62,7 @@ test("every general vocab set can field a full 8-question round", () => {
       { category, size: 8, mode: "easy", rng: seeded(11) });
     assert.equal(state.questions.length, 8, category);
     assert.ok(state.questions.every((q) => q.category === category));
+    assert.ok(state.questions.every((q) => q.options.length === 5), category);
   }
 });
 
@@ -77,6 +78,6 @@ test("UI wiring: easy/hard modes, options + typed answer, SW v30", () => {
   assert.match(app, /from "\.\/fillblank\.js"/);
   assert.match(app, /buildFillBlankRound/);
   assert.match(app, /answerFillBlank/);
-  assert.match(sw, /spanish-app-v32/);
+  assert.match(sw, /spanish-app-v33/);
   assert.match(sw, /"fillblank\.js"/);
 });

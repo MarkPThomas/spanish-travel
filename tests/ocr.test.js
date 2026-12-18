@@ -64,7 +64,7 @@ test("pinned Spanish Tesseract CDN; SW caches only OCR assets cross-origin", () 
   assert.equal(isOcrAssetUrl("https://example.com/tesseract.js"), false);
 });
 
-test("wiring: submit/paste/drop/share all OCR; SW v32 precaches ocr.js", () => {
+test("wiring: submit/paste/drop/share all OCR; SW v33 precaches ocr.js", () => {
   const app = read("app.js"), html = read("index.html"),
     sw = read("sw.js"), manifest = JSON.parse(read("manifest.webmanifest"));
   assert.match(app, /from "\.\/ocr\.js"/);
@@ -76,7 +76,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v32 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v32/);
+  assert.match(sw, /spanish-app-v33/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));

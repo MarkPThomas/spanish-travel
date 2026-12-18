@@ -1,7 +1,7 @@
 import { DECK, CATEGORIES, CATEGORY_GROUPS } from "./deck.js";
 import { GRAMMAR_CARDS, VERB_GROUPS, verbGroupLabel, TENSES, TENSE_LABELS,
   TENSE_NOTES, ADDRESS_NOTES, PERSON_LABELS, paradigm,
-  checkConjugation } from "./grammar.js";
+  checkConjugation, grammarOptions } from "./grammar.js";
 import { MIDNIGHT_PASSAGE, PASSAGE_SEGMENTS, analysisById,
   paradigmRows } from "./passage.js";
 import { buildRound, createMatchState, attemptMatch, matchScore }
@@ -237,16 +237,6 @@ function answerTargets() {
   return [...new Set([promptCard.es, current.dialect?.standardForm,
     current.dialect?.targetForm].filter(Boolean))];
 }
-function grammarOptions(card) {
-  const correct = current.dialect?.targetForm || card.es;
-  const forms = [...new Set(paradigm(card.verb, card.tense)
-    .map((r) => r.form).filter((f) => f !== correct))];
-  const seed = [...card.id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
-  const distractors = forms.slice(seed % Math.max(1, forms.length))
-    .concat(forms).slice(0, 3);
-  return [correct, ...distractors]
-    .sort((a, b) => ((seed + a.length * 7) % 5) - ((seed + b.length * 7) % 5));
-}
 function renderCard() {
   const { card } = current;
   const promptCard = current.promptCard || card;
@@ -291,8 +281,9 @@ function renderCard() {
   const optsEl = $("#select-options");
   optsEl.hidden = mode.response !== "choose";
   optsEl.innerHTML = mode.response === "choose"
-    ? (card.kind === "grammar" ? grammarOptions(card)
-        : selectOptions(card, session.map((e) => e.card), progress[card.id]))
+    ? (card.kind === "grammar"
+        ? grammarOptions(card, current.dialect?.targetForm || card.es)
+        : selectOptions(card, ALL_CARDS, progress[card.id]))
         .map((o) => `<button type="button" aria-pressed="false" data-option="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")
     : "";
   optsEl.querySelectorAll("[data-option]").forEach((b) =>

@@ -1,12 +1,14 @@
 // @ts-check
 /**
  * Fill-in-the-blank challenges built from deck example sentences.
- * Easy mode offers four Spanish options; hard mode asks for the missing
+ * Easy mode is aided recall, so it always offers five Spanish options;
+ * hard mode asks for the missing
  * word or phrase from scratch. Neither mode touches SRS intervals.
  */
 import { clozeFor } from "./learn.js";
 import { shuffled } from "./match.js";
 import { normalizeText } from "./speech.js";
+import { AIDED_RECALL_CHOICES } from "./session-mode.js";
 
 const EXCLUDED = new Set(["slang", "cussing", "idioms"]);
 const ARTICLES = new Set(["el", "la", "los", "las", "un", "una", "unos", "unas"]);
@@ -84,7 +86,7 @@ export function fillBlankQuestion(card, pool, rng = Math.random,
     });
   }
   options.sort((a, b) => b.score - a.score);
-  if (options.length < 3) return null;
+  if (options.length < AIDED_RECALL_CHOICES - 1) return null;
   return {
     id: card.id,
     category: card.category,
@@ -94,7 +96,7 @@ export function fillBlankQuestion(card, pool, rng = Math.random,
     es: card.es,
     en: card.en,
     options: shuffled([cloze.answer,
-      ...options.slice(0, 3).map((c) => c.option)], rng),
+      ...options.slice(0, AIDED_RECALL_CHOICES - 1).map((c) => c.option)], rng),
   };
 }
 

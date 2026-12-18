@@ -16,6 +16,7 @@
 // America uses ustedes). Drill cards share the deck card shape so they flow
 // through the same SRS, interleaving, and format rotation as vocab.
 import { normalizeText } from "./speech.js";
+import { AIDED_RECALL_CHOICES } from "./session-mode.js";
 
 /** @type {Person[]} */
 export const PERSONS = ["yo", "tu", "vos", "usted", "nosotros", "ustedes"];
@@ -161,6 +162,51 @@ export function conjugate(verb, tense, person) {
 export const paradigm = (verb, tense) =>
   (tense === "command" ? COMMAND_PERSONS : PERSONS)
     .map((person) => ({ person, form: conjugate(verb, tense, person) }));
+
+/**
+ * Five aided-recall choices for a conjugation drill: the correct form
+ * plus four distractors. Same verb/tense other persons come first; when
+ * a paradigm has too few distinct forms (commands have only three
+ * persons, some imperfect forms repeat), fill from the same verb in
+ * other tenses, then other verbs in the same tense/person. Deterministic
+ * per card so re-renders don't reshuffle.
+ * @param {GrammarCard} card @param {string} [correct]
+ * @returns {string[]}
+ */
+export function grammarOptions(card, correct = card.es) {
+  const tiers = [
+    paradigm(card.verb, card.tense).map((r) => r.form),
+    TENSES.filter((tense) => tense !== card.tense)
+      .flatMap((tense) => {
+        try { return [conjugate(card.verb, tense, card.person)]; }
+        catch { return []; }
+      }),
+    VERB_LIST.filter((verb) => verb !== card.verb)
+      .flatMap((verb) => {
+        try { return [conjugate(verb, card.tense, card.person)]; }
+        catch { return []; }
+      }),
+    TENSES.flatMap((tense) => paradigm(card.verb, tense).map((r) => r.form)),
+  ];
+  const seed = [...card.id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  const seen = new Set([correct]);
+  const distractors = [];
+  for (const tier of tiers) {
+    const forms = [...new Set(tier)].filter((form) => !seen.has(form));
+    const rotated = forms.length
+      ? forms.slice(seed % forms.length).concat(forms.slice(0, seed % forms.length))
+      : [];
+    for (const form of rotated) {
+      if (distractors.length >= AIDED_RECALL_CHOICES - 1) break;
+      seen.add(form);
+      distractors.push(form);
+    }
+    if (distractors.length >= AIDED_RECALL_CHOICES - 1) break;
+  }
+  return [correct, ...distractors]
+    .sort((a, b) => ((seed + a.length * 7) % AIDED_RECALL_CHOICES)
+      - ((seed + b.length * 7) % AIDED_RECALL_CHOICES));
+}
 
 // Accents carry meaning here (habla vs hablá, esta vs está), so a match
 // that only works after stripping accents is flagged, not silently passed.

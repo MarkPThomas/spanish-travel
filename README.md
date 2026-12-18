@@ -27,7 +27,7 @@ open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully 
 | `itinerary.js` + `AI-LESSONS.md` | Rule-based daily lesson assembler from itinerary legs (activity vocab, slang near arrival, grammar arc, weakest domain); AI pack generation design + guardrails |
 | `srs.js` | SM-2 lite, pure module (Again/Hard/Good/Easy; ease 1.3–2.8; Again relearns in ~10 min, then expanding intervals 1 d → 6 d → ease-scaled); per-card persisted stage/peakStage (lapse demotes one step), mode history, stretch-practice grading (success leaves schedule untouched) |
 | `modality.js` | Three-area modality matrix (11 prompt→response formats, tiers 1–4) for profile/SRS weighting, SRS-stage difficulty ladder + proficiency unlock, TTS rate progression (stage offsets, auto-advance), persisted settings incl. session mode |
-| `session-mode.js` | Learner-controlled session modes (pure): delivery reading/listening × recall aided/generation × response choose/write/speak toggles (generation cannot choose from a list; exactly one answer surface), difficulty = word stage + delivery + recall + response (1–8), dynamic scoring with partial credit for near writing/speaking and a session score counter — no self-grade step |
+| `session-mode.js` | Learner-controlled session modes (pure): delivery reading/listening × recall aided/generation × response choose/write/speak toggles (generation cannot choose from a list; exactly one answer surface; aided-recall lists always have five choices), difficulty = word stage + delivery + recall + response (1–8), dynamic scoring with partial credit for near writing/speaking and a session score counter — no self-grade step |
 | `learn.js` | Make It Stick mechanics, pure module: interleaving (category + modality + aided/pure), three-bucket session composition (due : new : mature-stretch ≈ 3:1:1, mature not-due cards re-enter at tier 3–4 pure modes), stage-weighted format rotation, hints (first letter → shape → context, grade-discounted), cloze, generation check, calibration |
 | `LESSON-PLAN.md` | Principles → features, 10–15 min session structure, weekly trip rhythm, drill vs. mixed |
 | `NATIVE.md` | Optional React Native / Jetpack Compose path: portable pure core, platform adapters (offline speech, notifications), decision matrix, migration triggers |
@@ -55,7 +55,7 @@ session-end reflection + final score, dialect focus + mixture ratio (standard Ca
 tables, Match tab (index-card strips: drag/tap-tap Spanish onto English;
 Opposites pairs mode — Spanish strip onto its Spanish opposite — and
 hard mode — type the opposite of a shown Spanish word; Fill in the
-blank easy — choose the missing Spanish word/phrase from four options —
+blank easy — choose the missing Spanish word/phrase from five options —
 and hard — write it from scratch, both from deck example sentences and
 filterable by vocab set; aided/pure recall, no SRS change), decayed domain+area proficiency profile + placement calibrator, itinerary
 trip lessons, 🔊 TTS, 🎤 mic pronunciation check, progress stats,

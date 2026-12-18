@@ -141,6 +141,8 @@ export function formatFor(card: Card, state?: CardState,
   const pool = [...raw].sort((a, b) => hash(card.id + a) - hash(card.id + b));
   return pool[(hash(card.id) + state.reviews) % pool.length];
 }
+// Aided recall always presents five choices: answer + four distractors.
+export const AIDED_RECALL_CHOICES = 5;
 export function selectOptions(card: Card, pool: Card[], state?: CardState): string[] {
   const correct = card.en.split("/")[0].trim();
   const seen = new Set([normalizeText(correct)]);
@@ -149,7 +151,7 @@ export function selectOptions(card: Card, pool: Card[], state?: CardState): stri
       || hash(card.id + a.id) - hash(card.id + b.id));
   const options = [correct];
   for (const c of candidates) {
-    if (options.length >= 4) break;
+    if (options.length >= AIDED_RECALL_CHOICES) break;
     const gloss = c.en.split("/")[0].trim();
     if (seen.has(normalizeText(gloss))) continue;
     seen.add(normalizeText(gloss)); options.push(gloss);

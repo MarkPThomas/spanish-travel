@@ -110,7 +110,7 @@ test("session entries carry area/stage/rate; modality interleaving", () => {
   const fresh = assignFormats(DECK.slice(0, 5), {},
     { settings: { ttsRate: 1.0, autoAdvance: false } });
   assert.ok(fresh.every((e) => e.format === "select" && e.modeOrder === 1
-    && e.ttsRate === 0.85 && e.options.length === 4
+    && e.ttsRate === 0.85 && e.options.length === 5
     && e.options.includes(e.card.en.split("/")[0].trim())));
 });
 
@@ -298,12 +298,12 @@ test("ladder: select -> write EN -> write ES -> speak ES; channels vary", () => 
   assert.equal(maxMode(st(8,6,30)), 4);     // spoken production mature
 });
 
-test("selectOptions: correct + 3 same-category distractors, deterministic", () => {
+test("selectOptions: aided recall always five choices, deterministic", () => {
   const card = DECK.find((c) => c.es === "gracias");
   const opts = selectOptions(card, DECK, undefined);
-  assert.equal(opts.length, 4);
+  assert.equal(opts.length, 5);
   assert.ok(opts.includes("thank you"));
-  assert.equal(new Set(opts).size, 4);
+  assert.equal(new Set(opts).size, 5);
   assert.deepEqual(selectOptions(card, DECK, undefined), opts);
   const travel = new Set(DECK.filter((c) => c.category === "travel")
     .map((c) => c.en.split("/")[0].trim()));
