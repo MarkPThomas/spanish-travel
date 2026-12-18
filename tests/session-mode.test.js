@@ -142,7 +142,7 @@ test("UI wiring: compact toggles, one answer surface, auto-advance, SW v35", () 
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v38/);
+  assert.match(sw, /spanish-app-v39/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -187,7 +187,7 @@ test("next-question difficulty: step mode easier/harder, clamped", () => {
   assert.match(html, /id="difficulty-label">Current 1\/8 · Next 1\/8</);
   assert.match(html, /id="difficulty-needle"[^>]*y2="15"/);
   assert.match(html, /id="future-difficulty-needle"[^>]*y2="25"/);
-  assert.match(html, /Drag dial ← easier · harder →/);
+  assert.match(html, /Drag the difficulty dial\s+← easier · harder →/);
   assert.match(html, /id="difficulty-dial"[^>]*role="slider"/);
   assert.doesNotMatch(html, /btn-next-(easier|same|harder)/);
   assert.match(app, /addEventListener\("pointerdown"/);

@@ -78,13 +78,22 @@
       </div>
       <label><input type="checkbox" class="tts-auto"> Auto-advance speed as hearing improves</label>
     </div>
-    <p class="muted">Session mode toggles above the card set delivery
+    <p class="muted">Session mode toggles between the instructions and
+    the card set delivery
     (reading/listening), recall (aided/generation), and response
     (choose/write/speak) — flip them any time and the session follows.
     Answers are scored dynamically, with partial credit for near writing
     or speaking; harder words and modes earn more points. Speech speed
     never exceeds native.</p>
     </details>
+    <div id="review-instructions" class="review-instructions">
+      <p id="card-prompt-label" class="review-prompt" role="status"></p>
+      <p class="muted review-dial-instruction">Drag the difficulty dial
+      ← easier · harder → for the next question. Black needle is this
+      question; blue needle is the next.</p>
+      <p class="next-difficulty"><span>Next question</span>
+        <span id="next-difficulty-preview" class="muted" role="status"></span></p>
+    </div>
     <div class="session-modes" aria-label="Session mode">
       <div class="mode-group" role="group" aria-label="Delivery">
         <span>Delivery</span>
@@ -128,17 +137,9 @@
             <text x="10" y="57">1</text><text x="86" y="57">8</text>
           </svg>
           <span id="difficulty-label">Current 1/8 · Next 1/8</span>
-          <span class="difficulty-drag-hint">Drag dial ← easier · harder →</span>
-        </div>
-        <div class="next-difficulty">
-          <span>Next question</span>
-          <p id="next-difficulty-preview" class="muted" role="status"></p>
         </div>
       </div>
       <div id="challenge">
-      <div class="challenge-head">
-        <p id="card-prompt-label" class="muted"></p>
-      </div>
       <p id="card-es" class="es"></p>
       <p id="card-dialect" class="muted"></p>
       <p id="card-pron" class="muted"></p>
@@ -152,8 +153,7 @@
       <p id="mic-result" role="status"></p>
       <p id="hint-text" class="muted" role="status"></p>
       <label class="attempt" id="attempt-wrap" hidden><span id="attempt-label">Your answer</span>
-        <input id="attempt" type="text" autocomplete="off" autocapitalize="off"
-               placeholder="Type it from scratch">
+        <input id="attempt" type="text" autocomplete="off" autocapitalize="off">
       </label>
       </div>
       <div id="answer" hidden>
@@ -167,8 +167,7 @@
         <p id="card-example" class="muted"></p>
         <p id="card-note" class="note"></p>
         <label class="attempt"><span id="elaboration-prompt"></span>
-          <textarea id="elaboration" rows="2"
-            placeholder="Your association / own sentence (saved with this card)"></textarea>
+          <textarea id="elaboration" rows="2"></textarea>
         </label>
         </details>
       </div>

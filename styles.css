@@ -174,12 +174,14 @@ nav{flex-wrap:wrap}
 .review-card .es{font-size:clamp(1.65rem,8vw,2rem);margin:8px 0 2px}
 .review-card .row{margin:8px 0}
 #select-options:not([hidden]){display:flex}
-.challenge-head{display:flex;align-items:flex-start;gap:10px}
-.challenge-head #card-prompt-label{flex:1;margin-top:6px}
+.review-instructions{margin:12px 2px 4px;text-align:left;scroll-margin-top:8px}
+.review-instructions p{margin:4px 0}
+.review-prompt{font-weight:700;color:var(--accent)}
+.review-dial-instruction{font-size:.86rem}
+.next-difficulty{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.next-difficulty>span:first-child{color:var(--muted);font-size:.8rem;font-weight:600}
+#next-difficulty-preview{font-size:.82rem}
 .difficulty-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.next-difficulty{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:1;min-width:180px}
-.next-difficulty>span{color:var(--muted);font-size:.8rem;font-weight:600}
-#next-difficulty-preview{flex-basis:100%;margin:0;font-size:.82rem}
 /* Dual-needle dial: full black needle = current question; shorter blue
    needle = next question. Dragging a finger left/right across the dial
    moves the blue needle (animated), which sticks on release. */
@@ -207,15 +209,15 @@ nav{flex-wrap:wrap}
 .dial-hub-future{fill:#2563eb}
 .difficulty-dial.no-next .dial-hub-future{fill:#8a94a6}
 .difficulty-dial text{fill:var(--muted);font-size:9px;font-weight:700}
-#difficulty-label,.difficulty-drag-hint{display:block}
-.difficulty-drag-hint{font-size:.7rem;font-weight:500;opacity:.85}
+#difficulty-label{display:block}
 #card-es{min-height:1.2em}
 .review-card .attempt{margin:8px 0}
 .review-actions{margin-top:12px}
 .review-actions #btn-reveal{margin-top:0}
 @media (max-width:640px){.review-card{padding:14px}}
 
-/* Session mode toggles: compact segmented controls above the card,
+/* Session mode toggles: compact segmented controls between the
+   instructions and the card,
    flippable mid-session; score counter rides with them. */
 .session-modes{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
  justify-content:center;margin:10px 0 2px}

@@ -438,12 +438,12 @@ function renderCard() {
   $("#attempt-wrap").hidden = mode.response !== "write";
   $("#attempt-label").textContent = card.kind === "grammar" ||
       mode.recall === "generation"
-    ? "Your answer — write it in Spanish" : "Your answer — write the English meaning";
+    ? "Your answer (Spanish)" : "Your answer (English)";
   $("#btn-mic").hidden = mode.response !== "speak";
   $("#btn-tts").textContent = mode.delivery === "listening" ? "🔊 Replay" : "🔊 Listen";
   const answerLang = card.kind === "grammar" || mode.recall === "generation"
     ? "Spanish" : "English";
-  $("#card-prompt-label").textContent = card.kind === "grammar"
+  setText("#card-prompt-label", card.kind === "grammar"
     ? `Conjugate${mode.delivery === "reading" ? `: ${card.prompt}` : ""}` +
       (current.dialect?.target === "regional" ? " — regional (vos) form" : "") +
       ` · ${mode.response === "choose" ? "tap the form; double-tap to submit"
@@ -452,7 +452,7 @@ function renderCard() {
       ? mode.response === "choose"
         ? "What does this mean? Tap the answer; double-tap to submit."
         : `What does this mean? ${mode.response === "write" ? "Write" : "Say"} it in ${answerLang}.`
-      : `How do you say this in Spanish? ${mode.response === "write" ? "Write" : "Say"} it from scratch.`;
+      : `How do you say this in Spanish? ${mode.response === "write" ? "Write" : "Say"} it from scratch.`);
   $("#card-es").textContent = mode.delivery === "listening" ? "🎧"
     : card.kind === "grammar" ? card.prompt
     : mode.recall === "aided" ? promptCard.es : card.en;
@@ -469,11 +469,11 @@ function renderCard() {
   $("#answer").hidden = true;
   $("#btn-reveal").hidden = false;
   $("#btn-next").hidden = true;
-  $("#card").scrollIntoView({ block: "start" });
-  $("#mic-result").textContent = mode.response !== "speak" ? ""
-    : recognitionAvailable()
-      ? `🎤 Tap Say it and answer in ${answerLang} — it submits when heard.`
-      : "🎤 Speech recognition isn't available in this browser — say it aloud, then submit to reveal.";
+  $("#review-instructions")?.scrollIntoView({ block: "start" });
+  $("#mic-result").textContent = mode.response === "speak" &&
+      !recognitionAvailable()
+    ? "🎤 Speech recognition isn't available in this browser."
+    : "";
   $("#btn-mic").disabled = !recognitionAvailable();
   $("#btn-tts").disabled = !ttsAvailable();
   if (mode.delivery === "listening") speakPrompt();
@@ -579,7 +579,7 @@ $("#btn-reveal").addEventListener("click", async () => {
   $("#answer").hidden = false;
   $("#btn-reveal").hidden = true;
   $("#btn-next").hidden = false;
-  $("#card").scrollIntoView({ block: "start" });
+  $("#review-instructions")?.scrollIntoView({ block: "start" });
   // Record the dynamically derived grade; harder modes earn more.
   const weight = Math.round((0.85 + 0.075 * (points - 1)) *
     (hintsUsed ? Math.max(0.6, 0.85 ** hintsUsed) : 1) * 100) / 100;

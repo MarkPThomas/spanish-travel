@@ -38,7 +38,7 @@ test("flashcard submission is dynamic-scored, no self-grade interruption", () =>
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v38/);
+  assert.match(sw, /spanish-app-v39/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
@@ -94,7 +94,7 @@ test("difficulty indicator dial is visible on the flashcard", () => {
   assert.match(css, /\.difficulty-dial\{flex:0 0 138px/);
   assert.match(css, /#difficulty-needle\{stroke:#000[^}]*transition:transform/);
   assert.match(css, /#future-difficulty-needle\{stroke:#2563eb[^}]*transition:transform/);
-  assert.match(sw, /spanish-app-v38/);
+  assert.match(sw, /spanish-app-v39/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -137,16 +137,18 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.doesNotMatch(css, /\.review-card\{[^}]*overflow/);
   assert.doesNotMatch(css, /\.review-card\{[^}]*(position:sticky|height:)/);
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
-  // Page scrolls once to the card top on each swap instead.
-  assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v38/);
+  // Page scrolls once to the instructions top on each swap, keeping
+  // instructions, mode groups, and the card in one reading order.
+  assert.equal((app.match(/\$\("#review-instructions"\)\?\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
+  assert.match(sw, /spanish-app-v39/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
   const challenge = html.slice(html.indexOf('id="challenge"'), html.indexOf('id="answer"'));
   // Prompt word + answer choices precede every fold/tool/input, and are
   // not nested inside a collapsed details element.
-  assert.ok(challenge.indexOf('id="card-prompt-label"') < challenge.indexOf('id="card-es"'));
+  assert.equal(challenge.indexOf('id="card-prompt-label"'), -1,
+    "prompt instruction lives above the card, not in it");
   assert.ok(challenge.indexOf('id="card-es"') < challenge.indexOf('id="select-options"'));
   assert.ok(challenge.indexOf('id="select-options"') < challenge.indexOf('class="card-details"'));
   assert.ok(challenge.indexOf('id="select-options"') < challenge.indexOf('card-tools'));
@@ -160,5 +162,33 @@ test("word and choices are first and visible in the challenge", () => {
   assert.match(app, /\$\("#btn-mic"\)\.hidden = mode\.response !== "speak";/);
   assert.match(app, /\$\("#card-es"\)\.textContent =/);
   assert.match(css, /#select-options:not\(\[hidden\]\)\{display:flex\}/);
-  assert.match(sw, /spanish-app-v38/);
+  assert.match(sw, /spanish-app-v39/);
+});
+
+test("instructions above card, three mode groups between them", () => {
+  const instructions = html.indexOf('id="review-instructions"');
+  const modes = html.indexOf('class="session-modes"');
+  const queue = html.indexOf('id="queue-info"');
+  const card = html.indexOf('id="card"');
+  assert.ok(instructions > -1 && instructions < modes);
+  assert.ok(modes < queue && queue < card);
+  const above = html.slice(instructions, card);
+  for (const id of ["card-prompt-label", "next-difficulty-preview"])
+    assert.ok(above.includes(`id="${id}"`), `${id} above card`);
+  assert.match(above, /Drag the difficulty dial/);
+  for (const group of ["Delivery", "Recall", "Response"])
+    assert.ok(above.includes(`aria-label="${group}"`), `${group} grouped`);
+  assert.ok(above.indexOf('aria-label="Delivery"') <
+    above.indexOf('aria-label="Recall"'));
+  assert.ok(above.indexOf('aria-label="Recall"') <
+    above.indexOf('aria-label="Response"'));
+  const cardHtml = html.slice(card, html.indexOf('id="review-done"'));
+  for (const banned of ["card-prompt-label", "next-difficulty-preview",
+      "difficulty-drag-hint", "Drag the difficulty dial",
+      "Type it from scratch", "Your association"])
+    assert.equal(cardHtml.includes(banned), false,
+      `${banned} extracted from card`);
+  assert.doesNotMatch(app, /Tap Say it and answer|write it in Spanish|write the English meaning/);
+  assert.match(css, /\.review-instructions\{[^}]*scroll-margin-top:8px\}/);
+  assert.match(sw, /spanish-app-v39/);
 });
