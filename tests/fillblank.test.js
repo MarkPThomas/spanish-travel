@@ -78,6 +78,22 @@ test("UI wiring: easy/hard modes, options + typed answer, SW v30", () => {
   assert.match(app, /from "\.\/fillblank\.js"/);
   assert.match(app, /buildFillBlankRound/);
   assert.match(app, /answerFillBlank/);
-  assert.match(sw, /spanish-app-v39/);
+  assert.match(sw, /spanish-app-v40/);
   assert.match(sw, /"fillblank\.js"/);
+});
+
+test("easy: double-tap/click on the same option auto-submits", () => {
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  // Same 500 ms same-option rule as flashcards (learn.js isDoubleTap).
+  assert.match(app,
+    /const submit = isDoubleTap\(lastFillTap, button\.dataset\.fillOption, now\);/);
+  assert.match(app, /lastFillTap = submit \? null\s+: \{ option: button\.dataset\.fillOption, at: now \};\s+renderFillBlank\(\);\s+if \(submit\) submitFillBlank\(\);/);
+  // Tap tracking resets per round and per question, so a fast tap on the
+  // next question's same-text option cannot submit it unseen.
+  assert.match(app, /fillBlankChoice = ""; lastFillTap = null;\s+renderFillBlank\(\);/);
+  assert.match(app, /nextFillBlank\(fillBlankState\); fillBlankChoice = ""; lastFillTap = null;/);
+  assert.match(app, /tap to select, double-tap to submit/);
+  assert.match(css,
+    /\.fill-options button\{touch-action:manipulation;user-select:none;-webkit-user-select:none;/);
 });

@@ -103,6 +103,7 @@ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
 #opposites-feedback{font-weight:600;min-height:1.4em}
 #fill-prompt{font-size:1.35rem;line-height:1.5;font-weight:600}
 .fill-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.fill-options button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .fill-options button.selected{background:var(--accent);color:#fff;border-color:var(--accent)}
 .fill-options button.correct{outline:3px solid #15803d;outline-offset:1px}
 .fill-options button.wrong{outline:3px solid #b91c1c;outline-offset:1px;color:#b91c1c}

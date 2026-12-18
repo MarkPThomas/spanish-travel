@@ -37,5 +37,5 @@ test("UI wiring: grouped index + optgroup selector + group badge, SW v17", () =>
   assert.match(app, /<optgroup label="\$\{group\.label\}">/);
   assert.match(app, /data-verb="\$\{v\}"/);
   assert.match(app, /verbGroupLabel\(verb\)/);
-  assert.match(sw, /spanish-app-v39/);
+  assert.match(sw, /spanish-app-v40/);
 });

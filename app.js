@@ -684,6 +684,7 @@ let matchState = null;
 let oppositesHardState = null;
 let fillBlankState = null;
 let fillBlankChoice = "";
+let lastFillTap = null;
 const matchMode = () => $("#match-mode").value;
 function newMatchRound() {
   const mode = matchMode(), size = Number($("#match-size").value);
@@ -716,13 +717,14 @@ function newMatchRound() {
     $("#match-title").textContent =
       `Fill in the blank — ${easy ? "easy" : "hard"}`;
     $("#match-instructions").textContent = easy
-      ? "Choose the Spanish word or phrase that completes each sentence, " +
-        "then submit. Aided recall: the answer is among the options."
+      ? "Choose the Spanish word or phrase that completes each sentence — " +
+        "tap to select, double-tap to submit. Aided recall: the answer " +
+        "is among the options."
       : "No options: write the missing Spanish word or phrase from scratch, " +
         "then submit.";
     fillBlankState = buildFillBlankRound(DECK, {
       category: matchCategory.value, size, mode: easy ? "easy" : "hard" });
-    fillBlankChoice = "";
+    fillBlankChoice = ""; lastFillTap = null;
     renderFillBlank();
   } else {
     $("#match-title").textContent = "Opposites — hard";
@@ -799,8 +801,15 @@ function renderFillBlank() {
   options.querySelectorAll("[data-fill-option]").forEach((button) =>
     button.addEventListener("click", () => {
       if (fillBlankState.locked) return;
+      // Same fast path as flashcards: double-tap/click the same option
+      // within 500 ms to submit it, no trip to Submit answer.
+      const now = Date.now();
+      const submit = isDoubleTap(lastFillTap, button.dataset.fillOption, now);
       fillBlankChoice = button.dataset.fillOption;
+      lastFillTap = submit ? null
+        : { option: button.dataset.fillOption, at: now };
       renderFillBlank();
+      if (submit) submitFillBlank();
     }));
   input.hidden = easy;
   input.value = ""; input.disabled = false;
@@ -936,7 +945,8 @@ $("#fill-answer").addEventListener("keydown", (e) => {
   if (e.key === "Enter") submitFillBlank();
 });
 $("#btn-fill-next").addEventListener("click", () => {
-  nextFillBlank(fillBlankState); fillBlankChoice = ""; renderFillBlank();
+  nextFillBlank(fillBlankState); fillBlankChoice = ""; lastFillTap = null;
+  renderFillBlank();
 });
 $("#btn-fill-listen").addEventListener("click", () => {
   const q = fillBlankState?.questions[fillBlankState.index];

@@ -142,7 +142,7 @@ test("UI wiring: compact toggles, one answer surface, auto-advance, SW v35", () 
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v39/);
+  assert.match(sw, /spanish-app-v40/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
