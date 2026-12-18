@@ -12,19 +12,20 @@ import { ACTIVITY_CATEGORIES } from "../itinerary.js";
 // animals/sports/architecture/mountaineering are new (Dec 17, 2026).
 const TOPICS = ["colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "body", "bones", "vehicles", "directions", "geometry"];
+  "body", "bones", "vehicles", "directions", "geometry", "units"];
 const byCat = (cat) => DECK.filter((c) => c.category === cat);
 
 test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
   const sizes = { colors: 30, counting: 38, weather: 47, dates: 36,
     animals: 60, sports: 33, architecture: 31, mountaineering: 71,
     body: 44, bones: 36, vehicles: 37, directions: 38, geometry: 41,
+    units: 45,
     food: 36 };
   for (const cat of [...TOPICS, "food"]) {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 945);
+  assert.equal(DECK.length, 990);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -52,6 +53,7 @@ const VERBS = {
   mountaineering: ["escalar", "asegurar", "rapelar", "encordarse"],
   directions: ["doblar", "seguir", "acercarse", "alejarse", "orientarse"],
   geometry: ["medir", "dibujar", "cortar", "formar"],
+  units: ["pesar", "convertir", "calcular", "equivaler"],
 };
 test("audit: every general category has nouns and >=3 common verbs", () => {
   for (const [cat, verbs] of Object.entries(VERBS)) {
@@ -148,7 +150,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v22/);
+  assert.match(sw, /spanish-app-v23/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -263,7 +265,7 @@ test("cussing/idioms are proficiency domains with calibrator coverage", () => {
     const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
     assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   }
-  assert.equal(CALIBRATOR_LENGTH, 29);
+  assert.equal(CALIBRATOR_LENGTH, 30);
 });
 
 // Dec 17, 2026 adjective audit: every general category carries common
@@ -294,6 +296,8 @@ const ADJECTIVES = {
   geometry: ["redondo", "triangular", "plano", "liso", "áspero", "suave",
              "blando", "puntiagudo", "afilado", "grueso", "delgado",
              "estrecho", "profundo", "hueco"],
+  units: ["pesado", "ligero", "cercano", "lejano", "exacto",
+          "aproximado", "métrico", "imperial"],
 };
 test("audit: every general category has >=3 explicit adjectives", () => {
   for (const [cat, adjs] of Object.entries(ADJECTIVES)) {
@@ -330,4 +334,23 @@ test("directions/geometry cover position, compass, shape, texture cores", () => 
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("directions"));
   assert.ok(ACTIVITY_CATEGORIES.city.includes("directions"));
   assert.ok(ACTIVITY_CATEGORIES.city.includes("geometry"));
+});
+
+test("units cover distance, liters, weight, Fahrenheit, close/far/heavy", () => {
+  const es = byCat("units").map((c) => c.es);
+  for (const w of ["la unidad", "la medida", "la distancia", "la milla",
+                   "el kilómetro", "un metro", "el centímetro", "la pulgada",
+                   "un pie", "la yarda", "el litro", "el mililitro",
+                   "el galón", "el peso", "el kilo", "el gramo", "la libra",
+                   "la onza", "el grado Fahrenheit", "el grado Celsius",
+                   "sobre cero", "pesado", "ligero", "cercano", "lejano",
+                   "pesar", "convertir", "calcular"])
+    assert.ok(es.includes(w), `units missing ${w}`);
+  // Close/far/heavy/hot family already in deck, not duplicated here.
+  assert.ok(byCat("transport").some((c) => c.es === "cerca"));
+  assert.ok(byCat("transport").some((c) => c.es === "lejos"));
+  assert.ok(byCat("weather").some((c) => c.es === "caliente"));
+  assert.ok(byCat("weather").some((c) => c.es === "hace calor"));
+  assert.ok(ACTIVITY_CATEGORIES.climb.includes("units"));
+  assert.ok(ACTIVITY_CATEGORIES.market.includes("units"));
 });

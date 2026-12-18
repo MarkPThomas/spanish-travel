@@ -15,7 +15,7 @@
  */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
-// Domains: the 23 vocab categories (travel…geometry, slang,
+// Domains: the 24 vocab categories (travel…units, slang,
 // cussing, idioms) + grammar +
 // listening + speaking. Each domain holds a 0–100 score.
 //
@@ -40,7 +40,7 @@ export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
   "food", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "body", "bones", "vehicles", "directions", "geometry",
+  "body", "bones", "vehicles", "directions", "geometry", "units",
   "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
@@ -324,6 +324,10 @@ export const CALIBRATOR_BANK = [
   item("geometry", 2, "type", "Say in Spanish: round", "redondo"),
   item("geometry", 3, "type", "Say in Spanish: smooth ice", "hielo liso"),
   item("geometry", 4, "type", "Say in Spanish: the volcano is a perfect cone", "el volcan es un cono perfecto"),
+  item("units", 1, "type", "Say in Spanish: the mile", "la milla"),
+  item("units", 2, "type", "Say in Spanish: two liters of water", "dos litros de agua"),
+  item("units", 3, "type", "Say in Spanish: the backpack is heavy", "la mochila es pesada"),
+  item("units", 4, "type", "Say in Spanish: thirty-two degrees Fahrenheit is zero Celsius", "treinta y dos grados fahrenheit son cero celsius"),
   item("slang", 1, "type", "In Ecuador, 'chévere' means… (one English word)", "great"),
   item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
   item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
@@ -349,13 +353,13 @@ export const CALIBRATOR_BANK = [
   item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
 ];
-export const CALIBRATOR_LENGTH = 29;
+export const CALIBRATOR_LENGTH = 30;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "body", "bones", "vehicles", "directions", "geometry",
+  "body", "bones", "vehicles", "directions", "geometry", "units",
   "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
