@@ -123,15 +123,16 @@ test("dice randomize all three modes per card; off never auto-switches", () => {
     { delivery: true, recall: true, response: true },
     () => rolls.shift()),
     { delivery: "listening", recall: "generation", response: "speak" });
-  // UI: one dice per mode row, before the category name and mode
-  // list, persisted, rolled once per card in nextCard; a manual
+  // UI: one dice per mode row, after the right-aligned category
+  // name and before the mode buttons, persisted, rolled once per
+  // card in nextCard; a manual
   // click never overrides a rolled dimension on the live card, and
   // dial advance never sets the mode.
   for (const dim of ["delivery", "recall", "response"]) {
     const dice = html.indexOf(`data-randomize="${dim}"`);
     const label = html.indexOf(`<span>${dim[0].toUpperCase()}${dim.slice(1)}</span>`);
     const firstMode = html.indexOf(`data-session-mode="${dim}"`);
-    assert.ok(dice > -1 && dice < label && label < firstMode, dim);
+    assert.ok(label > -1 && label < dice && dice < firstMode, dim);
   }
   assert.equal((html.match(/class="dice-toggle"/g) || []).length, 3);
   assert.doesNotMatch(html, /data-randomize="(listening|speaking)"/);
@@ -218,7 +219,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v48", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v49", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -231,10 +232,10 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v48",
   assert.ok(html.indexOf('id="session-score"') <
     html.indexOf('id="challenge"'));
   assert.match(css, /\.session-modes\{display:grid/);
-  // Dice share one fixed first column (vertical axis) before the
-  // right-aligned category names and the mode lists.
+  // Rows are right-aligned category name, then dice in one fixed
+  // column (vertical axis), then the mode buttons.
   assert.match(css,
-    /\.mode-group\{display:grid;grid-template-columns:2\.5rem 4\.4em max-content/);
+    /\.mode-group\{display:grid;grid-template-columns:4\.4em 2\.5rem max-content/);
   assert.match(css, /\.mode-group \.dice-toggle\{width:2\.5rem/);
   assert.match(css, /\.mode-group>span\{text-align:right/);
   assert.match(css, /\.mode-options\{display:flex/);
@@ -252,7 +253,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v48",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v48/);
+  assert.match(sw, /spanish-app-v49/);
   assert.match(sw, /"session-mode\.js"/);
 });
 

@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v48</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v49</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="match" class="tab">Match</button>
@@ -81,7 +81,7 @@
     <p class="muted">Session mode toggles beneath the card set delivery
     (reading/listening), recall (aided/generation), and response
     (choose/write/speak) — flip them any time and the session follows.
-    Each mode row has a 🎲 dice before it: turn one on to randomize
+    Each mode row has a 🎲 dice after its category name: turn one on to randomize
     that dimension per card, or leave it off and the manual toggle
     governs exactly. Listening and speaking are never switched on
     automatically unless their row's dice is on (they need
@@ -165,24 +165,24 @@
     </article>
     <div class="session-modes" aria-label="Session mode">
       <div class="mode-group" role="group" aria-label="Delivery">
-        <button type="button" class="dice-toggle" data-randomize="delivery" aria-pressed="false" aria-label="Randomize delivery per card" title="Randomize delivery per card (reading/listening). Off: manual toggle governs exactly.">🎲</button>
         <span>Delivery</span>
+        <button type="button" class="dice-toggle" data-randomize="delivery" aria-pressed="false" aria-label="Randomize delivery per card" title="Randomize delivery per card (reading/listening). Off: manual toggle governs exactly.">🎲</button>
         <div class="mode-options">
           <button type="button" data-session-mode="delivery" data-value="reading" aria-pressed="true">Reading</button>
           <button type="button" data-session-mode="delivery" data-value="listening" aria-pressed="false">Listening</button>
         </div>
       </div>
       <div class="mode-group" role="group" aria-label="Recall">
-        <button type="button" class="dice-toggle" data-randomize="recall" aria-pressed="false" aria-label="Randomize recall per card" title="Randomize recall per card (aided/generation). Off: manual toggle governs exactly.">🎲</button>
         <span>Recall</span>
+        <button type="button" class="dice-toggle" data-randomize="recall" aria-pressed="false" aria-label="Randomize recall per card" title="Randomize recall per card (aided/generation). Off: manual toggle governs exactly.">🎲</button>
         <div class="mode-options">
           <button type="button" data-session-mode="recall" data-value="aided" aria-pressed="true">Aided</button>
           <button type="button" data-session-mode="recall" data-value="generation" aria-pressed="false">Generation</button>
         </div>
       </div>
       <div class="mode-group" role="group" aria-label="Response">
-        <button type="button" class="dice-toggle" data-randomize="response" aria-pressed="false" aria-label="Randomize response per card" title="Randomize response per card (choose/write/speak; write/speak in generation). Off: manual toggle governs exactly.">🎲</button>
         <span>Response</span>
+        <button type="button" class="dice-toggle" data-randomize="response" aria-pressed="false" aria-label="Randomize response per card" title="Randomize response per card (choose/write/speak; write/speak in generation). Off: manual toggle governs exactly.">🎲</button>
         <div class="mode-options">
           <button type="button" data-session-mode="response" data-value="choose" aria-pressed="true">Choose</button>
           <button type="button" data-session-mode="response" data-value="write" aria-pressed="false">Write</button>
