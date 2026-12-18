@@ -12,16 +12,19 @@ const seeded = (seed = 42) => () => {
   return seed / 2147483648;
 };
 
-test("curated pairs: Mark's examples present, surfaces unique (one right match)", () => {
+test("curated pairs: Mark's examples present, shared seco stays unambiguous", () => {
   assert.ok(OPPOSITES.length >= 60, `${OPPOSITES.length} pairs`);
   const has = (a, b) => OPPOSITES.some((p) =>
     (p.a === a && p.b === b) || (p.a === b && p.b === a));
   for (const [a, b] of [["alto", "bajo"], ["arriba", "abajo"],
       ["caliente", "frío"], ["cerca", "lejos"], ["izquierda", "derecha"],
-      ["mojado", "seco"], ["liso", "áspero"]])
+      ["mojado", "seco"], ["húmedo", "seco"], ["liso", "áspero"]])
     assert.ok(has(a, b), `${a}/${b}`);
   const surfaces = OPPOSITES.flatMap((p) => [p.a, p.b]);
-  assert.equal(new Set(surfaces).size, surfaces.length);
+  const counts = new Map();
+  for (const surface of surfaces) counts.set(surface, (counts.get(surface) || 0) + 1);
+  assert.equal(counts.get("seco"), 2, "seco opposes both mojado and húmedo");
+  assert.ok([...counts].every(([surface, count]) => surface === "seco" || count === 1));
   assert.ok(OPPOSITES.every((p) => p.enA && p.enB && p.group));
 });
 
@@ -33,6 +36,12 @@ test("pairs round: Spanish onto Spanish opposite, shuffled off its partner", () 
     assert.deepEqual([pair.es, pair.en].sort(), [src.a, src.b].sort());
   }
   assert.ok(round.english.every((p, i) => p.id !== round.spanish[i].id));
+  for (let seed = 1; seed <= 100; seed++) {
+    const surfaces = buildOppositesRound({ size: 8, rng: seeded(seed) })
+      .pairs.flatMap((p) => [p.es, p.en]);
+    assert.equal(new Set(surfaces).size, surfaces.length,
+      "a pairs round never contains both mojado/seco and húmedo/seco");
+  }
   const state = createMatchState(round);
   for (const p of round.pairs) attemptMatch(state, p.id, p.id);
   assert.equal(isDone(state), true);
@@ -44,6 +53,16 @@ test("hard mode: shown Spanish, answer its opposite; accents/agreement forgiven"
   assert.equal(checkOpposite("bajo", "bajos"), true);
   assert.equal(checkOpposite("derecha", "la derecha"), true);
   assert.equal(checkOpposite("seco", "mojado"), false);
+  assert.equal(checkOpposite(["mojado", "húmedo"], "humeda"), true);
+  let secoQuestion;
+  for (let seed = 1; seed <= 200 && !secoQuestion; seed++)
+    secoQuestion = buildOppositesHardRound({ size: 8, rng: seeded(seed) })
+      .questions.find((q) => q.prompt === "seco");
+  assert.ok(secoQuestion, "seco appears as a hard prompt");
+  assert.deepEqual(new Set(secoQuestion.answers), new Set(["mojado", "húmedo"]));
+  assert.equal(answerOpposite(
+    { questions: [secoQuestion], index: 0, correct: 0, answered: 0, locked: false },
+    "húmedo").correct, true);
   assert.equal(checkOpposite("seco", ""), false);
   const state = buildOppositesHardRound({ size: 6, rng: seeded(3) });
   assert.equal(state.questions.length, 6);
@@ -73,6 +92,6 @@ test("UI wiring: mode selector, pairs + hard panels, SW v30 precaches opposites.
   assert.match(app, /from "\.\/opposites\.js"/);
   assert.match(app, /buildOppositesRound/);
   assert.match(app, /buildOppositesHardRound/);
-  assert.match(sw, /spanish-app-v57/);
+  assert.match(sw, /spanish-app-v58/);
   assert.match(sw, /"opposites\.js"/);
 });

@@ -933,9 +933,11 @@ function submitOpposite() {
   const { correct, question: q } = answerOpposite(
     oppositesHardState, $("#opposites-answer").value);
   $("#match-score").textContent = oppositesHardScore(oppositesHardState);
+  const answers = (q.answers || [q.answer]).join(" / ");
+  const answerEns = (q.answerEns || [q.answerEn]).join(" / ");
   $("#opposites-feedback").textContent = correct
-    ? `✅ ${q.prompt} ↔ ${q.answer} (${q.promptEn} ↔ ${q.answerEn})`
-    : `❌ ${q.prompt} ↔ ${q.answer} (${q.promptEn} ↔ ${q.answerEn})`;
+    ? `✅ ${q.prompt} ↔ ${answers} (${q.promptEn} ↔ ${answerEns})`
+    : `❌ ${q.prompt} ↔ ${answers} (${q.promptEn} ↔ ${answerEns})`;
   $("#opposites-answer").disabled = true;
   $("#btn-opposites-submit").hidden = true;
   const next = $("#btn-opposites-next");

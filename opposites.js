@@ -8,8 +8,10 @@
 import { shuffled } from "./match.js";
 
 // [spanishA, englishA, spanishB, englishB, group]
-// Surfaces are unique across the whole list, so a pairs round can never
-// contain two defensible matches for the same strip.
+// Surfaces are unique except for deliberate shared opposites such as
+// seco, which opposes both mojado (wet) and húmedo (humid / damp).
+// Round selection never includes two pairs sharing a surface, so a
+// pairs round still has exactly one defensible match for each strip.
 const RAW = [
   ["alto", "tall / high", "bajo", "short / low", "size"],
   ["grande", "big", "pequeño", "small", "size"],
@@ -22,6 +24,7 @@ const RAW = [
   ["abierto", "open", "cerrado", "closed", "state"],
   ["encendido", "on / lit", "apagado", "off / out", "state"],
   ["mojado", "wet", "seco", "dry", "state"],
+  ["húmedo", "humid / damp", "seco", "dry", "state"],
   ["limpio", "clean", "sucio", "dirty", "state"],
   ["nuevo", "new", "viejo", "old", "state"],
   ["joven", "young", "anciano", "elderly", "state"],
@@ -92,9 +95,22 @@ export const OPPOSITES = RAW.map(([a, enA, b, enB, group], i) => ({
   id: `opp-${i}`, a, enA, b, enB, group,
 }));
 
+function choosePairs(size, rng) {
+  const chosen = [];
+  const usedSurfaces = new Set();
+  for (const pair of shuffled(OPPOSITES, rng)) {
+    if (usedSurfaces.has(pair.a) || usedSurfaces.has(pair.b)) continue;
+    chosen.push(pair);
+    usedSurfaces.add(pair.a);
+    usedSurfaces.add(pair.b);
+    if (chosen.length >= size) break;
+  }
+  return chosen;
+}
+
 /** Pairs round in the same shape match.js state expects: es strip -> opposite strip. */
 export function buildOppositesRound({ size = 6, rng = Math.random } = {}) {
-  const chosen = shuffled(OPPOSITES, rng).slice(0, size);
+  const chosen = choosePairs(size, rng);
   // Randomize which side is the prompt strip so both directions get practiced.
   const pairs = chosen.map((p) => rng() < 0.5
     ? { id: p.id, es: p.a, en: p.b, category: p.group }
@@ -106,12 +122,27 @@ export function buildOppositesRound({ size = 6, rng = Math.random } = {}) {
   return { pairs, spanish: pairs, english };
 }
 
+function validOpposites(prompt) {
+  const valid = [];
+  for (const p of OPPOSITES) {
+    const candidate = p.a === prompt ? { answer: p.b, answerEn: p.enB }
+      : p.b === prompt ? { answer: p.a, answerEn: p.enA } : null;
+    if (candidate && !valid.some((v) => v.answer === candidate.answer))
+      valid.push(candidate);
+  }
+  return valid;
+}
+
 /** Hard round: one Spanish prompt, type its Spanish opposite. */
 export function buildOppositesHardRound({ size = 6, rng = Math.random } = {}) {
-  const questions = shuffled(OPPOSITES, rng).slice(0, size).map((p) =>
-    rng() < 0.5
+  const questions = choosePairs(size, rng).map((p) => {
+    const q = rng() < 0.5
       ? { id: p.id, prompt: p.a, promptEn: p.enA, answer: p.b, answerEn: p.enB, group: p.group }
-      : { id: p.id, prompt: p.b, promptEn: p.enB, answer: p.a, answerEn: p.enA, group: p.group });
+      : { id: p.id, prompt: p.b, promptEn: p.enB, answer: p.a, answerEn: p.enA, group: p.group };
+    const valid = validOpposites(q.prompt);
+    return { ...q, answers: valid.map((v) => v.answer),
+      answerEns: valid.map((v) => v.answerEn) };
+  });
   return { questions, index: 0, correct: 0, answered: 0, locked: false };
 }
 
@@ -124,21 +155,22 @@ const fold = (s) => String(s).toLowerCase().trim()
  * agreement variants of -o adjectives (alta, altos, altas for alto).
  */
 export function checkOpposite(answer, typed) {
-  const want = fold(answer), got = fold(typed);
+  const got = fold(typed);
   if (!got) return false;
-  if (got === want) return true;
-  if (want.endsWith("o")) {
+  return (Array.isArray(answer) ? answer : [answer]).some((candidate) => {
+    const want = fold(candidate);
+    if (got === want) return true;
+    if (!want.endsWith("o")) return false;
     const stem = want.slice(0, -1);
     return [stem + "a", stem + "os", stem + "as"].includes(got);
-  }
-  return false;
+  });
 }
 
 /** Answer the current hard question; locks it until nextOpposite(). */
 export function answerOpposite(state, typed) {
   const q = state.questions[state.index];
   if (!q || state.locked) return { correct: false, done: !q, question: q };
-  const correct = checkOpposite(q.answer, typed);
+  const correct = checkOpposite(q.answers || q.answer, typed);
   state.locked = true;
   state.answered += 1;
   if (correct) state.correct += 1;
