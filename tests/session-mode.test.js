@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AIDED_RECALL_CHOICES, normalizeSessionMode, normalizeRandomize,
-  rollSessionMode, difficultyBreakdown,
+  rollSessionMode, difficultyBreakdown, lexicalDifficulty,
   modeWeight, difficultyRange,
   planNextDifficulty, nextDifficultyLabel, normalizeWordDifficultyTarget,
   difficultyDragPending,
@@ -57,18 +57,34 @@ test("aided recall lists always have five choices", () => {
   }
 });
 
-test("difficulty is the word alone (1-4); modes add point weight", () => {
-  const easy = difficultyBreakdown("new",
+test("difficulty is intrinsic lexical (1-4), never SRS stage; modes add points", () => {
+  const hola = DECK.find((c) => c.es === "hola");
+  const idiom = DECK.find((c) => c.es === "meter la pata");
+  // Regression (Mark, Dec 18): "hola" showed 4/4. Difficulty was SRS
+  // stage plus a dial-target stamp on arrival. It is now intrinsic
+  // to the word: hola is 1/4 however mature it is or wherever the
+  // dial sits, and a brand-new idiom is 4/4.
+  assert.equal(lexicalDifficulty(hola), 1);
+  assert.equal(lexicalDifficulty(idiom), 4);
+  assert.equal(lexicalDifficulty(DECK.find((c) => c.es === "gracias")), 1);
+  assert.ok(lexicalDifficulty(DECK.find((c) => c.es === "la cumbre")) >= 2);
+  assert.ok(lexicalDifficulty(
+    DECK.find((c) => c.es === "facturar el equipaje")) >= 3);
+  const easy = difficultyBreakdown(hola,
     { delivery: "reading", recall: "aided", response: "choose" });
   assert.deepEqual([easy.word, easy.difficulty, easy.modeWeight, easy.points],
     [1, 1, 0, 1]);
-  const hard = difficultyBreakdown("mature",
+  const hard = difficultyBreakdown(idiom,
     { delivery: "listening", recall: "generation", response: "speak" });
-  // Same word difficulty scale; harder modes only pay more points.
+  // Harder modes only pay more points; word difficulty is the word's.
   assert.deepEqual([hard.word, hard.difficulty, hard.modeWeight, hard.points],
     [4, 4, 4, 8]);
-  assert.equal(difficultyBreakdown("new",
+  assert.equal(difficultyBreakdown(hola,
     { delivery: "listening", recall: "generation", response: "speak" }).difficulty, 1);
+  // Whole deck spans the scale (dial targets are reachable).
+  const dist = [1, 2, 3, 4].map((n) =>
+    DECK.filter((c) => lexicalDifficulty(c) === n).length);
+  assert.ok(dist.every((n) => n > 50), `distribution ${dist}`);
   assert.equal(difficultyText(hard),
     "Word difficulty 4/4 · 8 pts (mode weight +4: Listening +1 · " +
     "Generation +1 · Speak +2)");
@@ -220,7 +236,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v53", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v54", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -254,7 +270,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v53",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v53/);
+  assert.match(sw, /spanish-app-v54/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -270,8 +286,14 @@ test("next-word difficulty: dial picks word only, never the mode", () => {
   assert.ok(DIFFICULTY_DRAG_STEP_PX * 3 <= 64);
   assert.equal(difficultyDragPending(1, 63, 1, 4), 4);
   assert.equal(difficultyDragPending(4, -63, 1, 4), 1);
-  const queue = [{ stage: "new" }, { stage: "young" },
-    { stage: "learning" }, { stage: "mature" }];
+  // Queue ranked by intrinsic difficulty; SRS stage is ignored, so a
+  // mature hola never satisfies target 4 and a new idiom does.
+  const byEs = (es) => DECK.find((c) => c.es === es);
+  const queue = [
+    { stage: "mature", card: byEs("hola") },
+    { stage: "new", card: byEs("la cumbre") },
+    { stage: "new", card: byEs("aclimatarse") },
+    { stage: "new", card: byEs("meter la pata") }];
   assert.deepEqual(difficultyRange(queue), { min: 1, max: 4 });
   for (let target = 1; target <= 4; target++) {
     const plan = planNextDifficulty(queue, target);
@@ -279,39 +301,34 @@ test("next-word difficulty: dial picks word only, never the mode", () => {
     assert.equal(plan.index, target - 1);
     assert.equal(plan.mode, undefined); // mode never planned by dial
   }
-  // Closest word when the stage is absent; earliest on ties.
-  assert.equal(planNextDifficulty([{ stage: "new" }], 4).total, 1);
   assert.equal(planNextDifficulty(
-    [{ stage: "young" }, { stage: "mature" }], 3).index, 0);
-  // Regression (Mark, Dec 18): in an all-new queue, dragging harder
-  // moved the blue needle but the value stayed at 1, because the label
-  // showed the closest queued stage instead of the dragged target.
-  const allNew = [{ stage: "new", card: { es: "hola" } },
-    { stage: "new", card: { es: "el campamento base" } },
-    { stage: "new", card: { es: "gracias" } }];
+    [{ stage: "mature", card: byEs("hola") }], 4).total, 1);
+  // Regression (Mark, Dec 18): dragging harder moved the blue needle
+  // but the value stayed at 1, because the label showed the closest
+  // queued word instead of the dragged target.
+  const allNew = [{ stage: "new", card: byEs("hola") },
+    { stage: "new", card: byEs("el campamento base") },
+    { stage: "new", card: byEs("gracias") }];
   const hardPlan = planNextDifficulty(allNew, 4);
-  assert.deepEqual([hardPlan.target, hardPlan.total, hardPlan.exact],
-    [4, 1, false]);
-  assert.equal(hardPlan.index, 1); // lexically hardest new word forward
+  assert.equal(hardPlan.target, 4);
+  assert.equal(hardPlan.exact, hardPlan.total === 4);
+  assert.equal(hardPlan.index, 1); // lexically hardest word forward
   assert.equal(nextDifficultyLabel(1, 4, hardPlan),
     "Word 1/4 · Next target 4/4");
   assert.equal(nextDifficultyLabel(1, 2.6, hardPlan),
     "Word 1/4 · Next target 3/4");
   assert.equal(nextDifficultyLabel(1, null, hardPlan),
-    "Word 1/4 · Next 1/4");
-  // Regression (Mark, Dec 18): value reset to 1 on the next word —
-  // the target was one-shot and cleared on advance/session/mode flip.
-  // It now persists in settings and the selected card carries it as
-  // its effective difficulty, so arrival does not drop back to stage 1.
+    `Word 1/4 · Next ${hardPlan.total}/4`);
+  // Target persists across cards/sessions, but never stamps the
+  // arriving word: hola stays 1/4 with the dial at 4.
   assert.equal(normalizeWordDifficultyTarget(4), 4);
   assert.equal(normalizeWordDifficultyTarget(9), null);
   assert.equal(normalizeWordDifficultyTarget(null), null);
   assert.equal(normalizeSettings({ wordDifficultyTarget: 3 })
     .wordDifficultyTarget, 3);
-  assert.equal(difficultyBreakdown("new",
-    { delivery: "reading", recall: "aided", response: "choose" }, 4).word, 4);
-  assert.equal(difficultyBreakdown("new",
-    { delivery: "reading", recall: "aided", response: "choose" }, 4).points, 4);
+  assert.equal(difficultyBreakdown(byEs("hola"),
+    { delivery: "reading", recall: "aided", response: "choose" }).word, 1);
+  assert.doesNotMatch(app, /targetDifficulty/);
   assert.doesNotMatch(app, /pendingNextDifficulty = null;/); // never cleared
   assert.match(app, /wordDifficultyTarget: pendingNextDifficulty/);
   // Regression (Mark, Dec 18): chose 4, next word went to 2, next reset
@@ -326,10 +343,9 @@ test("next-word difficulty: dial picks word only, never the mode", () => {
   assert.match(app, /ALL_CARDS\.filter\(\(c\) => !inSession\.has\(c\.id\)\)/);
   assert.equal(nextDifficultyLabel(2, 4, { total: 1 }),
     "Word 2/4 · Next target 4/4"); // next never resets to 1
-  assert.match(app, /session\[0\]\.targetDifficulty = target;/);
-  assert.match(app, /current\.targetDifficulty \?\? null/);
+  assert.match(app, /difficultyBreakdown\(current\.card, mode\)/);
   assert.match(app, /nextDifficultyLabel\(currentTotal, pendingNextDifficulty, plan\)/);
-  assert.match(app, /closest queued \$\{nextTotal\}\/4/);
+  assert.match(app, /closest queued word \$\{nextTotal\}\/4/);
   assert.match(app, /externalDifficultyCandidate\(target, plan\)/);
   assert.match(app, /session\.unshift\(externalDifficultyEntry\(external\)\)/);
   assert.equal(snapDifficultyPending(1.6), 2);

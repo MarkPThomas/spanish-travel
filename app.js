@@ -43,6 +43,10 @@ import { speak, listenOnce, recognitionAvailable,
   ttsAvailable, rateLabel } from "./speech.js";
 import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
   from "./modality.js";
+import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
+  VERB_MATRIX, VERB_PERSON_LABELS, conjugateVerb, verbChips, verbPool,
+  vocabChoices, createVerbState, answerVocab, setVerbAnswer,
+  submitVerbTense, verbTenseProgress } from "./verb-activity.js";
 
 const ALL_CARDS = [...DECK, ...GRAMMAR_CARDS];
 const byId = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
@@ -141,7 +145,6 @@ function startSession() {
     if (external) session.unshift(externalDifficultyEntry(external));
     else if (plan && plan.index > 0)
       session.unshift(session.splice(plan.index, 1)[0]);
-    if (session[0]) session[0].targetDifficulty = target;
   }
   nextCard();
 }
@@ -281,7 +284,8 @@ document.querySelectorAll("[data-session-mode]").forEach((btn) =>
       renderCard();
     } else syncNextDifficultyControls();
   }));
-// Dual-needle dial: difficulty is the WORD alone (stage 1-4). The
+// Dual-needle dial: difficulty is the WORD alone (intrinsic lexical
+// difficulty 1-4, never SRS stage — mature "hola" is still 1/4). The
 // full black needle is this word and never moves while queueing; the
 // shorter blue needle is the next word's target difficulty: drag a
 // finger left-to-right for a harder word, right-to-left for easier.
@@ -299,8 +303,8 @@ function nextEntries() {
 }
 function nextEntry() { return nextEntries()[0] || null; }
 // If no queued word is as hard/easy as the dragged target, a card
-// outside the queue at a closer stage can be pulled in as the next
-// question — otherwise an all-new queue could never honor "harder".
+// outside the queue at a closer intrinsic difficulty can be pulled
+// in as the next question.
 function externalDifficultyCandidate(target, queuedPlan) {
   if (!queuedPlan || queuedPlan.exact) return null;
   const queuedDistance = Math.abs(queuedPlan.total - target);
@@ -315,7 +319,7 @@ function externalDifficultyCandidate(target, queuedPlan) {
   for (const card of pool) {
     const state = progress[card.id];
     const stage = stageFor(state);
-    const total = difficultyBreakdown(stage).word;
+    const total = difficultyBreakdown(card).word;
     const distance = Math.abs(total - target);
     if (distance >= queuedDistance) continue;
     const rank = [distance, isDue(state) ? 0 : 1,
@@ -359,12 +363,13 @@ function syncNextDifficultyControls() {
     : snapDifficultyPending(pendingNextDifficulty);
   const plan = range
     ? planNextDifficulty(entries,
-        snapped ?? difficultyBreakdown(entries[0].stage).word)
+        snapped ?? difficultyBreakdown(entries[0].card).word)
     : null;
   const nextTotal = plan?.total ?? null;
   // The displayed value follows the DRAGGED TARGET, not the closest
-  // queued stage: in an all-new queue the plan's closest is always 1,
-  // which made the value read 1 however far the needle was dragged.
+  // queued word, which made the value read 1 however far the needle
+  // was dragged. The word that arrives keeps its own intrinsic
+  // difficulty; the target never relabels it.
   const selectedTotal = snapped ?? nextTotal;
   const external = snapped === null ? null
     : externalDifficultyCandidate(snapped, plan);
@@ -389,13 +394,13 @@ function syncNextDifficultyControls() {
   setText("#next-difficulty-preview", !plan
     ? "No next question in this session."
     : snapped === null
-      ? `Next word ${nextTotal}/4 (${plan.stage}) · mode unchanged` +
+      ? `Next word ${nextTotal}/4 (word difficulty) · mode unchanged` +
         (diceNote ? ` · ${diceNote} rolls per card` : "")
       : `Target word ${snapped}/4 · ` +
         (external
-          ? `pulls in ${external.total}/4 (${external.stage})`
-          : plan.exact ? `next ${nextTotal}/4 (${plan.stage})`
-          : `closest queued ${nextTotal}/4 (${plan.stage})`) +
+          ? `pulls in a ${external.total}/4 word`
+          : plan.exact ? `next word ${nextTotal}/4`
+          : `closest queued word ${nextTotal}/4`) +
         ` · mode unchanged` +
         (diceNote ? ` · ${diceNote} rolls per card` : ""));
 }
@@ -415,7 +420,7 @@ function syncNextDifficultyControls() {
     const entries = nextEntries();
     if (!entries.length) return;
     const startTarget = pendingNextDifficulty ??
-      difficultyBreakdown(entries[0].stage).word;
+      difficultyBreakdown(entries[0].card).word;
     difficultyDrag = { pointerId: e.pointerId, startX: e.clientX,
       startTarget };
     try { dial.setPointerCapture?.(e.pointerId); } catch {}
@@ -439,7 +444,7 @@ function syncNextDifficultyControls() {
     const range = difficultyRange(entries);
     if (!range) return;
     const startTarget = pendingNextDifficulty ??
-      difficultyBreakdown(entries[0].stage).word;
+      difficultyBreakdown(entries[0].card).word;
     const step = { ArrowLeft: -1, ArrowDown: -1,
       ArrowRight: 1, ArrowUp: 1 }[e.key];
     if (step) pendingNextDifficulty =
@@ -505,8 +510,7 @@ function renderCard() {
   const mode = normalizeSessionMode(current.effectiveMode ||
     settings.sessionMode);
   const format = formatForSessionMode(mode);
-  const breakdown = difficultyBreakdown(current.stage, mode,
-    current.targetDifficulty ?? null);
+  const breakdown = difficultyBreakdown(current.card, mode);
   Object.assign(current, { sessionMode: mode, effectiveMode: mode, format,
     difficulty: breakdown.word, points: breakdown.points,
     difficultyBreakdown: breakdown,
@@ -772,8 +776,7 @@ async function advanceAfterResult() {
     else if (plan && plan.index > 0)
       session.unshift(session.splice(plan.index, 1)[0]);
     // Target sticks for every following word until dragged again;
-    // the selected card carries it as its effective difficulty.
-    if (session[0]) session[0].targetDifficulty = target;
+    // the selected card keeps its own intrinsic difficulty.
   }
   nextCard();
 }
@@ -1142,6 +1145,260 @@ $("#btn-opposites-listen").addEventListener("click", () => {
 matchCategory.addEventListener("change", newMatchRound);
 $("#match-size").addEventListener("change", newMatchRound);
 
+// Verb activity: infinitive vocab gate, then the 3x3 conjugation
+// matrix. State persists in localStorage per verb/tense, so moving
+// between verbs or tenses and back never loses answers; each tense
+// saves (draft, autosaved on every edit + Save button) and submits
+// separately.
+const VERB_ACTIVITY_KEY = "spanish-verb-activity-v1";
+const verbPoolList = verbPool(DECK);
+let verbActivity = { index: 0, tense: "present", mode: "aided",
+  byVerb: {} };
+try {
+  const saved = JSON.parse(localStorage.getItem(VERB_ACTIVITY_KEY) || "null");
+  if (saved && typeof saved === "object") verbActivity = {
+    index: Math.min(Math.max(0, saved.index || 0), verbPoolList.length - 1),
+    tense: VERB_TENSES.includes(saved.tense) ? saved.tense : "present",
+    mode: VERB_MODES.includes(saved.mode) ? saved.mode : "aided",
+    byVerb: saved.byVerb || {} };
+} catch {}
+let selectedVerbChip = null;
+const currentVerb = () => verbPoolList[verbActivity.index];
+function currentVerbState() {
+  const verb = currentVerb();
+  if (!verbActivity.byVerb[verb.id])
+    verbActivity.byVerb[verb.id] = createVerbState(verb);
+  const state = verbActivity.byVerb[verb.id];
+  // Older/partial saves: fill any missing tense slots.
+  for (const tense of VERB_TENSES)
+    if (!state.tenses[tense])
+      state.tenses[tense] = { answers: {}, submitted: null, savedAt: null };
+  return state;
+}
+function persistVerbActivity() {
+  try { localStorage.setItem(VERB_ACTIVITY_KEY,
+    JSON.stringify(verbActivity)); } catch {}
+}
+function renderVerbActivity() {
+  const verb = currentVerb();
+  const state = currentVerbState();
+  setText("#verb-position",
+    `Verb ${verbActivity.index + 1} of ${verbPoolList.length}`);
+  setText("#verb-infinitive", verb.es);
+  $("#verb-prev").disabled = verbActivity.index <= 0;
+  $("#verb-next").disabled =
+    verbActivity.index >= verbPoolList.length - 1;
+  const choices = $("#verb-vocab-choices");
+  choices.innerHTML = vocabChoices(verb, verbPoolList).map((choice) =>
+    `<button type="button" data-vocab-choice="${choice.replace(/"/g, "&quot;")}"
+      aria-pressed="${state.vocab.attempt === choice}">${choice}</button>`)
+    .join("");
+  $("#verb-vocab-attempt").value =
+    vocabChoices(verb, verbPoolList).includes(state.vocab.attempt)
+      ? "" : state.vocab.attempt || "";
+  setText("#verb-vocab-feedback", state.vocab.unlocked
+    ? `✓ ${verb.es} = ${verb.en}. Matrix unlocked.`
+    : state.vocab.tries
+      ? `✗ Not yet — try again. The matrix unlocks when the meaning is right.`
+      : "");
+  $("#verb-matrix-wrap").hidden = !state.vocab.unlocked;
+  if (state.vocab.unlocked) renderVerbMatrix();
+  persistVerbActivity();
+}
+function renderVerbMatrix() {
+  const verb = currentVerb();
+  const state = currentVerbState();
+  const tense = verbActivity.tense;
+  const slot = state.tenses[tense];
+  $("#verb-tense-tabs").innerHTML = VERB_TENSES.map((t) => {
+    const progress = verbTenseProgress(state, t);
+    const mark = progress.submitted
+      ? ` ✓${progress.submitted.correct}/${progress.submitted.total}`
+      : progress.filled ? ` ·${progress.filled}` : "";
+    return `<button type="button" role="tab" data-verb-tense="${t}"
+      aria-selected="${t === tense}">${VERB_TENSE_LABELS[t]}${mark}</button>`;
+  }).join("");
+  $("#verb-mode-tabs").innerHTML = VERB_MODES.map((m) =>
+    `<button type="button" data-verb-mode="${m}"
+      aria-pressed="${m === verbActivity.mode}">${VERB_MODE_LABELS[m]}</button>`)
+    .join("");
+  setText("#verb-matrix-title",
+    `${verb.es} (${verb.en}) — ${VERB_TENSE_LABELS[tense]}` +
+    (slot.submitted
+      ? ` · submitted ${slot.submitted.correct}/${slot.submitted.total}`
+      : slot.savedAt ? " · draft saved" : ""));
+  // Aided chips: correct forms + distractors; placed chips leave the
+  // tray, tapping a filled cell returns its chip.
+  const placed = Object.values(slot.answers).filter(Boolean);
+  const chips = verbChips(verb.es, tense);
+  const tray = [...chips];
+  for (const form of placed) {
+    const i = tray.findIndex((chip) => chip.form === form);
+    if (i >= 0) tray.splice(i, 1);
+  }
+  $("#verb-chips").hidden = verbActivity.mode !== "aided";
+  $("#verb-chips").innerHTML = verbActivity.mode === "aided"
+    ? tray.map((chip) =>
+      `<button type="button" class="verb-answer-chip" draggable="true"
+        data-verb-chip="${chip.form.replace(/"/g, "&quot;")}"
+        aria-pressed="${selectedVerbChip === chip.form}">${chip.form}</button>`)
+      .join("") || `<span class="muted">All chips placed — tap a cell to return one.</span>`
+    : "";
+  const cellHtml = (person) => {
+    const answer = conjugateVerb(verb.es, tense, person);
+    if (!answer) return `<span class="muted">—</span>`;
+    const value = slot.answers[person] || "";
+    const result = slot.submitted?.results?.[person];
+    const verdict = result
+      ? result.correct ? `<span class="verb-ok">✓</span>`
+        : `<span class="verb-bad">✗ ${result.answer}` +
+          `${result.accentOnly ? " (accent)" : ""}</span>`
+      : "";
+    const label = `<label>${VERB_PERSON_LABELS[person]}</label>`;
+    if (verbActivity.mode === "aided")
+      return `${label}<button type="button" class="verb-cell-drop"
+        data-verb-cell="${person}">${value || "drop here"}</button>${verdict}`;
+    if (verbActivity.mode === "speak")
+      return `${label}<button type="button" class="verb-cell-speak"
+        data-verb-speak="${person}">🎤 ${value || "tap to speak"}</button>${verdict}`;
+    return `${label}<input type="text" autocomplete="off"
+      autocapitalize="off" lang="es" data-verb-input="${person}"
+      value="${value.replace(/"/g, "&quot;")}"
+      aria-label="${VERB_PERSON_LABELS[person]} ${VERB_TENSE_LABELS[tense]}">${verdict}`;
+  };
+  $("#verb-matrix").innerHTML =
+    `<tr><th></th><th>1st person</th><th>2nd person</th><th>3rd person</th></tr>` +
+    VERB_MATRIX.map((row) =>
+      `<tr><th>${row.label}</th>${row.cells.map((persons) =>
+        `<td>${persons.map(cellHtml).join("")}</td>`).join("")}</tr>`)
+      .join("");
+  setText("#verb-matrix-feedback", slot.submitted
+    ? `${VERB_TENSE_LABELS[tense]} submitted: ` +
+      `${slot.submitted.correct}/${slot.submitted.total} correct. ` +
+      `Edit any cell to retry it; other tenses keep their own answers.`
+    : verbActivity.mode === "aided"
+      ? "Drag a chip into a cell, or tap a chip then tap a cell."
+      : verbActivity.mode === "speak"
+        ? "Tap a cell and say the form."
+        : "Type each form; accents count.");
+}
+function checkVerbVocab(attempt) {
+  const verb = currentVerb();
+  const state = currentVerbState();
+  answerVocab(state, verb, attempt);
+  persistVerbActivity();
+  renderVerbActivity();
+}
+$("#verb-vocab-choices")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-vocab-choice]");
+  if (btn) checkVerbVocab(btn.dataset.vocabChoice);
+});
+$("#verb-vocab-check")?.addEventListener("click", () =>
+  checkVerbVocab($("#verb-vocab-attempt").value));
+$("#verb-vocab-attempt")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") checkVerbVocab(e.target.value);
+});
+$("#verb-vocab-say")?.addEventListener("click", () =>
+  speak(currentVerb().es, ttsLocale(settings.dialect), settings.ttsRate));
+$("#verb-prev")?.addEventListener("click", () => {
+  verbActivity.index = Math.max(0, verbActivity.index - 1);
+  selectedVerbChip = null; renderVerbActivity();
+});
+$("#verb-next")?.addEventListener("click", () => {
+  verbActivity.index = Math.min(verbPoolList.length - 1,
+    verbActivity.index + 1);
+  selectedVerbChip = null; renderVerbActivity();
+});
+$("#verb-tense-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-verb-tense]");
+  if (!btn) return;
+  verbActivity.tense = btn.dataset.verbTense;
+  selectedVerbChip = null; persistVerbActivity(); renderVerbMatrix();
+});
+$("#verb-mode-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-verb-mode]");
+  if (!btn) return;
+  verbActivity.mode = btn.dataset.verbMode;
+  selectedVerbChip = null; persistVerbActivity(); renderVerbMatrix();
+});
+$("#verb-chips")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-verb-chip]");
+  if (!btn) return;
+  selectedVerbChip = selectedVerbChip === btn.dataset.verbChip
+    ? null : btn.dataset.verbChip;
+  renderVerbMatrix();
+});
+$("#verb-chips")?.addEventListener("dragstart", (e) => {
+  const btn = e.target.closest("[data-verb-chip]");
+  if (!btn) return;
+  selectedVerbChip = btn.dataset.verbChip;
+  e.dataTransfer?.setData("text/plain", selectedVerbChip);
+});
+$("#verb-matrix")?.addEventListener("click", async (e) => {
+  const state = currentVerbState();
+  const drop = e.target.closest("[data-verb-cell]");
+  if (drop) {
+    const person = drop.dataset.verbCell;
+    if (selectedVerbChip) {
+      setVerbAnswer(state, verbActivity.tense, person, selectedVerbChip);
+      selectedVerbChip = null;
+    } else if (state.tenses[verbActivity.tense].answers[person]) {
+      setVerbAnswer(state, verbActivity.tense, person, "");
+    }
+    persistVerbActivity(); renderVerbMatrix(); return;
+  }
+  const speakBtn = e.target.closest("[data-verb-speak]");
+  if (speakBtn) {
+    const person = speakBtn.dataset.verbSpeak;
+    speakBtn.textContent = "🎤 Listening…";
+    try {
+      const heard = await listenOnce(ttsLocale(settings.dialect));
+      setVerbAnswer(state, verbActivity.tense, person, heard.trim());
+    } catch {
+      setText("#verb-matrix-feedback",
+        "Speech recognition unavailable here — use text entry or aided chips.");
+    }
+    persistVerbActivity(); renderVerbMatrix();
+  }
+});
+$("#verb-matrix")?.addEventListener("dragover", (e) => {
+  if (e.target.closest("[data-verb-cell]")) e.preventDefault();
+});
+$("#verb-matrix")?.addEventListener("drop", (e) => {
+  const drop = e.target.closest("[data-verb-cell]");
+  if (!drop) return;
+  e.preventDefault();
+  const form = e.dataTransfer?.getData("text/plain") || selectedVerbChip;
+  if (form) setVerbAnswer(currentVerbState(), verbActivity.tense,
+    drop.dataset.verbCell, form);
+  selectedVerbChip = null; persistVerbActivity(); renderVerbMatrix();
+});
+$("#verb-matrix")?.addEventListener("input", (e) => {
+  const input = e.target.closest("[data-verb-input]");
+  if (!input) return;
+  // Autosave draft on every keystroke without re-rendering (focus).
+  setVerbAnswer(currentVerbState(), verbActivity.tense,
+    input.dataset.verbInput, input.value);
+  persistVerbActivity();
+});
+$("#verb-save")?.addEventListener("click", () => {
+  const state = currentVerbState();
+  state.tenses[verbActivity.tense].savedAt = Date.now();
+  persistVerbActivity(); renderVerbMatrix();
+  setText("#verb-matrix-feedback",
+    `${VERB_TENSE_LABELS[verbActivity.tense]} draft saved. ` +
+    "Switch tense or verb and back — answers stay.");
+});
+$("#verb-submit")?.addEventListener("click", () => {
+  submitVerbTense(currentVerbState(), currentVerb(), verbActivity.tense);
+  persistVerbActivity(); renderVerbMatrix();
+});
+$("#verb-clear")?.addEventListener("click", () => {
+  const slot = currentVerbState().tenses[verbActivity.tense];
+  slot.answers = {}; slot.submitted = null; slot.savedAt = Date.now();
+  selectedVerbChip = null; persistVerbActivity(); renderVerbMatrix();
+});
+
 // Grammar reference
 $("#address-notes").textContent = ADDRESS_NOTES;
 $("#tense-notes").innerHTML = TENSES.map((t) =>
@@ -1157,7 +1414,7 @@ $("#verb-groups").innerHTML = VERB_GROUPS.map((group) => `
   <p class="verb-group"><strong>${group.label}:</strong>
   ${group.verbs.map((v) =>
     `<button type="button" class="verb-chip" data-verb="${v}" aria-pressed="false">${v}</button>`).join(" ")}</p>`).join("");
-$("#verb-groups").addEventListener("click", (e) => {
+$("#verb-groups")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-verb]");
   if (!btn) return;
   verbSelect.value = btn.dataset.verb;
@@ -1213,7 +1470,7 @@ $("#passage-text").addEventListener("click", (e) => {
   const btn = e.target.closest(".passage-verb");
   if (btn) openVerbDialogue(btn.dataset.verb);
 });
-$("#verb-dialog-close").addEventListener("click", () => {
+$("#verb-dialog-close")?.addEventListener("click", () => {
   const dlg = $("#verb-dialog");
   if (typeof dlg.close === "function") dlg.close();
   else dlg.removeAttribute("open");
@@ -1658,6 +1915,7 @@ $("#file-import").addEventListener("change", async (e) => {
   safe(syncRateControls); safe(syncDialectControls); safe(syncSessionModeControls); safe(setNet);
   startSession();
   safe(renderBrowse); safe(renderGrammar); safe(renderPassage);
+  safe(renderVerbActivity);
   safe(renderIgPosts); safe(newMatchRound);
   // Restore where he was (a reload must not reset home to Review),
   // restore any OCR'd/pasted Read text, then resume an interrupted

@@ -89,11 +89,98 @@ export function rollSessionMode(base, randomize, rng = Math.random) {
   return normalizeSessionMode({ delivery, recall, response });
 }
 
-// Difficulty is the word alone: SRS stage 1 (new) to 4 (mature).
+// Intrinsic lexical difficulty: how hard the WORD itself is, 1-4,
+// independent of SRS stage. A mature "hola" is still 1/4 and a brand
+// new idiom is still 4/4; stage only says how well it is learned, so
+// it must never set the difficulty or the points. The dial target
+// selects words by this score; it never relabels the word that
+// arrives (choosing 4 used to stamp "hola" as 4/4).
+const CATEGORY_BASE = {
+  travel: 1, colors: 1, counting: 1, dates: 1, food: 1.1,
+  transport: 1.2, lodging: 1.2, directions: 1.2, units: 1.3,
+  mountain: 1.5, weather: 1.5, body: 1.5, vehicles: 1.5,
+  sports: 1.6, architecture: 1.7, nature: 1.7, manmade: 1.7,
+  feelings: 1.7, medical: 1.9, altitude: 1.9, animals: 1.9,
+  geometry: 2, mountaineering: 2.1, bones: 2.3, flora: 2.3,
+  fauna: 2.3, grammar: 2.1, slang: 2.8, cussing: 3, idioms: 3.2,
+};
+const BASIC_WORDS = new Set(["hola", "gracias", "si", "no", "adios",
+  "por favor", "buenos dias", "buenas tardes", "buenas noches",
+  "perdon", "de nada", "bien", "mal", "hoy", "ayer", "manana"]);
+const IRREGULAR_VERBS = new Set(["ser", "estar", "ir", "tener",
+  "querer", "poder", "decir", "hacer", "saber", "ver", "dar",
+  "salir", "venir", "poner", "conocer", "traer", "oir", "caer",
+  "seguir", "perseguir", "construir", "fluir", "crecer", "florecer"]);
+const STEM_CHANGE_VERBS = new Set(["pedir", "medir", "competir",
+  "sentir", "sentirse", "contar", "calentar", "empezar", "volar",
+  "morder", "perder", "soltar", "mover", "descender", "derretirse",
+  "derretir", "teñir", "tenirse"]);
+const GENDER_EXCEPTIONS = new Set(["el agua", "la mano", "el problema",
+  "el dia", "el mapa", "la foto", "la moto", "el clima", "el tema",
+  "el sistema", "la sal", "la flor", "el color", "el dolor"]);
+const foldWord = (s) => String(s || "").toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/ñ/g, "n").trim();
+/** Continuous intrinsic score behind the 1-4 bucket.
+ *  @param {any} card @returns {number} */
+export function lexicalDifficultyScore(card) {
+  const es = String(card?.es || card || "");
+  const folded = foldWord(es);
+  if (BASIC_WORDS.has(folded)) return 1;
+  let score = CATEGORY_BASE[card?.category] ?? 1.8;
+  const words = folded.split(/\s+/).filter(Boolean);
+  const letters = folded.replace(/[^a-zñ]/g, "");
+  // Phrases and long words are intrinsically harder to produce.
+  score += Math.min(1.2, Math.max(0, words.length - 1) * 0.45);
+  if (letters.length <= 4) score -= 0.3;
+  else if (letters.length >= 12) score += 0.9;
+  else if (letters.length >= 9) score += 0.6;
+  else if (letters.length >= 7) score += 0.3;
+  const syllables = (folded.match(/[aeiou]+/g) || []).length;
+  if (syllables >= 5) score += 0.3;
+  // Marked sounds/spellings: accents, ñ, ll, rr, ch, silent h, j/g, qu.
+  const marked = (es.toLowerCase().match(/[áéíóúñ]/g) || []).length +
+    (folded.match(/ll|rr|ch/g) || []).length;
+  score += Math.min(0.45, marked * 0.15);
+  if (/^h/.test(folded) || /j|qu|gue|gui/.test(folded)) score += 0.15;
+  // Cognates are easier: hotel, taxi, color, doctor, hospital.
+  const enMain = foldWord(String(card?.en || "")
+    .replace(/^the |^to /, "").split(/[\s/(),]/)[0]);
+  const esMain = words.find((w) => !["el", "la", "los", "las", "un",
+    "una"].includes(w)) || "";
+  if (enMain.length >= 4 && esMain.length >= 4) {
+    let same = 0;
+    for (let i = 0; i < Math.min(enMain.length, esMain.length); i++)
+      if (enMain[i] === esMain[i]) same++;
+    if (same / Math.max(enMain.length, esMain.length) >= 0.7)
+      score -= 0.5;
+  }
+  // Regional/slang register and variants add real-world difficulty.
+  if (card?.country && card.country !== "general") score += 0.5;
+  if (card?.variants?.length) score += 0.2;
+  const infinitive = words[0] || "";
+  if (IRREGULAR_VERBS.has(infinitive)) score += 0.6;
+  else if (STEM_CHANGE_VERBS.has(infinitive)) score += 0.4;
+  if (/(arse|erse|irse)$/.test(infinitive)) score += 0.3;
+  if (/(cion|dad|tad|tud|miento)$/.test(esMain)) score += 0.4;
+  if (GENDER_EXCEPTIONS.has(folded)) score += 0.5;
+  // Grammar drills: tense/person intrinsic load, not SRS stage.
+  if (card?.kind === "grammar") {
+    score += { present: 0, command: 0.2, future: 0.3,
+      preterite: 0.5, imperfect: 0.6 }[card.tense] ?? 0.3;
+    if (card.person === "vos") score += 0.3;
+    if (IRREGULAR_VERBS.has(card.verb)) score += 0.4;
+  }
+  return Math.max(1, Math.min(4, score));
+}
+/** Intrinsic word difficulty 1-4. Never SRS stage, never dial target.
+ *  @param {any} card @returns {number} */
+export const lexicalDifficulty = (card) =>
+  Math.max(1, Math.min(4, Math.round(lexicalDifficultyScore(card))));
+
 // Delivery/recall/response are mode point weights, not difficulty:
-// points on offer = word difficulty + mode weight (1-8), so harder
-// modes pay more without the dial forcing anyone into them.
-export const WORD_DIFFICULTY = { new: 1, young: 2, learning: 3, mature: 4 };
+// points on offer = intrinsic word difficulty + mode weight (1-8),
+// so harder modes pay more without the dial forcing anyone into them.
 export const DELIVERY_WEIGHT = { reading: 0, listening: 1 };
 export const RECALL_WEIGHT = { aided: 0, generation: 1 };
 export const RESPONSE_WEIGHT = { choose: 0, write: 1, speak: 2 };
@@ -113,15 +200,14 @@ export function normalizeWordDifficultyTarget(value) {
   return Number.isFinite(n) && n >= 1 && n <= MAX_DIFFICULTY ? n : null;
 }
 
-/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode
- *  @param {number|null} [target] learner-set dial target: the card
- *  brought forward for that target carries it as its effective word
- *  difficulty (points included), so the value does not reset to the
- *  raw SRS stage (1 for every new word) on arrival. */
-export function difficultyBreakdown(stage, mode, target = null) {
+/** @param {any} card deck/grammar card (or bare Spanish string)
+ *  @param {Partial<SessionMode>|null|undefined} mode
+ *  Word difficulty is intrinsic to the card: SRS stage and the dial
+ *  target never relabel it, so "hola" is 1/4 even when mature or
+ *  when the learner dragged the dial to 4. */
+export function difficultyBreakdown(card, mode) {
   const m = normalizeSessionMode(mode);
-  const word = normalizeWordDifficultyTarget(target) ??
-    (WORD_DIFFICULTY[stage] ?? 1);
+  const word = lexicalDifficulty(card);
   const delivery = DELIVERY_WEIGHT[m.delivery];
   const recall = RECALL_WEIGHT[m.recall];
   const response = RESPONSE_WEIGHT[m.response];
@@ -167,20 +253,19 @@ export const snapDifficultyPending = (pending) =>
   Math.round(Number(pending) || 0);
 /** Achievable next-word difficulties: always the full 1-4 word scale;
  *  the plan picks the closest queued word when a stage is absent.
- *  @param {{stage: string}[]} entries @returns {{min: number, max: number}|null} */
+ *  @param {any[]} entries @returns {{min: number, max: number}|null} */
 export function difficultyRange(entries) {
   if (!entries?.length) return null;
   return { min: 1, max: MAX_DIFFICULTY };
 }
 
 /** Plan the next question for a target WORD difficulty (1-4): bring
- *  the queued entry whose stage is closest forward. When every queued
- *  word is the same stage (a fresh session is all stage-1 "new"), the
- *  lexically hardest/easiest of them breaks the tie, so dragging harder
- *  still brings a harder word even though no higher stage exists yet.
- *  The mode is never touched — delivery/recall/response change only
- *  by their manual toggles or dice, never by dragging difficulty.
- *  @param {{stage: string, card?: {es?: string}}[]} entries
+ *  the queued entry whose intrinsic lexical difficulty is closest
+ *  forward. SRS stage plays no part: a mature "hola" (1/4) never
+ *  satisfies a target of 4, and a new idiom (4/4) does. The mode is
+ *  never touched — delivery/recall/response change only by their
+ *  manual toggles or dice, never by dragging difficulty.
+ *  @param {{stage?: string, card?: any}[]} entries
  *  @param {number} target
  *  @returns {{index: number, total: number, stage: string,
  *    target: number, exact: boolean}|null} */
@@ -188,32 +273,28 @@ export function planNextDifficulty(entries, target) {
   if (!entries?.length) return null;
   const wanted = Math.max(1, Math.min(MAX_DIFFICULTY,
     Math.round(Number(target) || 1)));
-  const lexical = (entry) => {
-    const es = String(entry.card?.es || "");
-    return es.split(/\s+/).filter(Boolean).length * 100 + es.length;
-  };
   let best = null;
   entries.forEach((entry, index) => {
-    const total = WORD_DIFFICULTY[entry.stage] ?? 1;
-    // Tie-break toward the dragged direction: harder target picks the
-    // longest phrase among equally-close stages, easier the shortest.
-    const tie = wanted > total ? -lexical(entry)
-      : wanted < total ? lexical(entry) : 0;
+    const total = lexicalDifficulty(entry.card);
+    // Tie-break on the continuous score toward the dragged direction.
+    const score = lexicalDifficultyScore(entry.card);
+    const tie = wanted > total ? -score
+      : wanted < total ? score : Math.abs(score - wanted);
     const rank = [Math.abs(total - wanted), tie, index];
     if (!best || rank[0] < best.rank[0] ||
         (rank[0] === best.rank[0] && (rank[1] < best.rank[1] ||
           (rank[1] === best.rank[1] && rank[2] < best.rank[2]))))
-      best = { index, total, stage: entry.stage, rank };
+      best = { index, total, stage: entry.stage || "", rank };
   });
   return best && { index: best.index, total: best.total,
     stage: best.stage, target: wanted, exact: best.total === wanted };
 }
 
 /** Dial label: once the learner drags, the value shown is the TARGET
- *  they selected — never the closest queued stage. (Bug: in an all-new
- *  queue the label read "Next 1/4" no matter how far the blue needle
- *  was dragged, because it displayed the plan's closest stage instead
- *  of the dragged target; the preview line names that closest word.)
+ *  they selected — never the closest queued word. (Bug: the label
+ *  read "Next 1/4" no matter how far the blue needle was dragged,
+ *  because it displayed the plan's closest word instead of the
+ *  dragged target; the preview line names that closest word.)
  *  @param {number} currentTotal @param {number|null} pending
  *  @param {{total: number}|null} plan @returns {string} */
 export function nextDifficultyLabel(currentTotal, pending, plan) {

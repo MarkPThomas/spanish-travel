@@ -231,3 +231,20 @@ nav{flex-wrap:wrap}
 .mode-group button:disabled{opacity:.45;cursor:not-allowed}
 .session-score{flex:1 1 170px;margin:0;text-align:left;font-weight:700;color:var(--accent)}
 .review-actions #btn-next{width:100%}
+
+/* Verb activity: vocab gate + 3x3 conjugation matrix. */
+#verb-infinitive{font-size:clamp(1.65rem,8vw,2.2rem);font-weight:700;margin:10px 0 2px}
+#verb-tense-tabs button,#verb-mode-tabs button{padding:6px 10px;border-radius:999px}
+#verb-tense-tabs button[aria-selected="true"],
+#verb-mode-tabs button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#verb-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.verb-answer-chip{padding:8px 12px;border-radius:999px;cursor:grab;touch-action:manipulation}
+.verb-answer-chip[aria-pressed="true"]{background:var(--accent);color:#fff}
+#verb-matrix{width:100%;border-collapse:collapse;margin:8px 0}
+#verb-matrix th,#verb-matrix td{border:1px solid var(--border,#ccc);padding:8px;vertical-align:top;text-align:left}
+#verb-matrix td label{display:block;color:var(--muted);font-size:.8rem;font-weight:600}
+#verb-matrix td input{width:100%;box-sizing:border-box;padding:8px;font-size:1rem}
+.verb-cell-drop,.verb-cell-speak{width:100%;padding:10px 6px;margin:2px 0}
+.verb-ok{color:#15803d;font-weight:700}
+.verb-bad{color:#b91c1c;font-weight:700}
+@media (max-width:640px){#verb-matrix th,#verb-matrix td{padding:5px}}

@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v53</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v54</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="match" class="tab">Match</button>
@@ -284,6 +284,44 @@
   </section>
 
   <section id="view-grammar" hidden>
+    <h2>Verb activity</h2>
+    <p class="muted">Infinitive vocab first: get the meaning right to
+    unlock the 3×3 conjugation matrix (1st / 2nd / 3rd person,
+    singular / plural). Fill cells by drag/drop aided chips, text
+    entry, or tap-to-speak. Each tense saves and submits separately;
+    moving between tenses or verbs and back keeps your answers.</p>
+    <article id="verb-activity" class="card">
+      <div class="row">
+        <button id="verb-prev" type="button">← Previous verb</button>
+        <span id="verb-position" class="muted"></span>
+        <button id="verb-next" type="button">Next verb →</button>
+      </div>
+      <p id="verb-infinitive" class="en" lang="es"></p>
+      <p id="verb-vocab-label">What does this infinitive mean?</p>
+      <div id="verb-vocab-choices" class="options"></div>
+      <div class="row">
+        <input id="verb-vocab-attempt" type="text" autocomplete="off"
+          autocapitalize="off" aria-label="Infinitive meaning">
+        <button id="verb-vocab-check" class="primary" type="button">Check meaning</button>
+        <button id="verb-vocab-say" type="button">🔊 Hear infinitive</button>
+      </div>
+      <p id="verb-vocab-feedback" role="status"></p>
+      <div id="verb-matrix-wrap" hidden>
+        <div id="verb-tense-tabs" class="row" role="tablist"
+          aria-label="Conjugation tense"></div>
+        <div id="verb-mode-tabs" class="row" role="group"
+          aria-label="Answer mode"></div>
+        <p id="verb-matrix-title"></p>
+        <div id="verb-chips" aria-label="Aided answer chips"></div>
+        <table id="verb-matrix" aria-label="Conjugation matrix"></table>
+        <p id="verb-matrix-feedback" role="status"></p>
+        <div class="row">
+          <button id="verb-save" type="button">Save draft</button>
+          <button id="verb-submit" class="primary" type="button">Submit tense</button>
+          <button id="verb-clear" type="button">Clear tense</button>
+        </div>
+      </div>
+    </article>
     <h2>Midnight arrival — tap a verb</h2>
     <p id="passage-text" class="passage" lang="es"></p>
     <p id="passage-translation" class="muted"></p>
