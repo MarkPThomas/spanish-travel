@@ -393,7 +393,7 @@ $("#browse-country").addEventListener("change", renderBrowse);
 // finger, or tap a Spanish strip then tap its translation (also the
 // keyboard path: strips are buttons). Aided recall, so no SRS change.
 const matchCategory = $("#match-category");
-for (const c of CATEGORIES.filter((c) => c !== "slang"))
+for (const c of CATEGORIES.filter((c) => !["slang", "cussing", "idioms"].includes(c)))
   matchCategory.insertAdjacentHTML("beforeend",
     `<option value="${c}">${c}</option>`);
 let matchState = null;
@@ -588,7 +588,7 @@ function renderStats() {
       <span>${r.score} · ${r.band}${r.daysSinceUse === null ? " · unused"
         : r.daysSinceUse > 0 ? ` · ${r.daysSinceUse}d ago` : " · today"}</span></div>`).join("");
   $("#profile-msg").textContent = !profile.calibratedAt
-    ? "No placement yet — run the 22-item calibrator to set your levels."
+    ? "No placement yet — run the 24-item calibrator to set your levels."
     : needsRecalibration(profile)
       ? "It's been 3+ weeks since placement — scores have decayed; re-running the calibrator re-anchors them."
       : `Placement ${new Date(profile.calibratedAt).toLocaleDateString()}. Weakest: ${DOMAIN_LABELS[rows[0].domain]} (${rows[0].score}).`;

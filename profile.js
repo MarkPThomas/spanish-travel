@@ -15,7 +15,8 @@
  */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
-// Domains: the 16 vocab categories (travel…mountaineering, slang) + grammar +
+// Domains: the 18 vocab categories (travel…mountaineering, slang,
+// cussing, idioms) + grammar +
 // listening + speaking. Each domain holds a 0–100 score.
 //
 // DECAY MODEL (documented, deliberately simple):
@@ -39,7 +40,7 @@ export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
   "food", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
-  "slang", "grammar", "listening", "speaking",
+  "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
@@ -68,7 +69,7 @@ export function emptyProfile(now = Date.now()) {
   return {
     version: 2, calibratedAt: null,
     domains: Object.fromEntries(DOMAINS.map((d) => [d, emptyEntry()])),
-    // Three modality areas, tracked alongside the 19 domains.
+    // Three modality areas, tracked alongside the 21 domains.
     areas: Object.fromEntries(AREAS.map((a) => [a, emptyEntry()])),
     createdAt: now,
   };
@@ -224,7 +225,7 @@ export const needsRecalibration = (profile, now = Date.now(), gapDays = 21) =>
   !profile?.calibratedAt || (now - profile.calibratedAt) / DAY >= gapDays;
 
 // --- Calibrator -------------------------------------------------------------
-// 22 adaptive items across all 19 domains. Per domain an ability θ starts
+// 24 adaptive items across all 21 domains. Per domain an ability θ starts
 // at 0; item difficulty 1–4 maps to b = (d − 2.5)·0.9; after each answer
 // θ += 0.9·(correct − P(correct)) (Elo/logistic update) and the next item
 // in that domain steps difficulty up on success, down on failure.
@@ -306,6 +307,14 @@ export const CALIBRATOR_BANK = [
   item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
   item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
   item("slang", 4, "type", "In Chile, 'el colectivo' is a shared… (one English word)", "taxi"),
+  item("cussing", 1, "type", "In Ecuador, 'una huevada' is… (one English word)", "bullshit"),
+  item("cussing", 2, "type", "In Chile, 'el pico' can mean a peak or… (one English word)", "dick"),
+  item("cussing", 3, "type", "In Argentina, 'una boludez' is… (one English word)", "bullshit"),
+  item("cussing", 4, "type", "Argentina's classic damn-it exclamation: 'la concha de la…'", "lora"),
+  item("idioms", 1, "type", "Idiom: 'meter la pata' means to… (two English words)", "screw up"),
+  item("idioms", 2, "type", "Idiom: something that 'cuesta un ojo de la cara' is very…", "expensive"),
+  item("idioms", 3, "type", "In Argentina, 'estar al horno' means to be in…", "trouble"),
+  item("idioms", 4, "type", "In Chile, 'quedar marcando ocupado' means to be left…", "hanging"),
   item("grammar", 1, "type", "Conjugate: tener, yo, present", "tengo"),
   item("grammar", 2, "type", "Conjugate: querer, tú, present", "quieres"),
   item("grammar", 3, "type", "Conjugate: ir, yo, preterite", "fui"),
@@ -319,12 +328,13 @@ export const CALIBRATOR_BANK = [
   item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
 ];
-export const CALIBRATOR_LENGTH = 22;
+export const CALIBRATOR_LENGTH = 24;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
-  "animals", "sports", "architecture", "mountaineering", "slang"];
+  "animals", "sports", "architecture", "mountaineering", "slang",
+  "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
 export function startCalibrator() {

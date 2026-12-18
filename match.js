@@ -13,11 +13,11 @@ const norm = (s) => String(s).toLowerCase().trim().replace(/\s+/g, " ");
 /**
  * Strict vocab only: single words/short terms, no phrases or questions,
  * no slash-alternatives or parenthetical glosses that would make a pair
- * ambiguous, and no regional slang (phrases, register traps).
+ * ambiguous, and no regional slang/cussing/idioms (phrases, register traps).
  * @param {{es: string, en: string, category: string, country?: string}} card
  */
 export function isMatchable(card) {
-  if (!card || card.category === "slang" || card.category === "grammar")
+  if (!card || ["slang", "cussing", "idioms", "grammar"].includes(card.category))
     return false;
   if (card.country && card.country !== "general") return false;
   const es = card.es || "", en = card.en || "";

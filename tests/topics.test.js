@@ -21,7 +21,7 @@ test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 606);
+  assert.equal(DECK.length, 672);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -140,7 +140,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v12/);
+  assert.match(sw, /spanish-app-v13/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -171,4 +171,60 @@ test("new topics ride along on matching itinerary lessons", () => {
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("animals"));
   assert.ok(ACTIVITY_CATEGORIES.ski.includes("sports"));
   assert.ok(ACTIVITY_CATEGORIES.city.includes("architecture"));
+});
+
+
+// Cussing + idioms (Dec 17, 2026): country-tagged register/phrase sets.
+test("cussing: 12 per country, nouns and verbs, register notes", () => {
+  const cards = byCat("cussing");
+  assert.equal(cards.length, 36);
+  assert.ok(CATEGORIES.includes("cussing"));
+  for (const cc of ["EC", "CL", "AR"]) {
+    const mine = cards.filter((c) => c.country === cc);
+    assert.equal(mine.length, 12, `${cc} cussing size`);
+    const nouns = mine.filter((c) => /^(el|la|los|las) /.test(c.es));
+    assert.ok(nouns.length >= 3, `${cc} cussing nouns`);
+  }
+  const es = cards.map((c) => c.es);
+  for (const v of ["joder", "cagar", "maldecir", "huevar", "cagarla",
+                   "culiar", "putear", "boludear", "mear", "garcar"])
+    assert.ok(es.includes(v), `cussing missing verb ${v}`);
+  for (const c of cards) {
+    assert.ok(c.note.length > 10, `${c.id} needs register note`);
+    assert.ok(c.standard && c.standard !== c.es, `${c.id} standard paraphrase`);
+    assert.ok(c.example.length > c.es.length, `${c.id} example sentence`);
+  }
+  // No cussing surface duplicates another card.
+  const esCount = {};
+  for (const c of DECK) esCount[c.es] = (esCount[c.es] || 0) + 1;
+  for (const c of cards) assert.equal(esCount[c.es], 1, `${c.es} duplicated`);
+});
+
+test("idioms: 30, general + EC/CL/AR, verb and noun idioms", () => {
+  const cards = byCat("idioms");
+  assert.equal(cards.length, 30);
+  assert.ok(CATEGORIES.includes("idioms"));
+  const counts = {};
+  for (const c of cards) counts[c.country] = (counts[c.country] || 0) + 1;
+  assert.deepEqual(counts, { general: 12, EC: 6, CL: 6, AR: 6 });
+  const es = cards.map((c) => c.es);
+  for (const w of ["meter la pata", "costar un ojo de la cara",
+                   "estar hecho polvo", "echar una mano", "pan comido",
+                   "hacer la vaca", "estar pato", "pasarlo chancho",
+                   "estar al horno", "no dar más", "romper las bolas"])
+    assert.ok(es.includes(w), `idioms missing ${w}`);
+  for (const c of cards) {
+    assert.ok(c.note.length > 5, `${c.id} needs usage note`);
+    assert.ok(c.standard && c.standard !== c.es, `${c.id} standard paraphrase`);
+  }
+});
+
+test("cussing/idioms are proficiency domains with calibrator coverage", () => {
+  for (const cat of ["cussing", "idioms"]) {
+    assert.ok(DOMAINS.includes(cat), `${cat} in DOMAINS`);
+    assert.deepEqual(domainsForCard({ category: cat }, "es-en"), [cat]);
+    const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
+    assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
+  }
+  assert.equal(CALIBRATOR_LENGTH, 24);
 });

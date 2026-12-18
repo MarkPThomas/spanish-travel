@@ -114,6 +114,102 @@ export const REGIONAL = {
   ],
 };
 
+
+// Cussing (Dec 17, 2026): 12 each Ecuador / Chile / Argentina — common
+// nouns AND verbs, country-tagged, every card with a register note.
+// Recognition first: most are insults from a stranger and only banter
+// among close friends. Tuple: [es, en, pronunciation, example, note, standard]
+/** @type {Record<string, string[][]>} */
+export const CUSSING = {
+  EC: [
+    ["la chucha", "pussy; damn! / fuck!", "lah CHOO-chah", "¡Chucha, se me cayó el piolet!", "⚠ Very vulgar. Exclamation among friends; never to strangers/officials.", "¡caramba! (vulgar)"],
+    ["la verga", "dick; damn!", "lah VEHR-gah", "¡Qué verga de clima!", "⚠ Very vulgar. Friends only; 'qué verga' = what a shitty…", "el pene (vulgar)"],
+    ["el carajo", "hell / damn", "ehl kah-RAH-hoh", "¡Al carajo con este viento!", "⚠ Strong. 'Al carajo' = to hell with it. Friends only.", "¡al diablo!"],
+    ["la huevada", "bullshit / a stupid thing", "lah weh-VAH-dah", "Eso es una huevada.", "⚠ Vulgar. About things/ideas; insulting about people.", "la tontería (vulgar)"],
+    ["el hijueputa", "son of a bitch", "ehl ee-hweh-POO-tah", "¡Hijueputa, qué frío hace!", "⚠ Very strong insult; also a shocked exclamation. Recognition only.", "hijo de puta (insulto fuerte)"],
+    ["el careverga", "dickface / asshole", "ehl kah-reh-VEHR-gah", "Ese careverga nos cobró de más.", "⚠ Strong insult (cara + verga). Recognition only — never say it.", "idiota (insulto fuerte)"],
+    ["la vaina", "damn thing / hassle", "lah VAI-nah", "Qué vaina, se canceló el bus.", "Mild-moderate. Also just 'thing'. Peers/guides; skip officials.", "el problema / la cosa"],
+    ["joder", "to fuck; to bother / mess with", "hoh-DEHR", "No jodas, ¿en serio?", "⚠ Vulgar. 'No jodas' = no way! / stop bothering me. Friends only.", "molestar (vulgar)"],
+    ["cagar", "to shit", "kah-GAHR", "Necesito cagar antes de salir.", "⚠ Vulgar body verb. Friends only; 'hacer del baño' is polite.", "defecar (vulgar)"],
+    ["arrecharse", "to get pissed off", "ah-reh-CHAHR-seh", "Se arrechó con el conductor.", "⚠ Vulgar; also 'horny' in some contexts. Recognition first.", "enojarse mucho"],
+    ["valer verga", "to be worth shit / not give a damn", "vah-LEHR VEHR-gah", "Me vale verga el pronóstico.", "⚠ Very vulgar. Friends only.", "no importar nada (vulgar)"],
+    ["maldecir", "to curse / swear", "mahl-deh-SEER", "Maldecía el viento todo el día.", "The neutral verb for cussing itself. Safe to talk about.", "decir palabrotas"],
+  ],
+  CL: [
+    ["la concha de tu madre", "motherfucker! / fuck!", "lah KOHN-chah deh too MAH-dreh", "¡La concha de tu madre, qué frío!", "⚠ Chile's strongest exclamation/insult. Recognition only.", "¡maldita sea! (muy vulgar)"],
+    ["el conchetumadre", "motherfucker", "ehl kohn-cheh-too-MAH-dreh", "Ese conchetumadre manejaba como loco.", "⚠ One-word form of the above. Recognition only — never say it.", "hijo de puta (insulto fuerte)"],
+    ["el culiao", "asshole; dude (vulgar)", "ehl koo-lee-OW", "Oye, culiao, pásame la cuerda.", "⚠ Vulgar. Banter among close friends, insult otherwise. Recognition only.", "idiota / amigo (vulgar)"],
+    ["el poto", "ass / butt", "ehl POH-toh", "Me caí de poto en la nieve.", "Mild-moderate, everyday. Peers/guides; skip formal settings.", "el trasero"],
+    ["el pico", "dick (also: peak!)", "ehl PEE-koh", "Cuidado: en Chile 'pico' no es solo la cumbre.", "⚠ Vulgar body word AND 'peak' — mountain trap. Recognition.", "el pene (vulgar); la cumbre"],
+    ["la tula", "dick", "lah TOO-lah", "Esa palabra es vulgar en Chile.", "⚠ Very vulgar. Recognition only.", "el pene (vulgar)"],
+    ["la chuchada", "a cursing-out / swear tirade", "lah choo-CHAH-dah", "Le echó una chuchada al conductor.", "⚠ Vulgar noun. Recognition; describe it, don't do it.", "la reprimenda con palabrotas"],
+    ["huevar", "to mess around / bother", "weh-VAHR", "Deja de huevar y ponte los crampones.", "⚠ Vulgar (also huevear). Close friends only.", "molestar / perder el tiempo"],
+    ["aweonarse", "to act like an idiot / freeze up dumbly", "ah-weh-oh-NAHR-seh", "Me aweoné y olvidé la linterna.", "⚠ Vulgar, usually self-deprecating. Friends only.", "actuar como idiota"],
+    ["cagarla", "to screw it up", "kah-GAHR-lah", "La cagué: dejé la carpa abierta.", "⚠ Vulgar. Very common about yourself among friends.", "equivocarse feo"],
+    ["echar la chuchada", "to curse someone out", "eh-CHAHR lah choo-CHAH-dah", "El guía le echó la chuchada.", "⚠ Vulgar verb phrase. Recognition only.", "reprender con palabrotas"],
+    ["culiar", "to fuck", "koo-lee-AHR", "Es una palabra muy vulgar.", "⚠ Very vulgar sex verb. Recognition only.", "tener sexo (vulgar)"],
+  ],
+  AR: [
+    ["la concha de la lora", "damn it! / fuck!", "lah KOHN-chah deh lah LOH-rah", "¡La concha de la lora, otra vez viento!", "⚠ Argentina's classic exclamation. Friends only.", "¡maldita sea! (vulgar)"],
+    ["el forro", "asshole / jerk (also: condom)", "ehl FOH-roh", "Ese forro no nos esperó.", "⚠ Strong insult; also the everyday word for condom. Recognition.", "idiota (insulto); el preservativo"],
+    ["la pija", "dick", "lah PEE-hah", "En Argentina 'pija' es muy vulgar.", "⚠ Very vulgar. Recognition only.", "el pene (vulgar)"],
+    ["el orto", "ass", "ehl OR-toh", "Me duele el orto de tanto subir.", "⚠ Vulgar. Friends only; 'trasero' is neutral.", "el trasero (vulgar)"],
+    ["la mierda", "shit", "lah mee-EHR-dah", "¡Mierda, se rompió el crampón!", "⚠ Vulgar everywhere. Exclamation among friends.", "el excremento (vulgar)"],
+    ["el garca", "swindler / asshole", "ehl GAHR-kah", "Ese garca nos vendió un mapa falso.", "⚠ Lunfardo insult. Recognition only.", "el estafador / idiota"],
+    ["la boludez", "bullshit / a stupid thing", "lah boh-loo-DEHS", "Eso es una boludez.", "⚠ Vulgar-ish. About things; 'boludo' about people is riskier.", "la tontería"],
+    ["putear", "to swear / curse someone out", "poo-teh-AHR", "Puteaba contra el viento zonda.", "⚠ Vulgar verb. Friends only.", "decir palabrotas"],
+    ["boludear", "to mess around / talk nonsense", "boh-loo-deh-AHR", "Dejá de boludear y armá la carpa.", "⚠ Informal-vulgar, vos form dejá/armá. Friends only.", "perder el tiempo / decir tonterías"],
+    ["cagarse", "to be scared shitless", "kah-GAHR-seh", "Me cagué con esa grieta.", "⚠ Vulgar. Also 'cagarse de risa' = laugh your ass off.", "asustarse mucho (vulgar)"],
+    ["mear", "to piss", "meh-AHR", "Paramos a mear detrás de una roca.", "⚠ Vulgar body verb. Friends only; 'orinar' is neutral.", "orinar (vulgar)"],
+    ["garcar", "to screw someone over", "gahr-KAHR", "Nos garcaron con el precio del remis.", "⚠ Lunfardo, vulgar. Recognition first.", "engañar / perjudicar"],
+  ],
+};
+
+// Idioms (Dec 17, 2026): 30 — 12 general + 6 each EC/CL/AR. Verb idioms
+// and noun idioms both, country-tagged, plain-Spanish standard paraphrase.
+// Tuple: [es, en, pronunciation, example, note, standard]
+/** @type {Record<string, string[][]>} */
+export const IDIOMS = {
+  general: [
+    ["meter la pata", "to put your foot in it / screw up", "meh-TEHR lah PAH-tah", "Metí la pata y dije el precio mal.", "Everyday, safe anywhere.", "equivocarse"],
+    ["costar un ojo de la cara", "to cost an arm and a leg", "kohs-TAHR oon OH-hoh deh lah KAH-rah", "Esa chaqueta cuesta un ojo de la cara.", "Everyday, safe.", "costar muchísimo"],
+    ["tomar el pelo", "to pull someone's leg / tease", "toh-MAHR ehl PEH-loh", "¿Me estás tomando el pelo?", "Friendly teasing. Safe with peers/guides.", "burlarse en broma"],
+    ["estar hecho polvo", "to be wiped out / exhausted", "ehs-TAHR EH-choh POHL-voh", "Después de la cumbre estoy hecho polvo.", "Perfect post-summit. Safe.", "estar agotado"],
+    ["no tener pelos en la lengua", "to not mince words", "noh teh-NEHR PEH-lohs en lah LEHN-gwah", "El guía no tiene pelos en la lengua.", "About blunt people. Safe as description.", "hablar sin rodeos"],
+    ["quedarse de piedra", "to be stunned / frozen", "keh-DAHR-seh deh pee-EH-drah", "Me quedé de piedra con la vista.", "Safe, expressive.", "quedarse asombrado"],
+    ["dar en el clavo", "to hit the nail on the head", "dahr en ehl KLAH-voh", "Diste en el clavo con el pronóstico.", "Safe compliment.", "acertar exactamente"],
+    ["estar hasta las narices", "to be fed up to here", "ehs-TAHR AHS-tah lahs nah-REE-sehs", "Estoy hasta las narices del viento.", "Mild, safe. Stronger versions exist — skip them.", "estar harto"],
+    ["echar una mano", "to lend a hand", "eh-CHAHR OO-nah MAH-noh", "¿Me echas una mano con la carpa?", "Safe, friendly ask.", "ayudar"],
+    ["estar en las nubes", "to have your head in the clouds", "ehs-TAHR en lahs NOO-behs", "Hoy estoy en las nubes, perdón.", "Safe, self-deprecating.", "estar distraído"],
+    ["la gota que colma el vaso", "the last straw", "lah GOH-tah keh KOL-mah ehl VAH-soh", "Esa fue la gota que colmó el vaso.", "Noun idiom. Safe.", "el último problema tolerable"],
+    ["pan comido", "a piece of cake / easy", "pahn koh-MEE-doh", "Esa arista fue pan comido.", "Noun idiom. Safe, playful.", "muy fácil"],
+  ],
+  EC: [
+    ["hacer la vaca", "to chip in / collect money together", "ah-SEHR lah VAH-kah", "Hicimos la vaca para el taxi.", "Andean. Safe with peers/guides.", "reunir dinero entre todos"],
+    ["hacerse el loco", "to play dumb", "ah-SEHR-seh ehl LOH-koh", "Se hizo el loco con la cuenta.", "Informal. About others, teasing.", "fingir no saber"],
+    ["estar en la olla", "to be broke / in trouble", "ehs-TAHR en lah OH-yah", "Este mes estoy en la olla.", "Informal, self-deprecating. Friends/guides.", "estar sin dinero / en problemas"],
+    ["no dar pie con bola", "to not get anything right", "noh dahr pee-EH kohn BOH-lah", "Hoy no doy pie con bola.", "Safe, self-deprecating.", "no acertar en nada"],
+    ["salir con el domingo siete", "to come out with an unexpected problem", "sah-LEER kohn ehl doh-MEEN-goh see-EH-teh", "Salió con el domingo siete y cambió el plan.", "Old-fashioned, playful. Recognition mostly.", "salir con una sorpresa desagradable"],
+    ["estar hecho verga", "to be messed up / wiped out", "ehs-TAHR EH-choh VEHR-gah", "Llegué hecho verga al refugio.", "⚠ Vulgar version of hecho polvo. Friends only.", "estar agotado (vulgar)"],
+  ],
+  CL: [
+    ["estar pato", "to be broke / penniless", "ehs-TAHR PAH-toh", "Estoy pato hasta fin de mes.", "Informal, self-deprecating. Peers only.", "estar sin dinero"],
+    ["pasarlo chancho", "to have a great time", "pah-SAHR-loh CHAHN-choh", "Lo pasamos chancho en Portillo.", "Informal, friendly. Peers/guides.", "pasarlo muy bien"],
+    ["quedar marcando ocupado", "to be left hanging / stunned", "keh-DAHR mahr-KAHN-doh oh-koo-PAH-doh", "Quedé marcando ocupado con la noticia.", "From busy-signal phones. Informal, fun.", "quedar esperando / asombrado"],
+    ["estar con la pera", "to be scared / down", "ehs-TAHR kohn lah PEH-rah", "Estaba con la pera antes del filo.", "Informal. Friends/guides.", "tener miedo / estar decaído"],
+    ["hacer la cimarra", "to skip school / play hooky", "ah-SEHR lah see-MAH-rah", "De niño hacía la cimarra.", "Nostalgic, safe as a story.", "faltar a clases"],
+    ["tirar la casa por la ventana", "to go all out / spare no expense", "tee-RAHR lah KAH-sah por lah vehn-TAH-nah", "Tiraron la casa por la ventana en la fiesta.", "Safe, expressive.", "gastar sin límite en una celebración"],
+  ],
+  AR: [
+    ["estar al horno", "to be in trouble / screwed", "ehs-TAHR ahl OR-noh", "Si sigue el zonda, estamos al horno.", "Informal, very Argentine. Peers/guides.", "estar en problemas"],
+    ["mandarse una macana", "to screw up / make a blunder", "mahn-DAHR-seh OO-nah mah-KAH-nah", "Me mandé una macana con la reserva.", "Mild, safe about yourself.", "cometer un error"],
+    ["no dar más", "to be exhausted / can't take more", "noh dahr mahs", "No doy más, paremos aquí.", "Everyday. Safe, useful on the mountain.", "estar agotado"],
+    ["estar hasta las manos", "to be swamped / in deep trouble", "ehs-TAHR AHS-tah lahs MAH-nohs", "Estoy hasta las manos de trabajo.", "Informal. Peers/guides.", "estar muy ocupado / en problemas"],
+    ["no cazar una", "to not understand a thing", "noh kah-SAHR OO-nah", "Hablaban rápido y no cazaba una.", "Informal, self-deprecating. Peers only.", "no entender nada"],
+    ["romper las bolas", "to bust someone's balls / annoy", "rohm-PEHR lahs BOH-lahs", "No rompas las bolas con el horario.", "⚠ Vulgar-ish. Close friends only.", "molestar (vulgar)"],
+  ],
+};
+
 /** @type {Country[]} */
 export const COUNTRIES = ["general", "EC", "CL", "AR"];
 /** @type {Record<string, string>} */

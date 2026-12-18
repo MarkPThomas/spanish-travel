@@ -14,7 +14,7 @@
 // base) and `variants` (regional forms for EC/CL/AR, possibly empty).
 // General cards: standard = es, variants from regional.js. Regional
 // cards: es is the local form, standard is its standard equivalent.
-import { REGIONAL, variantsForStandard, standardEquivalent } from "./regional.js";
+import { REGIONAL, CUSSING, IDIOMS, variantsForStandard, standardEquivalent } from "./regional.js";
 /** @type {Record<string, string[][]>} */
 const RAW = {
   // Verb supplements (Dec 17, 2026 audit): categories with fewer than
@@ -578,7 +578,7 @@ const RAW = {
 };
 
 /** @type {string[]} */
-export const CATEGORIES = [...Object.keys(RAW), "slang"];
+export const CATEGORIES = [...Object.keys(RAW), "slang", "cussing", "idioms"];
 
 // Two general-deck cards are really regional: soroche is the Ecuador/Peru
 // word, la puna the Argentina/Chile one (tagged AR for Aconcagua; note says
@@ -622,5 +622,17 @@ const REGIONAL_CARDS = Object.entries(REGIONAL).flatMap(([country, items]) =>
   }))
 );
 
+// Cussing + idioms (Dec 17, 2026): country-tagged like slang, standard
+// paraphrase carried in the tuple. Ids are namespaced per category so
+// existing card ids/progress are untouched.
+/** @type {(data: Record<string, string[][]>, category: string) => Card[]} */
+const taggedCards = (data, category) => Object.entries(data).flatMap(([country, items]) =>
+  items.map(([es, en, pronunciation, example, note, standard], i) => ({
+    id: `${category}-${country.toLowerCase()}-${i + 1}`,
+    es, en, pronunciation, category, example, country, note,
+    standard: standard || es, variants: [],
+  })));
+
 /** @type {Card[]} */
-export const DECK = [...GENERAL, ...REGIONAL_CARDS];
+export const DECK = [...GENERAL, ...REGIONAL_CARDS,
+  ...taggedCards(CUSSING, "cussing"), ...taggedCards(IDIOMS, "idioms")];

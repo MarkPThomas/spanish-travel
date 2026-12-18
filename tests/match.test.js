@@ -12,7 +12,7 @@ const seeded = (seed = 42) => () => {
   return seed / 2147483648;
 };
 
-test("strict vocab only: no phrases, questions, slang, or glossed pairs", () => {
+test("strict vocab only: no phrases, questions, slang/cussing/idioms, or glossed pairs", () => {
   assert.equal(isMatchable({ es: "el refugio", en: "the refuge",
     category: "mountain", country: "general" }), true);
   assert.equal(isMatchable({ es: "¿dónde está…?", en: "where is…?",
@@ -22,10 +22,14 @@ test("strict vocab only: no phrases, questions, slang, or glossed pairs", () => 
     country: "general" }), false);
   assert.equal(isMatchable({ es: "boludo", en: "dude",
     category: "slang", country: "AR" }), false);
+  assert.equal(isMatchable({ es: "la mierda", en: "shit",
+    category: "cussing", country: "AR" }), false);
+  assert.equal(isMatchable({ es: "pan comido", en: "a piece of cake",
+    category: "idioms", country: "general" }), false);
   assert.equal(isMatchable({ es: "hablar", en: "to speak",
     category: "grammar", country: "general" }), false);
   // Every general category can field a full round of strict vocab.
-  for (const c of CATEGORIES.filter((c) => c !== "slang")) {
+  for (const c of CATEGORIES.filter((c) => !["slang", "cussing", "idioms"].includes(c))) {
     const round = buildRound(DECK, { category: c, size: 8, rng: seeded() });
     assert.equal(round.pairs.length, 8, c);
     assert.ok(round.pairs.every((p) => p.category === c), c);
@@ -60,7 +64,7 @@ test("pairing: correct locks, wrong counts a mistake and stays in play", () => {
   assert.equal(matchScore(state), "5/5 matched · 1 mistake");
 });
 
-test("UI wiring: Match tab, drag + tap-tap strips, SW v12 precaches match.js", () => {
+test("UI wiring: Match tab, drag + tap-tap strips, SW v13 precaches match.js", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
@@ -76,6 +80,6 @@ test("UI wiring: Match tab, drag + tap-tap strips, SW v12 precaches match.js", (
   assert.match(app, /matchState\.selected/); // tap-tap path
   assert.match(css, /\.strip\{/);
   assert.match(css, /touch-action:none/);
-  assert.match(sw, /spanish-app-v12/);
+  assert.match(sw, /spanish-app-v13/);
   assert.match(sw, /"match\.js"/);
 });
