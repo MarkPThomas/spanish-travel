@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v42</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v43</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="match" class="tab">Match</button>
@@ -81,15 +81,19 @@
     <p class="muted">Session mode toggles beneath the card set delivery
     (reading/listening), recall (aided/generation), and response
     (choose/write/speak) — flip them any time and the session follows.
+    Listening and speaking are never switched on automatically (they
+    need headphones/privacy): turn on a 🎲 dice to randomize that one
+    per card, or leave it off and the manual toggle governs exactly.
+    Difficulty is the word alone (1–4); harder modes add point weight.
     Answers are scored dynamically, with partial credit for near writing
-    or speaking; harder words and modes earn more points. Speech speed
-    never exceeds native.</p>
+    or speaking. Speech speed never exceeds native.</p>
     </details>
     <div id="review-instructions" class="review-instructions">
       <p id="card-prompt-label" class="review-prompt" role="status"></p>
-      <p class="muted review-dial-instruction">Drag the difficulty dial
-      ← easier · harder → for the next question. Black needle is this
-      question; blue needle is the next.</p>
+      <p class="muted review-dial-instruction">Drag the word-difficulty
+      dial ← easier word · harder word → for the next question. Black
+      needle is this word; blue needle is the next. The dial never
+      changes listening/speaking — modes only add point weight.</p>
       <p class="next-difficulty"><span>Next question</span>
         <span id="next-difficulty-preview" class="muted" role="status"></span></p>
     </div>
@@ -98,9 +102,9 @@
       <div class="difficulty-bar">
         <div id="difficulty-dial" class="difficulty-dial" role="slider"
              tabindex="0" aria-orientation="horizontal"
-             aria-label="Difficulty dial. Black needle is the current question. Drag left for an easier next question, right for a harder next question."
-             aria-valuemin="1" aria-valuemax="8" aria-valuenow="1"
-             aria-valuetext="Current 1 of 8, next 1 of 8">
+             aria-label="Word difficulty dial. Black needle is the current word. Drag left for an easier next word, right for a harder next word."
+             aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"
+             aria-valuetext="Current word 1 of 4, next word 1 of 4">
           <svg viewBox="0 0 100 58" aria-hidden="true" focusable="false">
             <path d="M12 48 A38 38 0 0 1 23.1 21.1" class="dial-seg dial-1"/>
             <path d="M23.1 21.1 A38 38 0 0 1 50 10" class="dial-seg dial-2"/>
@@ -114,9 +118,9 @@
                   transform="rotate(-67.5 50 48)"/>
             <circle cx="50" cy="48" r="4.5" class="dial-hub"/>
             <circle cx="50" cy="48" r="1.8" class="dial-hub-future"/>
-            <text x="10" y="57">1</text><text x="86" y="57">8</text>
+            <text x="10" y="57">1</text><text x="86" y="57">4</text>
           </svg>
-          <span id="difficulty-label">Current 1/8 · Next 1/8</span>
+          <span id="difficulty-label">Word 1/4 · Next 1/4</span>
         </div>
       <p id="session-score" class="session-score" role="status">Score 0/0 · 0✓ 0◐ 0✗</p>
       </div>
@@ -162,6 +166,7 @@
         <span>Delivery</span>
         <button type="button" data-session-mode="delivery" data-value="reading" aria-pressed="true">Reading</button>
         <button type="button" data-session-mode="delivery" data-value="listening" aria-pressed="false">Listening</button>
+        <button type="button" class="dice-toggle" data-randomize="listening" aria-pressed="false" title="Randomize listening per card (coin flip reading/listening). Off: never auto-switches.">🎲</button>
       </div>
       <div class="mode-group" role="group" aria-label="Recall">
         <span>Recall</span>
@@ -173,6 +178,7 @@
         <button type="button" data-session-mode="response" data-value="choose" aria-pressed="true">Choose</button>
         <button type="button" data-session-mode="response" data-value="write" aria-pressed="false">Write</button>
         <button type="button" data-session-mode="response" data-value="speak" aria-pressed="false">Speak</button>
+        <button type="button" class="dice-toggle" data-randomize="speaking" aria-pressed="false" title="Randomize speaking per card (coin flip speak vs choose/write). Off: never auto-switches.">🎲</button>
       </div>
     </div>
     <div id="review-done" hidden>
@@ -391,6 +397,12 @@
         <button id="btn-cal-next" hidden>Next</button>
       </div>
     </article>
+    <h2>Mode analytics</h2>
+    <p class="muted">Attempts and accuracy by delivery / recall /
+    response mode — which modes you use, neglect, or lag in. Feeds the
+    lesson plan below.</p>
+    <div id="mode-analytics"></div>
+    <p id="mode-advice" class="muted" role="status"></p>
     <h2>Trip lessons</h2>
     <p class="muted">Rule-based plan from your itinerary (Ecuador Dec 17 →
     Chile/Argentina → Portillo): activity vocab, country slang near arrival,

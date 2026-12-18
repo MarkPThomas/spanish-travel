@@ -219,10 +219,10 @@ nav{flex-wrap:wrap}
 
 /* Session mode toggles: compact segmented controls beneath the card,
    flippable mid-session. Score counter sits beside the difficulty dial. */
-.session-modes{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
- justify-content:center;margin:10px 0 2px}
+.session-modes{display:grid;gap:6px;justify-content:center;margin:10px 0 2px}
 .mode-group{display:flex;align-items:center;gap:4px}
-.mode-group>span{color:var(--muted);font-size:.8rem;font-weight:600}
+.mode-group>span{flex:0 0 4.4em;text-align:right;color:var(--muted);font-size:.8rem;font-weight:600}
+.mode-group .dice-toggle{padding:6px 8px}
 .mode-group button{padding:6px 10px;min-height:38px;border-radius:999px;font-size:.9rem}
 .mode-group button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .mode-group button:disabled{opacity:.45;cursor:not-allowed}

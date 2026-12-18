@@ -38,7 +38,7 @@ test("flashcard submission is dynamic-scored, no self-grade interruption", () =>
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v42/);
+  assert.match(sw, /spanish-app-v43/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
@@ -86,15 +86,15 @@ test("difficulty indicator dial is visible on the flashcard", () => {
     html.indexOf('id="challenge"'));
   assert.match(html, /id="difficulty-needle"/);
   assert.match(html, /id="future-difficulty-needle"/);
-  assert.match(html, /id="difficulty-label">Current 1\/8 · Next 1\/8<\/span>/);
-  assert.match(app, /difficultyBreakdown\(current\.stage, mode,\s+current\.difficultyBoost \|\| 0\)/);
-  assert.match(app, /`Current \$\{currentTotal\}\/8 · Next \$\{nextTotal\}\/8`/);
-  assert.match(app, /difficultyAngle\(breakdown\.total\)/);
+  assert.match(html, /id="difficulty-label">Word 1\/4 · Next 1\/4<\/span>/);
+  assert.match(app, /difficultyBreakdown\(current\.stage, mode\)/);
+  assert.match(app, /Word \$\{currentTotal\}\/4/);
+  assert.match(app, /difficultyAngle\(breakdown\.word\)/);
   assert.match(app, /difficultyAngle\(futureDisplayTotal\)/);
   assert.match(css, /\.difficulty-dial\{flex:0 0 138px/);
   assert.match(css, /#difficulty-needle\{stroke:#000[^}]*transition:transform/);
   assert.match(css, /#future-difficulty-needle\{stroke:#2563eb[^}]*transition:transform/);
-  assert.match(sw, /spanish-app-v42/);
+  assert.match(sw, /spanish-app-v43/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -146,7 +146,7 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   // Page scrolls once to the instructions top on each swap, keeping
   // instructions and the card in view; modes stay beneath the card.
   assert.equal((app.match(/\$\("#review-instructions"\)\?\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v42/);
+  assert.match(sw, /spanish-app-v43/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -168,7 +168,7 @@ test("word and choices are first and visible in the challenge", () => {
   assert.match(app, /\$\("#btn-mic"\)\.hidden = mode\.response !== "speak";/);
   assert.match(app, /\$\("#card-es"\)\.textContent =/);
   assert.match(css, /#select-options:not\(\[hidden\]\)\{display:flex\}/);
-  assert.match(sw, /spanish-app-v42/);
+  assert.match(sw, /spanish-app-v43/);
 });
 
 test("instructions above card, score beside difficulty, modes beneath", () => {
@@ -182,7 +182,7 @@ test("instructions above card, score beside difficulty, modes beneath", () => {
   const above = html.slice(instructions, card);
   for (const id of ["card-prompt-label", "next-difficulty-preview"])
     assert.ok(above.includes(`id="${id}"`), `${id} above card`);
-  assert.match(above, /Drag the difficulty dial/);
+  assert.match(above, /Drag the word-difficulty/);
   assert.equal(above.includes('class="session-modes"'), false);
   const below = html.slice(modes, html.indexOf('id="review-done"'));
   for (const group of ["Delivery", "Recall", "Response"])
@@ -198,19 +198,19 @@ test("instructions above card, score beside difficulty, modes beneath", () => {
     "score beside difficulty dial");
   const cardHtml = html.slice(card, cardEnd);
   for (const banned of ["card-prompt-label", "next-difficulty-preview",
-      "difficulty-drag-hint", "Drag the difficulty dial",
+      "difficulty-drag-hint", "Drag the word-difficulty",
       "Type it from scratch", "Your association"])
     assert.equal(cardHtml.includes(banned), false,
       `${banned} extracted from card`);
   assert.doesNotMatch(app, /Tap Say it and answer|write it in Spanish|write the English meaning/);
   assert.match(css, /\.review-instructions\{[^}]*scroll-margin-top:8px\}/);
-  assert.match(sw, /spanish-app-v42/);
+  assert.match(sw, /spanish-app-v43/);
 });
 
 test("update path bypasses HTTP cache and version is visible", () => {
   assert.match(app, /register\("sw\.js", \{ updateViaCache: "none" \}\)/);
   assert.match(app, /visibilitychange/);
   assert.match(app, /btn-check-update/);
-  assert.match(html, /id="app-version">v42</);
+  assert.match(html, /id="app-version">v43</);
   assert.match(html, /id="btn-check-update"/);
 });

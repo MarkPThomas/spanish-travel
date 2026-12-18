@@ -14,10 +14,12 @@
 //   response  choose | write | speak (exactly one answer surface)
 // Generation is production from scratch, so it cannot be answered from a
 // list: choosing Generation moves a Choose response to Write. Aided
-// recall may use any response. Difficulty is the sum of the word's SRS
-// stage, the delivery, the recall type, and the response mode, and the
-// session score counter awards that many points scaled by how well the
-// answer matched (partial credit for near writing/speaking).
+// recall may use any response. Difficulty is the WORD alone (its SRS
+// stage, 1-4) — the dial never switches anyone into listening or
+// speaking, which need headphones/privacy. Harder modes instead add
+// point weight on top of the word difficulty. Listening and speaking
+// can each be randomized per card with a dice toggle; dice off means
+// the manual toggles govern exactly and nothing changes automatically.
 import { compareTranscript, normalizeText } from "./speech.js";
 
 export const DELIVERIES = ["reading", "listening"];
@@ -47,49 +49,78 @@ export function normalizeSessionMode(mode) {
   return { delivery, recall, response };
 }
 
-// Word difficulty comes from the card's SRS stage; each harder delivery,
-// recall type, and response adds its step. Total 1 (new word, read,
-// aided, choose) to 8 (mature word, heard, generated, spoken).
-export const WORD_DIFFICULTY = { new: 1, young: 2, learning: 3, mature: 4 };
-export const DELIVERY_DIFFICULTY = { reading: 0, listening: 1 };
-export const RECALL_DIFFICULTY = { aided: 0, generation: 1 };
-export const RESPONSE_DIFFICULTY = { choose: 0, write: 1, speak: 2 };
-export const MAX_DIFFICULTY = 8;
+/** @typedef {{listening: boolean, speaking: boolean}} RandomizeModes */
+export const DEFAULT_RANDOMIZE = { listening: false, speaking: false };
+/** @param {Partial<RandomizeModes>|null|undefined} r @returns {RandomizeModes} */
+export const normalizeRandomize = (r) => ({
+  listening: r?.listening === true, speaking: r?.speaking === true });
 
-/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode
- *  @param {number} [boost] extra challenge steps (0-3) the dial adds
- *  when word + mode alone cannot reach the target total: 1 = no
- *  hints, 2 = also no listen/replay, 3 = also exact-only scoring. */
-export function difficultyBreakdown(stage, mode, boost = 0) {
+/** Effective mode for one card. Dice off: the manual mode, exactly.
+ *  Dice on: listening is a coin flip reading/listening and speaking a
+ *  coin flip speak vs the manual non-speak response (choose aided,
+ *  write generation) — rolled once per card, never by the dial.
+ *  @param {Partial<SessionMode>|null|undefined} base
+ *  @param {Partial<RandomizeModes>|null|undefined} randomize
+ *  @param {() => number} [rng] @returns {SessionMode} */
+export function rollSessionMode(base, randomize, rng = Math.random) {
+  const m = normalizeSessionMode(base);
+  const r = normalizeRandomize(randomize);
+  const delivery = r.listening
+    ? (rng() < 0.5 ? "listening" : "reading") : m.delivery;
+  let response = m.response;
+  if (r.speaking)
+    response = rng() < 0.5 ? "speak"
+      : m.response !== "speak" ? m.response
+      : m.recall === "generation" ? "write" : "choose";
+  return normalizeSessionMode({ ...m, delivery, response });
+}
+
+// Difficulty is the word alone: SRS stage 1 (new) to 4 (mature).
+// Delivery/recall/response are mode point weights, not difficulty:
+// points on offer = word difficulty + mode weight (1-8), so harder
+// modes pay more without the dial forcing anyone into them.
+export const WORD_DIFFICULTY = { new: 1, young: 2, learning: 3, mature: 4 };
+export const DELIVERY_WEIGHT = { reading: 0, listening: 1 };
+export const RECALL_WEIGHT = { aided: 0, generation: 1 };
+export const RESPONSE_WEIGHT = { choose: 0, write: 1, speak: 2 };
+export const MAX_DIFFICULTY = 4;
+export const MAX_POINTS = 8;
+// Back-compat aliases (weights, not difficulty).
+export const DELIVERY_DIFFICULTY = DELIVERY_WEIGHT;
+export const RECALL_DIFFICULTY = RECALL_WEIGHT;
+export const RESPONSE_DIFFICULTY = RESPONSE_WEIGHT;
+
+/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode */
+export function difficultyBreakdown(stage, mode) {
   const m = normalizeSessionMode(mode);
   const word = WORD_DIFFICULTY[stage] ?? 1;
-  const delivery = DELIVERY_DIFFICULTY[m.delivery];
-  const recall = RECALL_DIFFICULTY[m.recall];
-  const response = RESPONSE_DIFFICULTY[m.response];
-  const b = Math.max(0, Math.min(3, Math.trunc(boost || 0)));
-  return { word, delivery, recall, response, boost: b,
-    total: word + delivery + recall + response + b,
-    max: MAX_DIFFICULTY, mode: m };
+  const delivery = DELIVERY_WEIGHT[m.delivery];
+  const recall = RECALL_WEIGHT[m.recall];
+  const response = RESPONSE_WEIGHT[m.response];
+  const modeWeight = delivery + recall + response;
+  return { word, difficulty: word, delivery, recall, response, modeWeight,
+    points: word + modeWeight, total: word, max: MAX_DIFFICULTY,
+    maxPoints: MAX_POINTS, mode: m };
 }
 
-/** Difficulty contributed by the mode alone (0-4), before word stage.
+/** Point weight contributed by the mode alone (0-4).
  *  @param {Partial<SessionMode>|null|undefined} mode */
-export function modeDifficulty(mode) {
+export function modeWeight(mode) {
   const m = normalizeSessionMode(mode);
-  return DELIVERY_DIFFICULTY[m.delivery] + RECALL_DIFFICULTY[m.recall] +
-    RESPONSE_DIFFICULTY[m.response];
+  return DELIVERY_WEIGHT[m.delivery] + RECALL_WEIGHT[m.recall] +
+    RESPONSE_WEIGHT[m.response];
 }
+export const modeDifficulty = modeWeight;
 
 // Dual-needle dial drag: the black needle stays on the current
 // question; dragging a finger left-to-right across the dial moves the
 // blue future needle harder, right-to-left moves it easier. The future
 // needle follows the drag continuously (animated), then snaps to the
 // nearest whole difficulty step and sticks when the press ends.
-// Sensitivity: 9px per step puts the full 1-to-8 target range in a
-// 63px swipe — inside the center-to-edge distance of the 138px dial,
-// so either extreme is reachable in one drag from where the finger
-// naturally lands.
-export const DIFFICULTY_DRAG_STEP_PX = 9;
+// Sensitivity: 21px per step puts the full word range (1 to 4, three
+// steps) in a 63px swipe — inside the center-to-edge distance of the
+// 138px dial, so either extreme is reachable in one drag.
+export const DIFFICULTY_DRAG_STEP_PX = 21;
 
 /** Fractional pending step while dragging, clamped to the mode range.
  *  @param {number} startPending @param {number} deltaX
@@ -106,86 +137,114 @@ export function difficultyDragPending(startPending, deltaX, minPending,
  *  @param {number} pending @returns {number} */
 export const snapDifficultyPending = (pending) =>
   Math.round(Number(pending) || 0);
-const ALL_MODES = DELIVERIES.flatMap((delivery) =>
-  RECALLS.flatMap((recall) => RESPONSES.map((response) =>
-    normalizeSessionMode({ delivery, recall, response }))))
-  .filter((m, i, all) => all.findIndex((x) =>
-    x.delivery === m.delivery && x.recall === m.recall &&
-    x.response === m.response) === i);
-/** Step the mode easier/harder by `delta` difficulty points for the
- *  NEXT question, changing as few toggles as possible (response first,
- *  then recall, then delivery). Clamped to the 0-4 mode range, so the
- *  current question and its score are never touched by queuing this.
- *  @param {Partial<SessionMode>|null|undefined} mode @param {number} delta
- *  @returns {SessionMode} */
-export function adjustSessionMode(mode, delta) {
-  const base = normalizeSessionMode(mode);
-  const target = Math.max(0, Math.min(4,
-    modeDifficulty(base) + Math.trunc(delta || 0)));
-  const cost = (m) => (m.response !== base.response ? 1 : 0) +
-    (m.recall !== base.recall ? 2 : 0) +
-    (m.delivery !== base.delivery ? 3 : 0);
-  return ALL_MODES.filter((m) => modeDifficulty(m) === target)
-    .sort((a, b) => cost(a) - cost(b))[0] || base;
-}
-
-/** Achievable next-question totals from a pool of queued entries.
- *  Word stage contributes 1-4, mode 0-4, and boost 0-3 fills any
- *  remaining gap, so the dial can always reach 8 (a new word at the
- *  hardest mode + boost 3) instead of stopping at 5.
+/** Achievable next-word difficulties: always the full 1-4 word scale;
+ *  the plan picks the closest queued word when a stage is absent.
  *  @param {{stage: string}[]} entries @returns {{min: number, max: number}|null} */
 export function difficultyRange(entries) {
   if (!entries?.length) return null;
-  const words = entries.map((e) => WORD_DIFFICULTY[e.stage] ?? 1);
-  return { min: Math.min(...words), max: MAX_DIFFICULTY };
+  return { min: 1, max: MAX_DIFFICULTY };
 }
 
-/** Plan the next question for a target total difficulty (1-8): pick
- *  the queued entry + session mode whose word stage + mode lands on
- *  (or closest to) the target. This is what lets the blue needle go
- *  past 5 — dragging harder brings a harder-stage word forward
- *  instead of only hardening the mode on an arbitrary new word.
- *  Exact total first, then earliest queued entry, then fewest mode
- *  changes from the current toggles.
- *  @param {{stage: string}[]} entries
- *  @param {Partial<SessionMode>|null|undefined} baseMode
- *  @param {number} target
- *  @returns {{index: number, mode: SessionMode, total: number,
- *    stage: string, boost: number}|null} */
-export function planNextDifficulty(entries, baseMode, target) {
+/** Plan the next question for a target WORD difficulty (1-4): bring
+ *  the queued entry whose stage is closest (earliest on ties) forward.
+ *  The mode is never touched — listening/speaking change only by the
+ *  manual toggles or their dice, never by dragging difficulty.
+ *  @param {{stage: string}[]} entries @param {number} target
+ *  @returns {{index: number, total: number, stage: string}|null} */
+export function planNextDifficulty(entries, target) {
   if (!entries?.length) return null;
-  const base = normalizeSessionMode(baseMode);
   const wanted = Math.max(1, Math.min(MAX_DIFFICULTY,
     Math.round(Number(target) || 1)));
-  const modeCost = (m) => (m.response !== base.response ? 1 : 0) +
-    (m.recall !== base.recall ? 2 : 0) +
-    (m.delivery !== base.delivery ? 3 : 0);
   let best = null;
   entries.forEach((entry, index) => {
-    for (const mode of ALL_MODES) {
-      for (let boost = 0; boost <= 3; boost++) {
-        const total = difficultyBreakdown(entry.stage, mode, boost).total;
-        if (total > MAX_DIFFICULTY) continue;
-        // Exact total first; prefer no boost (harder word/mode first),
-        // then earliest queued entry, then fewest mode changes.
-        const rank = [Math.abs(total - wanted), boost, index, modeCost(mode)];
-        if (!best || rank.some((v, i) => v !== best.rank[i] &&
-            rank.slice(0, i).every((u, j) => u === best.rank[j]) &&
-            v < best.rank[i]))
-          best = { index, mode, total, stage: entry.stage, boost, rank };
-      }
-    }
+    const total = WORD_DIFFICULTY[entry.stage] ?? 1;
+    const rank = [Math.abs(total - wanted), index];
+    if (!best || rank[0] < best.rank[0] ||
+        (rank[0] === best.rank[0] && rank[1] < best.rank[1]))
+      best = { index, total, stage: entry.stage, rank };
   });
-  return best && { index: best.index, mode: best.mode,
-    total: best.total, stage: best.stage, boost: best.boost };
+  return best && { index: best.index, total: best.total, stage: best.stage };
 }
 
 /** @param {ReturnType<typeof difficultyBreakdown>} d @returns {string} */
 export const difficultyText = (d) =>
-  `Word ${d.word} · ${SESSION_MODE_LABELS[d.mode.delivery]} +${d.delivery} · ` +
-  `${SESSION_MODE_LABELS[d.mode.recall]} +${d.recall} · ` +
-  `${SESSION_MODE_LABELS[d.mode.response]} +${d.response}` +
-  (d.boost ? ` · Boost +${d.boost}` : "");
+  `Word difficulty ${d.word}/4 · ${d.points} pts ` +
+  `(mode weight +${d.modeWeight}: ${SESSION_MODE_LABELS[d.mode.delivery]} ` +
+  `+${d.delivery} · ${SESSION_MODE_LABELS[d.mode.recall]} +${d.recall} · ` +
+  `${SESSION_MODE_LABELS[d.mode.response]} +${d.response})`;
+
+// --- Mode analytics --------------------------------------------------------
+// Every answered card is tallied by delivery, recall, response, and
+// the full combo, so the profile (and lesson planning) can see which
+// modes are used, neglected, or weak — e.g. listening never attempted
+// without headphones, or speaking lagging reading.
+const emptyModeStat = () => ({ attempts: 0, correct: 0, partial: 0,
+  missed: 0, scoreSum: 0, earned: 0, possible: 0, lastUsedAt: null });
+export const emptyModeAnalytics = () => ({ delivery: {}, recall: {},
+  response: {}, combo: {}, total: 0 });
+const bumpStat = (bucket, key, result, points, now) => {
+  const st = bucket[key] || (bucket[key] = emptyModeStat());
+  st.attempts += 1;
+  st[result.outcome] = (st[result.outcome] || 0) + 1;
+  st.scoreSum = round2(st.scoreSum + result.score);
+  st.earned = round2(st.earned + result.score * points);
+  st.possible += points;
+  st.lastUsedAt = now;
+};
+/** @param {any} analytics @param {Partial<SessionMode>} mode
+ *  @param {{score: number, outcome: string}} result @param {number} points
+ *  @param {number} [now] @returns {any} new analytics (input untouched) */
+export function recordModeResult(analytics, mode, result, points, now = Date.now()) {
+  const a = structuredClone(analytics || emptyModeAnalytics());
+  for (const dim of ["delivery", "recall", "response", "combo"])
+    if (!a[dim]) a[dim] = {};
+  const m = normalizeSessionMode(mode);
+  bumpStat(a.delivery, m.delivery, result, points, now);
+  bumpStat(a.recall, m.recall, result, points, now);
+  bumpStat(a.response, m.response, result, points, now);
+  bumpStat(a.combo, `${m.delivery}/${m.recall}/${m.response}`, result, points, now);
+  a.total = (a.total || 0) + 1;
+  return a;
+}
+/** Rows for profile display: one per mode value, weakest first within
+ *  each dimension; unused modes included so neglect is visible.
+ *  @param {any} analytics */
+export function modeAnalyticsSummary(analytics) {
+  const a = analytics || emptyModeAnalytics();
+  const dims = [["delivery", DELIVERIES], ["recall", RECALLS],
+    ["response", RESPONSES]];
+  return dims.flatMap(([dim, values]) => values.map((value) => {
+    const st = a[dim]?.[value] || emptyModeStat();
+    return { dimension: dim, value, label: SESSION_MODE_LABELS[value],
+      attempts: st.attempts, correct: st.correct, partial: st.partial,
+      missed: st.missed,
+      accuracy: st.attempts ? Math.round(100 * st.scoreSum / st.attempts) : null,
+      earned: st.earned, possible: st.possible, lastUsedAt: st.lastUsedAt };
+  }).sort((x, y) => (x.accuracy ?? -1) - (y.accuracy ?? -1)));
+}
+/** Lesson-planning advice from mode analytics: name neglected and
+ *  weak modes so trip lessons can schedule them when the setting
+ *  allows (headphones/privacy for listening/speaking).
+ *  @param {any} analytics @returns {string} */
+export function modeLessonAdvice(analytics) {
+  const rows = modeAnalyticsSummary(analytics);
+  if (!rows.some((r) => r.attempts))
+    return "No mode analytics yet — answer a few cards and this will " +
+      "track which delivery/recall/response modes you use and how they go.";
+  const neglected = rows.filter((r) => !r.attempts).map((r) => r.label);
+  const weak = rows.filter((r) => r.attempts >= 3 && r.accuracy < 60)
+    .map((r) => `${r.label} (${r.accuracy}%)`);
+  const parts = [];
+  if (neglected.length)
+    parts.push(`Not tried yet: ${neglected.join(", ")} — schedule when ` +
+      "the setting allows (headphones/privacy for listening/speaking), " +
+      "or turn on its 🎲 dice to mix it in.");
+  if (weak.length)
+    parts.push(`Weakest modes: ${weak.join(", ")} — lessons should ` +
+      "weight these until they catch up.");
+  return parts.join(" ") ||
+    "All modes in use and none lagging — keep the mix as is.";
+}
 
 // Closest existing drill format, for profile areas/domains and the SRS
 // grade weight. The session-mode label shown to the learner is built

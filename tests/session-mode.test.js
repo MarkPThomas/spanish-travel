@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AIDED_RECALL_CHOICES, normalizeSessionMode, difficultyBreakdown,
-  modeDifficulty, adjustSessionMode, difficultyRange,
+import { AIDED_RECALL_CHOICES, normalizeSessionMode, normalizeRandomize,
+  rollSessionMode, difficultyBreakdown,
+  modeWeight, difficultyRange,
   planNextDifficulty, difficultyDragPending,
   snapDifficultyPending, DIFFICULTY_DRAG_STEP_PX,
   difficultyText, formatForSessionMode, scoreAttempt, emptyScore,
-  applyScore, scoreText }
+  applyScore, scoreText, recordModeResult, modeAnalyticsSummary,
+  modeLessonAdvice }
   from "../session-mode.js";
 import { normalizeSettings } from "../modality.js";
 import { DECK } from "../deck.js";
@@ -54,19 +56,85 @@ test("aided recall lists always have five choices", () => {
   }
 });
 
-test("difficulty = word stage + delivery + recall + response (1-8)", () => {
+test("difficulty is the word alone (1-4); modes add point weight", () => {
   const easy = difficultyBreakdown("new",
     { delivery: "reading", recall: "aided", response: "choose" });
-  assert.deepEqual([easy.word, easy.delivery, easy.recall, easy.response, easy.total],
-    [1, 0, 0, 0, 1]);
+  assert.deepEqual([easy.word, easy.difficulty, easy.modeWeight, easy.points],
+    [1, 1, 0, 1]);
   const hard = difficultyBreakdown("mature",
     { delivery: "listening", recall: "generation", response: "speak" });
-  assert.deepEqual([hard.word, hard.delivery, hard.recall, hard.response, hard.total],
-    [4, 1, 1, 2, 8]);
+  // Same word difficulty scale; harder modes only pay more points.
+  assert.deepEqual([hard.word, hard.difficulty, hard.modeWeight, hard.points],
+    [4, 4, 4, 8]);
+  assert.equal(difficultyBreakdown("new",
+    { delivery: "listening", recall: "generation", response: "speak" }).difficulty, 1);
   assert.equal(difficultyText(hard),
-    "Word 4 · Listening +1 · Generation +1 · Speak +2");
-  assert.equal(difficultyBreakdown("young",
-    { delivery: "listening", recall: "aided", response: "write" }).total, 4);
+    "Word difficulty 4/4 · 8 pts (mode weight +4: Listening +1 · " +
+    "Generation +1 · Speak +2)");
+  assert.equal(modeWeight(
+    { delivery: "listening", recall: "generation", response: "speak" }), 4);
+});
+
+test("dice randomize listening/speaking per card; off never auto-switches", () => {
+  const base = { delivery: "reading", recall: "aided", response: "choose" };
+  assert.deepEqual(normalizeRandomize(null),
+    { listening: false, speaking: false });
+  assert.deepEqual(normalizeSettings({ randomize: { listening: true } }).randomize,
+    { listening: true, speaking: false });
+  // Dice off: manual mode exactly, whatever the rng says.
+  assert.deepEqual(rollSessionMode(base, null, () => 0), base);
+  assert.deepEqual(rollSessionMode(
+    { delivery: "listening", recall: "generation", response: "speak" },
+    { listening: false, speaking: false }, () => 0.99),
+    { delivery: "listening", recall: "generation", response: "speak" });
+  // Listening dice: coin flip reading/listening, response untouched.
+  assert.equal(rollSessionMode(base, { listening: true }, () => 0.1).delivery,
+    "listening");
+  assert.equal(rollSessionMode(base, { listening: true }, () => 0.9).delivery,
+    "reading");
+  // Speaking dice: coin flip speak vs manual non-speak response.
+  assert.equal(rollSessionMode(base, { speaking: true }, () => 0.1).response,
+    "speak");
+  assert.equal(rollSessionMode(base, { speaking: true }, () => 0.9).response,
+    "choose");
+  assert.equal(rollSessionMode(
+    { delivery: "reading", recall: "generation", response: "speak" },
+    { speaking: true }, () => 0.9).response, "write");
+  // UI: dice toggles beside Listening and Speak, persisted, rolled
+  // once per card in nextCard; dial advance never sets the mode.
+  assert.match(html, /data-randomize="listening"/);
+  assert.match(html, /data-randomize="speaking"/);
+  assert.match(html, /🎲/);
+  assert.match(app, /rollSessionMode\(settings\.sessionMode,/);
+  assert.match(app, /data-randomize/);
+  assert.doesNotMatch(app, /updateSettings\(\{ sessionMode: plan\.mode \}\)/);
+  assert.doesNotMatch(app, /difficultyBoost/);
+});
+
+test("mode analytics tally use/accuracy for profile + lessons", () => {
+  let a = recordModeResult(null,
+    { delivery: "reading", recall: "aided", response: "choose" },
+    { score: 1, outcome: "correct" }, 1, 1000);
+  a = recordModeResult(a,
+    { delivery: "listening", recall: "generation", response: "speak" },
+    { score: 0, outcome: "missed" }, 8, 2000);
+  a = recordModeResult(a,
+    { delivery: "listening", recall: "generation", response: "speak" },
+    { score: 0.5, outcome: "partial" }, 8, 3000);
+  assert.equal(a.total, 3);
+  assert.equal(a.combo["listening/generation/speak"].attempts, 2);
+  const rows = modeAnalyticsSummary(a);
+  const listening = rows.find((r) => r.value === "listening");
+  assert.deepEqual([listening.attempts, listening.accuracy,
+    listening.earned, listening.possible], [2, 25, 4, 16]);
+  assert.ok(rows.some((r) => r.value === "write" && r.attempts === 0));
+  assert.match(modeLessonAdvice(a), /Not tried yet:.*Write/);
+  assert.match(modeLessonAdvice(null), /No mode analytics yet/);
+  // Wired: recorded on answer, shown in Profile, fed to lessons.
+  assert.match(app, /recordModeResult\(\s+profile\.modeAnalytics, mode, result, points\)/);
+  assert.match(html, /id="mode-analytics"/);
+  assert.match(app, /modeAnalyticsSummary\(profile\.modeAnalytics\)/);
+  assert.match(app, /Mode plan: \$\{modeLessonAdvice\(profile\.modeAnalytics\)\}/);
 });
 
 test("mode maps to a drill format for profile/SRS weighting", () => {
@@ -120,7 +188,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v42", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v43", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -132,7 +200,9 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v42",
     html.indexOf('id="session-score"'));
   assert.ok(html.indexOf('id="session-score"') <
     html.indexOf('id="challenge"'));
-  assert.match(css, /\.session-modes\{display:flex;flex-wrap:wrap/);
+  assert.match(css, /\.session-modes\{display:grid/);
+  // Mode category names right-aligned in a fixed column.
+  assert.match(css, /\.mode-group>span\{flex:0 0 4\.4em;text-align:right/);
   assert.match(css, /\.mode-group button\[aria-pressed="true"\]/);
   // Exactly one of options / typed entry / mic is ever shown.
   assert.match(app, /optsEl\.hidden = mode\.response !== "choose";/);
@@ -142,79 +212,46 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v42",
   assert.match(html, /id="btn-mic" hidden/);
   // Generation disables Choose; toggling re-renders the live challenge.
   assert.match(app, /btn\.disabled = btn\.dataset\.sessionMode === "response" &&/);
-  assert.match(app, /if \(current && !currentResult\) renderCard\(\);/);
+  assert.match(app, /if \(current && !currentResult\) \{/);
   // Spoken answers submit when heard; exact list answers auto-advance.
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v42/);
+  assert.match(sw, /spanish-app-v43/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
-test("next-question difficulty: step mode easier/harder, clamped", () => {
-  const easy = { delivery: "reading", recall: "aided", response: "choose" };
-  assert.equal(modeDifficulty(easy), 0);
-  assert.equal(modeDifficulty(
-    { delivery: "listening", recall: "generation", response: "speak" }), 4);
-  // Harder steps change response first, then recall, then delivery.
-  assert.deepEqual(adjustSessionMode(easy, 1),
-    { delivery: "reading", recall: "aided", response: "write" });
-  assert.deepEqual(adjustSessionMode(easy, 4),
-    { delivery: "listening", recall: "generation", response: "speak" });
-  assert.deepEqual(adjustSessionMode(easy, 99),
-    adjustSessionMode(easy, 4)); // clamped at the top
-  assert.deepEqual(adjustSessionMode(easy, -1), easy); // clamped at bottom
-  assert.deepEqual(adjustSessionMode(
-    { delivery: "listening", recall: "generation", response: "speak" }, -4),
-    easy);
-  for (let d = -4; d <= 4; d++)
-    assert.equal(modeDifficulty(adjustSessionMode(easy, d)),
-      Math.max(0, Math.min(4, d)));
-  // Drag math: left-to-right increases, right-to-left decreases,
+test("next-word difficulty: dial picks word only, never the mode", () => {
+  // Drag math: left-to-right harder word, right-to-left easier,
   // fractional while pressing, clamped, snaps whole on release.
-  assert.equal(difficultyDragPending(0, DIFFICULTY_DRAG_STEP_PX, 0, 4), 1);
-  assert.equal(difficultyDragPending(2, -DIFFICULTY_DRAG_STEP_PX, -2, 2), 1);
-  assert.equal(difficultyDragPending(0, DIFFICULTY_DRAG_STEP_PX / 2, 0, 4), 0.5);
-  assert.equal(difficultyDragPending(0, 9999, 0, 4), 4);
-  assert.equal(difficultyDragPending(0, -9999, -2, 4), -2);
-  // Sensitivity: the full 1-to-8 target range fits in a 63px swipe,
-  // within the center-to-edge distance of the 138px dial.
-  assert.ok(DIFFICULTY_DRAG_STEP_PX * 7 <= 64,
-    `full range ${DIFFICULTY_DRAG_STEP_PX * 7}px exceeds one swipe`);
-  assert.equal(difficultyDragPending(1, 63, 1, 8), 8); // min -> max
-  assert.equal(difficultyDragPending(8, -63, 1, 8), 1); // max -> min
-  // Mark: dial only went to 5 of 8. Cause: mode alone caps at +4 on a
-  // new word (stage 1). The dial now targets the total and plans a
-  // harder-stage queued word + mode, so 6-8 are reachable when the
-  // queue holds a harder word; boost steps fill the rest so even an
-  // all-new queue reaches 8 instead of stopping at 5.
+  assert.equal(difficultyDragPending(1, DIFFICULTY_DRAG_STEP_PX, 1, 4), 2);
+  assert.equal(difficultyDragPending(3, -DIFFICULTY_DRAG_STEP_PX, 1, 4), 2);
+  assert.equal(difficultyDragPending(1, DIFFICULTY_DRAG_STEP_PX / 2, 1, 4), 1.5);
+  assert.equal(difficultyDragPending(1, 9999, 1, 4), 4);
+  assert.equal(difficultyDragPending(4, -9999, 1, 4), 1);
+  // Full word range 1->4 in one 63px swipe.
+  assert.ok(DIFFICULTY_DRAG_STEP_PX * 3 <= 64);
+  assert.equal(difficultyDragPending(1, 63, 1, 4), 4);
+  assert.equal(difficultyDragPending(4, -63, 1, 4), 1);
   const queue = [{ stage: "new" }, { stage: "young" },
     { stage: "learning" }, { stage: "mature" }];
-  assert.deepEqual(difficultyRange(queue), { min: 1, max: 8 });
-  assert.deepEqual(difficultyRange([{ stage: "new" }]), { min: 1, max: 8 });
-  for (let target = 1; target <= 8; target++) {
-    const plan = planNextDifficulty(queue, easy, target);
+  assert.deepEqual(difficultyRange(queue), { min: 1, max: 4 });
+  for (let target = 1; target <= 4; target++) {
+    const plan = planNextDifficulty(queue, target);
     assert.equal(plan.total, target, `target ${target}`);
-    assert.equal(difficultyBreakdown(plan.stage, plan.mode).total, target);
+    assert.equal(plan.index, target - 1);
+    assert.equal(plan.mode, undefined); // mode never planned by dial
   }
-  assert.equal(planNextDifficulty(queue, easy, 8).index, 3);
-  assert.equal(planNextDifficulty(queue, easy, 1).index, 0);
-  const boosted = planNextDifficulty([{ stage: "new" }], easy, 8);
-  assert.equal(boosted.total, 8);
-  assert.equal(boosted.boost, 3); // new 1 + hardest mode 4 + boost 3
-  assert.equal(difficultyBreakdown("new", boosted.mode, boosted.boost).total, 8);
-  assert.equal(planNextDifficulty(queue, easy, 8).boost, 0);
-  assert.match(app, /session\[0\]\.difficultyBoost = plan\.boost/);
-  assert.match(app, /exactOnly: \(current\.difficultyBoost \|\| 0\) >= 3/);
+  // Closest word when the stage is absent; earliest on ties.
+  assert.equal(planNextDifficulty([{ stage: "new" }], 4).total, 1);
+  assert.equal(planNextDifficulty(
+    [{ stage: "young" }, { stage: "mature" }], 3).index, 0);
   assert.equal(snapDifficultyPending(1.6), 2);
-  assert.equal(snapDifficultyPending(-0.4), -0);
-  // Dual needles in UI: full black current + blue future, dragged
-  // across the dial; no Easier/Same/Harder buttons remain. Queuing
-  // does not re-render the live card; applying happens on advance.
-  assert.match(html, /id="difficulty-label">Current 1\/8 · Next 1\/8</);
+  // Dual needles: black current word + blue next word, dragged.
+  assert.match(html, /id="difficulty-label">Word 1\/4 · Next 1\/4</);
   assert.match(html, /id="difficulty-needle"[^>]*y2="15"/);
   assert.match(html, /id="future-difficulty-needle"[^>]*y2="25"/);
-  assert.match(html, /Drag the difficulty dial\s+← easier · harder →/);
+  assert.match(html, /Drag the word-difficulty/);
   assert.match(html, /id="difficulty-dial"[^>]*role="slider"/);
   assert.doesNotMatch(html, /btn-next-(easier|same|harder)/);
   assert.match(app, /addEventListener\("pointerdown"/);
@@ -223,7 +260,7 @@ test("next-question difficulty: step mode easier/harder, clamped", () => {
   assert.match(app, /addEventListener\("pointerup", endDrag\)/);
   assert.match(app, /pendingNextDifficulty = snapDifficultyPending\(pendingNextDifficulty\);/);
   assert.doesNotMatch(app, /pointermove"[\s\S]{0,400}renderCard\(\)/);
-  assert.match(app, /planNextDifficulty\(session, settings\.sessionMode,/);
+  assert.match(app, /planNextDifficulty\(session, pendingNextDifficulty\)/);
   assert.match(app, /session\.unshift\(session\.splice\(plan\.index, 1\)\[0\]\)/);
   assert.match(app, /difficultyRange\(nextEntries\(\)\)/);
   assert.match(css, /#difficulty-needle\{stroke:#000/);
