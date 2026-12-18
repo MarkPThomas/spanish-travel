@@ -13,6 +13,7 @@
 // Native (Expo build): ML Kit text recognition — see mobile/src/ocr.ts.
 //
 // Pure helpers here are unit-tested; the DOM/canvas/worker glue is thin.
+import { DECK } from "./deck.js";
 
 export const TESSERACT_VERSION = "5.1.1";
 export const TESSERACT_CDN = {
@@ -83,23 +84,271 @@ export function ocrTargetSize(width, height,
     height: Math.max(1, Math.floor(height * scale)), scale };
 }
 
-// Clean OCR output without inventing text: trim line-edge junk, collapse
-// blank runs, drop lines that are pure UI chrome noise (single symbols).
-export function cleanOcrText(text) {
-  return String(text || "")
-    .split(/\r?\n/)
-    .map((l) => l.replace(/\s+/g, " ").trim())
-    .filter((l) => /[\p{L}\p{N}]/u.test(l))
-    .join("\n")
-    .trim();
+// --- OCR post-processing: clear the garble, keep the Spanish --------
+// Raw OCR of a screenshot mixes the caption with icon fragments, photo
+// background noise, status-bar/like counts, and misread letters
+// (curnbre, montana, xkzq, |||). Post-processing, in order:
+//   1. normalize (ligatures, curly quotes, zero-width, replacement �)
+//   2. join hyphenated line breaks; fix vowel+' -> accented vowel, n~ -> ñ
+//   3. repair common OCR confusions ONLY when the repair lands on a
+//      known Spanish word (deck vocabulary + common function words):
+//      rn->m, cl->d, digit/symbol look-alikes, lost accent/ñ restored
+//      when unambiguous (arbol -> árbol, montana -> montaña; esta/si
+//      stay, both readings are real)
+//   4. drop garbled tokens: no vowel, impossible consonant runs or
+//      double letters, letter/digit/symbol mush, non-Latin fragments,
+//      stray single letters, very-low-confidence Tesseract words
+//   5. drop garbled lines: pure counts/times/symbols, or lines where
+//      most tokens were garble (the surviving fragments would mislead)
+// Legit text is preserved: proper names, hashtags/mentions, numbers
+// with units, acronyms, and real rn/cl words (invierno, claro) — a
+// repair that does not land on a known word is never applied.
+const COMMON_ES = ("el la los las un una unos unas de del al a ante bajo cabe con " +
+  "contra desde durante en entre hacia hasta mediante para por según sin " +
+  "sobre tras y e o u ni que como cuando donde dónde quien quién cual cuál " +
+  "cuanto cuánto porque porqué pero mas más si sí no ya muy tan también " +
+  "tampoco siempre nunca ahora hoy ayer mañana aquí allí ahí este esta " +
+  "estos estas ese esa esos esas aquel aquella esto eso yo tú vos él ella " +
+  "usted nosotros nosotras vosotros ellos ellas ustedes me te se nos os " +
+  "le les lo mi tu su mis tus sus mío tuyo suyo nuestro vuestro soy eres " +
+  "es somos son era eran fui fue fueron ser estoy estás está estamos están " +
+  "estaba estaban estar he has ha hemos han haber hay había tengo tienes " +
+  "tiene tenemos tienen tenía tener voy vas va vamos van iba ir quiero " +
+  "quieres quiere poder puedo puedes puede pueden hacer hago hace hacen " +
+  "decir digo dice dicen ver veo ve ven saber sé sabe saben dar doy da " +
+  "dan llegar llega llegan salir sale salen subir sube suben bajar baja " +
+  "bajan seguir sigue siguen quedar queda quedan pasar pasa pasan poner " +
+  "pone ponen venir viene vienen volver vuelve vuelven tomar toma toman " +
+  "sr sra dr dra km cm mm kg vs etc aprox").split(" ");
+const foldEs = (w) => w.toLowerCase().normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "");
+let vocabCache = null;
+function spanishVocab() {
+  if (vocabCache) return vocabCache;
+  const byFolded = new Map(); // folded -> Set of canonical forms
+  const add = (w) => {
+    const word = w.toLowerCase().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+    if (word.length < 2 || !/^[\p{L}]+$/u.test(word)) return;
+    const key = foldEs(word);
+    if (!byFolded.has(key)) byFolded.set(key, new Set());
+    byFolded.get(key).add(word);
+  };
+  for (const w of COMMON_ES) add(w);
+  for (const card of DECK) {
+    for (const field of [card.es, card.standard, card.example])
+      for (const w of String(field || "").split(/\s+/)) add(w);
+    for (const v of card.variants || [])
+      for (const w of String(v.form || "").split(/\s+/)) add(w);
+  }
+  vocabCache = byFolded;
+  return byFolded;
+}
+const isKnownEs = (word) => spanishVocab().has(foldEs(word));
+
+function matchCase(original, replacement) {
+  if (original === original.toUpperCase() &&
+      original !== original.toLowerCase())
+    return replacement.toUpperCase();
+  if (/^\p{Lu}/u.test(original))
+    return replacement[0].toUpperCase() + replacement.slice(1);
+  return replacement;
 }
 
-// TextDetector blocks -> reading order text.
+// Candidate repairs for one token core; applied only if exactly one
+// candidate is a known Spanish word.
+function repairToken(core) {
+  const lower = core.toLowerCase();
+  const vocab = spanishVocab();
+  // Lost accent/ñ: restore only when the folded form is unambiguous.
+  const canonical = vocab.get(foldEs(lower));
+  if (canonical?.size === 1) {
+    const [only] = canonical;
+    if (only !== lower) return matchCase(core, only);
+    return core;
+  }
+  if (canonical) return core; // known word (maybe ambiguous accent): keep
+  const candidates = new Set();
+  const tryAdd = (w) => { if (w !== lower && isKnownEs(w)) candidates.add(w); };
+  // Look-alike substitutions, one position at a time and all at once.
+  const lookalike = { 0: "o", 1: "l", 3: "e", 5: "s", 8: "b", 4: "a",
+    "@": "a", "$": "s", "€": "e" };
+  let allSub = "";
+  for (const ch of lower) allSub += lookalike[ch] || ch;
+  tryAdd(allSub);
+  for (let i = 0; i < lower.length; i++)
+    if (lookalike[lower[i]])
+      tryAdd(lower.slice(0, i) + lookalike[lower[i]] + lower.slice(i + 1));
+  if (lower.includes("@")) tryAdd(lower.replace(/@/g, "o"));
+  // rn read for m, cl read for d, ii read for ñ (each occurrence).
+  for (const [from, to] of [["rn", "m"], ["cl", "d"], ["ii", "ñ"]]) {
+    let i = lower.indexOf(from);
+    while (i >= 0) {
+      tryAdd(lower.slice(0, i) + to + lower.slice(i + from.length));
+      i = lower.indexOf(from, i + 1);
+    }
+  }
+  // Doubled letter where Spanish has one (holla -> hola).
+  for (let i = 1; i < lower.length; i++)
+    if (lower[i] === lower[i - 1])
+      tryAdd(lower.slice(0, i) + lower.slice(i + 1));
+  if (candidates.size === 1) return matchCase(core, [...candidates][0]);
+  return core;
+}
+
+const VOWEL = /[aeiouáéíóúü]/i;
+function isGarbleToken(core) {
+  const lower = core.toLowerCase();
+  if (isKnownEs(lower)) return false;
+  if (/^\p{Lu}{2,5}$/u.test(core)) return false; // acronym (ASEGUIM, GPS)
+  if (/^\p{Lu}[\p{Ll}]+$/u.test(core) && VOWEL.test(core) &&
+      !/(.)\1{3,}/.test(lower)) return false; // proper name (Quito, Serhiy)
+  const letters = lower.replace(/[^\p{L}]/gu, "");
+  if (!letters) return true;
+  if (letters.length === 1) return !"aeouy".includes(letters);
+  if (!VOWEL.test(letters)) return true; // xkz, rnrn, sr handled by vocab
+  if (/[^aeiouáéíóúüylr]{5,}/i.test(letters)) return true; // consonant mush
+  if (/(zx|xz|xk|kx|jq)/.test(letters)) return true; // impossible bigrams
+  if (/(.)\1{3,}/.test(letters)) return true; // aaaa, mmmm
+  // Double letters Spanish does not use (ll/rr/cc/nn are real).
+  if (/(bb|dd|ff|gg|hh|jj|kk|pp|qq|tt|vv|ww|xx|zz)/.test(letters))
+    return true;
+  if (/q(?![uü])/.test(letters)) return true; // q without u
+  if (/[^\p{L}\p{N}'’-]/u.test(core)) return true; // symbol mush inside
+  return false;
+}
+
+const LEAD_JUNK = /^[|\\/_~^•·*+=<>«»"“”‘’(\[{]+/;
+const TRAIL_JUNK = /[|\\/_~^•·*+=<>}\]]+$/;
+function cleanToken(token, confidence) {
+  let lead = "", trail = "";
+  let core = token;
+  const open = core.match(/^[¿¡"«(@#]+/);
+  if (open) { lead = open[0]; core = core.slice(lead.length); }
+  core = core.replace(LEAD_JUNK, "");
+  const close = core.match(/[.,;:!?%°)"»']+$/);
+  if (close) { trail = close[0]; core = core.slice(0, -trail.length); }
+  core = core.replace(TRAIL_JUNK, "");
+  if (!core) return null;
+  // Hashtags, mentions, URLs, emails: keep when they look like handles.
+  if (/^[#@]/.test(lead) || /^(https?:\/\/|www\.)/i.test(core) ||
+      /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(core))
+    return /[\p{L}\p{N}]/u.test(core) ? lead + core + trail : null;
+  // Numbers, dates, times, measurements stay (line filter drops a
+  // line that is ONLY a count/time — status bar / like count).
+  if (/^\d+([.,:/-]\d+)*%?$/.test(core))
+    return core + trail;
+  const measure = core.match(
+    /^(\d+(?:[.,]\d+)?)(m|km|cm|mm|kg|g|l|ml|h|min|s|°[cf])$/i);
+  if (measure) return `${measure[1]} ${measure[2]}` + trail;
+  if (/[^\p{Script=Latin}\p{N}'’-]/u.test(core)) return null; // other scripts
+  core = core.replace(/n~/gi, "ñ")
+    .replace(/([aeiou])['’`]$/i, (_, v) =>
+      ({ a: "á", e: "é", i: "í", o: "ó", u: "ú" })[v.toLowerCase()] || v);
+  core = repairToken(core);
+  if (/\d/.test(core)) return null; // letter/digit mush repair could not fix
+  if (confidence != null && confidence < 25 && !isKnownEs(core) &&
+      !/^\p{Lu}/u.test(core)) return null; // Tesseract barely saw it
+  if (isGarbleToken(core)) return null;
+  return lead + core + trail;
+}
+
+/** Post-process raw OCR text. `words` is Tesseract's word list
+ *  ({text, confidence}) when available. Returns the cleaned text plus
+ *  how many garbled tokens/lines were cleared, for the status line. */
+export function postProcessOcrText(text, { words = null } = {}) {
+  const confidences = new Map(); // folded token -> queue of confidences
+  for (const w of words || []) {
+    const key = foldEs(String(w?.text || "").replace(/[^\p{L}\p{N}]/gu, ""));
+    if (!key || !Number.isFinite(w?.confidence)) continue;
+    if (!confidences.has(key)) confidences.set(key, []);
+    confidences.get(key).push(w.confidence);
+  }
+  const takeConfidence = (token) => {
+    const key = foldEs(token.replace(/[^\p{L}\p{N}]/gu, ""));
+    const queue = confidences.get(key);
+    return queue?.length ? queue.shift() : null;
+  };
+  const normalized = String(text || "")
+    .normalize("NFC")
+    .replace(/[\u200b-\u200d\ufeff\ufffd]/g, "")
+    .replace(/ﬁ/g, "fi").replace(/ﬂ/g, "fl").replace(/ﬀ/g, "ff")
+    .replace(/ﬃ/g, "ffi").replace(/ﬄ/g, "ffl").replace(/ſ/g, "s")
+    .replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  // Join words hyphenated across line breaks.
+  const rawLines = normalized.split(/\r?\n/);
+  const joined = [];
+  for (const line of rawLines) {
+    const prev = joined[joined.length - 1];
+    if (prev && /[\p{L}][-\u00ad]$/u.test(prev.trim()) &&
+        /^\s*[\p{Ll}]/u.test(line))
+      joined[joined.length - 1] =
+        prev.trim().replace(/[-\u00ad]$/, "") + line.trim();
+    else joined.push(line);
+  }
+  let removedTokens = 0, removedLines = 0;
+  const outLines = [];
+  for (const rawLine of joined) {
+    const tokens = rawLine.replace(/\s+/g, " ").trim().split(" ")
+      .filter(Boolean)
+      // Keep a measurement together: "5.897 m" is one token, not a
+      // number plus a stray single letter.
+      .reduce((acc, token) => {
+        if (/^(m|km|cm|mm|kg|g|l|ml|h|min|s)$/i.test(token) &&
+            acc.length && /^\d/.test(acc[acc.length - 1]))
+          acc[acc.length - 1] += token;
+        else acc.push(token);
+        return acc;
+      }, []);
+    if (!tokens.length) continue;
+    const kept = [];
+    let lineConfidences = [];
+    for (const token of tokens) {
+      const confidence = takeConfidence(token);
+      if (confidence != null) lineConfidences.push(confidence);
+      const cleaned = cleanToken(token, confidence);
+      if (cleaned) kept.push(cleaned);
+      else removedTokens++;
+    }
+    if (!kept.length) { removedLines++; continue; }
+    const line = kept.join(" ")
+      .replace(/\s+([.,;:!?%])/g, "$1")
+      .replace(/([¿¡])\s+/g, "$1")
+      .replace(/([.!?])(\p{Lu})/gu, "$1 $2");
+    // A line that is only a count, clock, or symbol+count is chrome.
+    if (/^[\d.,:%/ -]+$/.test(line) ||
+        /^[^\p{L}\p{N}]*\d[\d.,]*[^\p{L}\p{N}]*$/u.test(line)) {
+      removedLines++; removedTokens += kept.length; continue;
+    }
+    // Mostly-garble line: surviving fragments would mislead more than
+    // dropping the line. (Single surviving real word in a short line
+    // is kept — captions have one-word lines.)
+    const keptRatio = kept.length / tokens.length;
+    const avgConfidence = lineConfidences.length
+      ? lineConfidences.reduce((a, b) => a + b, 0) / lineConfidences.length
+      : null;
+    if ((tokens.length >= 4 && keptRatio < 0.4) ||
+        (avgConfidence != null && avgConfidence < 35 && keptRatio < 0.7)) {
+      removedLines++; removedTokens += kept.length; continue;
+    }
+    if (outLines.length &&
+        foldEs(outLines[outLines.length - 1]) === foldEs(line)) {
+      removedLines++; continue; // OCR repeated the line
+    }
+    outLines.push(line);
+  }
+  return { text: outLines.join("\n").trim(), removedTokens, removedLines };
+}
+
+export function cleanOcrText(text, options) {
+  return postProcessOcrText(text, options).text;
+}
+
+// TextDetector blocks -> reading order text, garble cleared.
 export function textDetectorText(blocks) {
-  return cleanOcrText([...(blocks || [])]
+  return postProcessOcrText([...(blocks || [])]
     .sort((a, b) => (a.boundingBox?.y - b.boundingBox?.y) ||
       (a.boundingBox?.x - b.boundingBox?.x))
-    .map((b) => b.rawValue || "").join("\n"));
+    .map((b) => b.rawValue || "").join("\n")).text;
 }
 
 export const SHARE_CACHE = "spanish-shared-v1";
@@ -259,7 +508,9 @@ export async function warmOcrEngine(onProgress) {
 
 // OCR one image File/Blob. Tries TextDetector, falls through to
 // Tesseract on empty/failure. onProgress(statusText). Resolves
-// { text, engine } — text may be "" when nothing was readable.
+// { text, engine, removedTokens, removedLines } — text is
+// post-processed (garble cleared) and may be "" when nothing readable
+// survived.
 export async function ocrImage(file, { onProgress } = {}) {
   const plan = ocrPlan({
     hasTextDetector: "TextDetector" in globalThis,
@@ -276,8 +527,11 @@ export async function ocrImage(file, { onProgress } = {}) {
         const bitmap = await createImageBitmap(file);
         const blocks = await new globalThis.TextDetector().detect(bitmap);
         bitmap.close?.();
-        const text = textDetectorText(blocks);
-        if (text) return { text, engine };
+        const cleaned = postProcessOcrText([...(blocks || [])]
+          .sort((a, b) => (a.boundingBox?.y - b.boundingBox?.y) ||
+            (a.boundingBox?.x - b.boundingBox?.x))
+          .map((b) => b.rawValue || "").join("\n"));
+        if (cleaned.text) return { ...cleaned, engine };
         continue; // empty: fall through to Tesseract
       }
       onProgress?.(plan.needsFirstDownload
@@ -293,7 +547,8 @@ export async function ocrImage(file, { onProgress } = {}) {
           OCR_TIMEOUT_MS,
           "OCR timed out on that image — try a tighter crop around " +
           "the Spanish text.");
-        return { text: cleanOcrText(data?.text), engine };
+        return { ...postProcessOcrText(data?.text,
+          { words: data?.words }), engine };
       } finally {
         canvas.width = 0; canvas.height = 0; // release the bitmap
         // Release the WASM worker too; the cached engine restarts

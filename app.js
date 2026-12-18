@@ -1251,7 +1251,7 @@ async function runOcr(file, { attempt = 1, recovered = false } = {}) {
   const jobId = await savePendingOcr(file, attempt);
   try {
     if (ocrWarmPromise) await ocrWarmPromise.catch(() => {});
-    const { text } = await ocrImage(file, {
+    const { text, removedTokens = 0 } = await ocrImage(file, {
       onProgress: (t) => { status.textContent = "🔎 " + t; } });
     await clearPendingOcr(jobId);
     if (!text) {
@@ -1261,9 +1261,13 @@ async function runOcr(file, { attempt = 1, recovered = false } = {}) {
     }
     $("#read-text").value = text;
     try { sessionStorage.setItem("spanish-read-text", text); } catch {}
-    status.textContent = "✅ OCR done — check the text, fix any errors, " +
-      "then tap words to drill down.";
     analyzeReadText();
+    status.textContent = "✅ OCR done" +
+      (removedTokens
+        ? ` — cleared ${removedTokens} garbled fragment` +
+          `${removedTokens === 1 ? "" : "s"};`
+        : " —") +
+      " check the text, fix any errors, then tap words to drill down.";
   } catch (e) {
     await clearPendingOcr(jobId);
     status.textContent = "⚠️ " + (e?.message ||

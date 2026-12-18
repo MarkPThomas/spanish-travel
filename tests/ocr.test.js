@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ocrPlan, shouldInvert, meanLuminance, ocrTargetSize,
-  cleanOcrText, textDetectorText, isOcrAssetUrl, TESSERACT_CDN,
+  cleanOcrText, postProcessOcrText, textDetectorText, isOcrAssetUrl,
+  TESSERACT_CDN,
   OCR_CACHE, ocrProgressText, ocrEngineReady, ocrPrefetchUrls,
   SHARE_CACHE, SHARE_KEY, OCR_JOB_CACHE, ocrResumeDecision }
   from "../ocr.js";
@@ -54,11 +55,62 @@ test("upscale small screenshots, cap pixels so phone tabs survive", () => {
 test("cleaning drops UI-chrome noise lines, keeps Spanish", () => {
   assert.equal(
     cleanOcrText("  La cumbre   está despejada \n♥ 123\n·\n¡Vamos!  \n\n"),
-    "La cumbre está despejada\n♥ 123\n¡Vamos!");
+    "La cumbre está despejada\n¡Vamos!");
   assert.equal(textDetectorText([
     { rawValue: "segunda línea", boundingBox: { x: 0, y: 40 } },
     { rawValue: "primera línea", boundingBox: { x: 0, y: 10 } },
   ]), "primera línea\nsegunda línea");
+});
+
+test("post-processing clears garble, repairs confusions, keeps legit text", () => {
+  const raw = [
+    "| La curnbre está despejada | xkzq",
+    "♥ 1.234",
+    "12:45",
+    "El glaciar tiene grietas y la montana se ve cerca del arbol",
+    "rnrn ||| zxqw bbbb",
+    "¡Vamos al campamento base!",
+    "El invierno es eterno y el claro gobierno de Quito",
+    "#Huayhuash @octavio.s.o 5.897 m ASEGUIM",
+    "esta si mas rio",
+    "La corda-",
+    "da llega mañana",
+    "La cordada llega mañana",
+  ].join("\n");
+  const { text, removedTokens, removedLines } = postProcessOcrText(raw);
+  assert.equal(text, [
+    "La cumbre está despejada", // rn->m repair lands on a known word
+    "El glaciar tiene grietas y la montaña se ve cerca del árbol",
+    "¡Vamos al campamento base!",
+    // Real rn/cl words and proper names are never "repaired" away.
+    "El invierno es eterno y el claro gobierno de Quito",
+    "#Huayhuash @octavio.s.o 5.897 m ASEGUIM",
+    "esta si mas río", // ambiguous accents stay; unambiguous río restored
+    "La cordada llega mañana", // hyphen join; duplicate line cleared
+  ].join("\n"));
+  assert.ok(removedTokens >= 8 && removedLines >= 3,
+    `${removedTokens} tokens / ${removedLines} lines cleared`);
+  // Look-alike digits repair only onto known words; mush is dropped.
+  assert.equal(cleanOcrText("h0la, ¿c0mo estás? abc123 xyz"),
+    "hola, ¿como estás?");
+  // English translation lines in a caption survive Spanish garble rules.
+  assert.equal(
+    cleanOcrText("The strength of the team reached the summit at dawn"),
+    "The strength of the team reached the summit at dawn");
+  // Tesseract confidence: barely-seen unknown words are cleared,
+  // confident and known words stay.
+  const conf = postProcessOcrText("La cumbre xyzabc despejada", {
+    words: [{ text: "La", confidence: 95 },
+      { text: "cumbre", confidence: 90 },
+      { text: "xyzabc", confidence: 10 },
+      { text: "despejada", confidence: 88 }],
+  });
+  assert.equal(conf.text, "La cumbre despejada");
+  assert.equal(conf.removedTokens, 1);
+  // Wiring: both engines post-process; status reports cleared count.
+  const ocr = read("ocr.js"), app = read("app.js");
+  assert.match(ocr, /postProcessOcrText\(data\?\.text,\s*\{ words: data\?\.words \}\)/);
+  assert.match(app, /cleared \$\{removedTokens\} garbled fragment/);
 });
 
 test("pinned Spanish Tesseract CDN; SW caches only OCR assets cross-origin", () => {
@@ -83,7 +135,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v35 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v44/);
+  assert.match(sw, /spanish-app-v45/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));
