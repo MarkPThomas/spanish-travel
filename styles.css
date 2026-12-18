@@ -123,6 +123,7 @@ table.conj tr.paradigm-hit th,table.conj tr.paradigm-hit td{
 .tts-rate{padding:8px 10px;min-height:40px}
 .tts-rate.active,#select-options button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 #select-options button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+#select-options button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 
 /* Read tab: OCR submit, interactive passage tokens, IG sample posts. */
 nav{flex-wrap:wrap}

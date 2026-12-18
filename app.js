@@ -22,7 +22,7 @@ import { emptyProfile, ensureAreas, recordCardResult, profileSummary,
 import { DEFAULT_ITINERARY, assembleLessons, lessonForDate } from "./itinerary.js";
 import { review, applyStretchResult, stats } from "./srs.js";
 import { buildSession, sessionComposition, interleave, assignFormats,
-  clozeFor, checkAttempt, hintFor, MAX_HINT_LEVEL, selectOptions,
+  clozeFor, checkAttempt, hintFor, MAX_HINT_LEVEL, selectOptions, isDoubleTap,
   recordCalibration, calibrationSummary, elaborationPrompt, FORMAT_LABELS } from "./learn.js";
 import { loadProgress, saveProgress, loadProfile, saveProfile,
   loadSettings, saveSettings, exportJSON, importBackup } from "./store.js";
@@ -41,6 +41,7 @@ let session = [];
 let current = null; // {card, format}
 let confidence = null;
 let hintsUsed = 0;
+let lastOptionTap = null;
 let countryFilter = "all"; // browse/lesson country; review uses dialect focus
 // settings: {ttsRate, autoAdvance, dialect:{focusCountry, regionalShare,
 // variantDisplay, drillTarget}} — standard (Castilian) base always.
@@ -189,7 +190,7 @@ function setOptionsSummary(text) {
 function renderCard() {
   const { card, format } = current;
   const promptCard = current.promptCard || card;
-  confidence = 3; hintsUsed = 0;
+  confidence = 3; hintsUsed = 0; lastOptionTap = null;
   // Core challenge first: a stale/mixed shell must never leave the word
   // and choices blank because secondary fold/badge UI is absent.
   $("#challenge").hidden = false;
@@ -223,17 +224,22 @@ function renderCard() {
     : "";
   optsEl.querySelectorAll("[data-option]").forEach((b) =>
     b.addEventListener("click", () => {
+      const now = Date.now();
+      const submit = isDoubleTap(lastOptionTap, b.dataset.option, now) &&
+        !$("#btn-reveal").hidden;
       $("#attempt").value = b.dataset.option;
       optsEl.querySelectorAll("[data-option]").forEach((x) => {
         x.classList.toggle("active", x === b);
         x.setAttribute("aria-pressed", String(x === b));
       });
+      lastOptionTap = submit ? null : { option: b.dataset.option, at: now };
+      if (submit) $("#btn-reveal").click();
     }));
   $("#card-prompt-label").textContent = card.kind === "grammar"
     ? `Conjugate: ${card.prompt}` +
       (current.dialect?.target === "regional" ? " — regional (vos) form" : "")
     : {
-      select: "What does this mean? Tap the answer.",
+      select: "What does this mean? Tap the answer; double-tap to submit.",
       "es-en": "What does this mean? (type it)",
       "en-es": "How do you say this in Spanish? (type it)",
       listen: "Tap Listen, then type what you heard.",

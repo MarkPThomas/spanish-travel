@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DOUBLE_TAP_MS, isDoubleTap } from "../learn.js";
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 const html = read("index.html"), app = read("app.js"), css = read("styles.css");
@@ -34,7 +35,21 @@ test("flashcard answer submission is explicit for chosen or typed answers", () =
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v27/);
+  assert.match(sw, /spanish-app-v28/);
+});
+
+test("double-tap/click on the same list choice auto-submits", () => {
+  assert.equal(DOUBLE_TAP_MS, 500);
+  assert.equal(isDoubleTap(null, "water", 1000), false);
+  assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1499), true);
+  assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1500), true);
+  assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1501), false);
+  assert.equal(isDoubleTap({ option: "water", at: 1000 }, "fire", 1100), false);
+  assert.match(app, /select: "What does this mean\? Tap the answer; double-tap to submit\."/);
+  assert.match(app, /const submit = isDoubleTap\(lastOptionTap, b\.dataset\.option, now\) &&\s+!\$\("#btn-reveal"\)\.hidden;/);
+  assert.match(app, /lastOptionTap = submit \? null : \{ option: b\.dataset\.option, at: now \};\s+if \(submit\) \$\("#btn-reveal"\)\.click\(\);/);
+  assert.match(app, /confidence = 3; hintsUsed = 0; lastOptionTap = null;/);
+  assert.match(css, /#select-options button\{touch-action:manipulation;user-select:none;-webkit-user-select:none;/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -79,7 +94,7 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   assert.match(css, /\.review-card\{padding:18px;scroll-margin-top:8px\}/);
   // Page scrolls once to the card top on each swap instead.
   assert.equal((app.match(/\$\("#card"\)\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v27/);
+  assert.match(sw, /spanish-app-v28/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -101,5 +116,5 @@ test("word and choices are first and visible in the challenge", () => {
   // A stale shell without the Options fold cannot throw before render.
   assert.match(app, /function setOptionsSummary\(text\) \{\s+const summary = document\.querySelector\("\.card-options summary"\);\s+if \(summary\) summary\.textContent = text;/);
   assert.doesNotMatch(app, /querySelector\("\.card-options summary"\)\.textContent/);
-  assert.match(sw, /spanish-app-v27/);
+  assert.match(sw, /spanish-app-v28/);
 });

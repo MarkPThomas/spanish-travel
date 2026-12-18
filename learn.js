@@ -299,6 +299,18 @@ export function selectOptions(card, pool, state) {
   const seed = hash(card.id) + (state?.reviews || 0);
   return options.sort((a, b) => hash(seed + a) - hash(seed + b));
 }
+
+// Fast list-choice submission: tapping/clicking the same option twice in
+// quick succession submits it, so a confident answer needs no trip to the
+// Submit button. A slower repeat tap merely keeps/changes the selection.
+/** @typedef {{option: string, at: number}} OptionTap */
+export const DOUBLE_TAP_MS = 500;
+/** @param {OptionTap|null|undefined} previous @param {string} option
+ *  @param {number} now @returns {boolean} */
+export function isDoubleTap(previous, option, now) {
+  return !!previous && previous.option === option &&
+    now >= previous.at && now - previous.at <= DOUBLE_TAP_MS;
+}
 /** @param {Card[]} cards @param {Progress} progress
  *  @param {SessionOpts} [opts] @returns {SessionEntry[]} */
 export function assignFormats(cards, progress, opts = {}) {
