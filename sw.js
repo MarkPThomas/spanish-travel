@@ -1,7 +1,7 @@
 // Offline-first: precache the app shell; network-first at runtime so a
 // refresh always gets the latest preview, cache is the offline fallback.
 // (Cache-first stranded the altitude app on stale shells, Dec 17 2026.)
-const CACHE = "spanish-app-v33";
+const CACHE = "spanish-app-v34";
 const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
   "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "ocr.js", "session-mode.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
@@ -11,6 +11,9 @@ const SHARE_KEY = "shared-screenshot";
 // Tesseract.js OCR engine + Spanish traineddata (ocr.js): runtime-cache
 // these pinned CDN assets on first online use so screenshot OCR then
 // works offline. No other cross-origin request is intercepted.
+// Persistent across app updates: deleting this on activate (it used to
+// live in the versioned shell cache) wiped the downloaded OCR engine.
+const OCR_CACHE = "spanish-ocr-v1";
 const OCR_HOSTS = ["cdn.jsdelivr.net", "tessdata.projectnaptha.com"];
 const isOcrAsset = (url) => OCR_HOSTS.includes(url.hostname) &&
   /tesseract|traineddata/.test(url.pathname);
@@ -23,7 +26,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
     .then((keys) => Promise.all(keys
-      .filter((k) => k !== CACHE && k !== SHARE_CACHE)
+      .filter((k) => k !== CACHE && k !== SHARE_CACHE && k !== OCR_CACHE)
       .map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
@@ -57,11 +60,16 @@ self.addEventListener("fetch", (e) => {
     // OCR engine assets only: cache-first (pinned versions), so the
     // first online OCR makes later screenshots work offline.
     if (!isOcrAsset(url)) return;
-    e.respondWith(caches.open(CACHE).then(async (cache) => {
-      const hit = await cache.match(e.request);
+    e.respondWith(caches.open(OCR_CACHE).then(async (cache) => {
+      const hit = await cache.match(e.request.url);
       if (hit) return hit;
+      // No-cors script/importScripts loads: let the browser fetch
+      // directly online rather than returning an opaque SW response
+      // (which can break worker scripts). CORS fetches (language
+      // data, page warm-up) are cached here for offline use.
+      if (e.request.mode === "no-cors") return fetch(e.request);
       const res = await fetch(e.request);
-      if (res.ok) cache.put(e.request, res.clone()).catch(() => {});
+      if (res.ok) await cache.put(e.request.url, res.clone()).catch(() => {});
       return res;
     }));
     return;

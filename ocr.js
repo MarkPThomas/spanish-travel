@@ -28,6 +28,12 @@ export const TESSERACT_CDN = {
 
 // Hosts the service worker may runtime-cache so OCR works offline after
 // the first (online) use. Everything else cross-origin stays untouched.
+// Persistent cache for the downloaded engine: deliberately NOT the
+// versioned app-shell cache, whose activate handler deletes old
+// versions — storing the engine there meant every app update (v32->v33
+// within minutes) wiped the download and OCR started over / failed
+// offline. sw.js preserves this cache across updates.
+export const OCR_CACHE = "spanish-ocr-v1";
 export const OCR_CACHE_HOSTS = ["cdn.jsdelivr.net", "tessdata.projectnaptha.com"];
 export const isOcrAssetUrl = (url) =>
   OCR_CACHE_HOSTS.includes(new URL(url).hostname) &&
@@ -135,25 +141,97 @@ async function preprocess(file) {
   return canvas;
 }
 
+const READY_KEY = "spanish-ocr-ready-v1";
+const markReady = () => { try { localStorage.setItem(READY_KEY, "1"); } catch {} };
+// True once the engine has downloaded successfully on this device.
+// Survives reloads (workerPromise does not) — without this, offline
+// OCR after a reload wrongly refused even with the engine cached.
+export function ocrEngineReady() {
+  if (workerPromise) return true;
+  try { return localStorage.getItem(READY_KEY) === "1"; } catch { return false; }
+}
+// Every Tesseract logger status maps to visible progress; unmapped
+// statuses used to leave the status line frozen, looking broken.
+export function ocrProgressText(m) {
+  const pct = Number.isFinite(m?.progress)
+    ? ` ${Math.round(m.progress * 100)}%` : "";
+  switch (m?.status) {
+    case "recognizing text": return `Reading the screenshot…${pct}`;
+    case "loading tesseract core":
+    case "initializing tesseract":
+      return `Starting the OCR engine…${pct}`;
+    case "loading language traineddata":
+      return `Downloading Spanish OCR data (first time only)…${pct}`;
+    case "initializing api": return `Preparing Spanish OCR…${pct}`;
+    default: return m?.status ? `${m.status}…${pct}` : null;
+  }
+}
+export const OCR_TIMEOUT_MS = 180000;
+function withTimeout(promise, ms, message) {
+  return Promise.race([promise, new Promise((_, reject) =>
+    setTimeout(() => reject(new Error(message)), ms))]);
+}
+
+// Script/worker/core load as no-cors requests the SW deliberately does
+// not cache (opaque responses), so without this the engine was NOT
+// actually offline after first use. Prefetch the exact assets with
+// CORS fetches into the persistent OCR cache; the SW then serves them
+// cache-first to script/importScripts/worker loads offline.
+export function ocrPrefetchUrls(simd = true) {
+  return [TESSERACT_CDN.script, TESSERACT_CDN.workerPath,
+    `${TESSERACT_CDN.corePath}/tesseract-core-${simd ? "simd-" : ""}lstm.wasm.js`,
+    `${TESSERACT_CDN.langPath}/${TESSERACT_CDN.lang}.traineddata.gz`];
+}
+function wasmSimd() {
+  try {
+    return WebAssembly.validate(new Uint8Array([
+      0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0,
+      10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+  } catch { return false; }
+}
+async function prefetchOcrAssets() {
+  if (!globalThis.caches || !navigator.onLine) return;
+  try {
+    const cache = await caches.open(OCR_CACHE);
+    await Promise.all(ocrPrefetchUrls(wasmSimd()).map(async (url) => {
+      if (await cache.match(url)) return;
+      const res = await fetch(url, { mode: "cors" });
+      if (res.ok) await cache.put(url, res);
+    }));
+  } catch { /* best effort: online OCR still works without the cache */ }
+}
+
 let workerPromise = null;
 async function tesseractWorker(onProgress) {
   if (!workerPromise) {
-    workerPromise = (async () => {
+    workerPromise = withTimeout((async () => {
+      await prefetchOcrAssets();
       const Tesseract = await loadTesseract();
-      return Tesseract.createWorker(TESSERACT_CDN.lang, 1, {
+      const worker = await Tesseract.createWorker(TESSERACT_CDN.lang, 1, {
         workerPath: TESSERACT_CDN.workerPath,
         corePath: TESSERACT_CDN.corePath,
         langPath: TESSERACT_CDN.langPath,
-        logger: (m) => {
-          if (m.status === "recognizing text")
-            onProgress?.(`Reading the screenshot… ${Math.round(m.progress * 100)}%`);
-          else if (/loading|downloading/.test(m.status || ""))
-            onProgress?.("Downloading the Spanish OCR engine (first time only)…");
-        },
+        logger: (m) => { const t = ocrProgressText(m); if (t) onProgress?.(t); },
       });
-    })().catch((e) => { workerPromise = null; throw e; });
+      markReady();
+      return worker;
+    })(), OCR_TIMEOUT_MS,
+      "OCR engine download timed out — check the connection and try " +
+      "again; it only downloads once, then works offline.")
+      .catch((e) => { workerPromise = null; tesseractPromise = null; throw e; });
   }
   return workerPromise;
+}
+
+// Download/start the engine ahead of the first screenshot (Read tab
+// open), so the wait is visible up front instead of after submitting.
+export async function warmOcrEngine(onProgress) {
+  if ("TextDetector" in globalThis) return { engine: "text-detector" };
+  if (!navigator.onLine && !ocrEngineReady())
+    throw new Error("OCR needs one online use first to download the " +
+      "Spanish engine — after that it works offline.");
+  await tesseractWorker(onProgress);
+  return { engine: "tesseract" };
 }
 
 // OCR one image File/Blob. Tries TextDetector, falls through to
@@ -163,7 +241,7 @@ export async function ocrImage(file, { onProgress } = {}) {
   const plan = ocrPlan({
     hasTextDetector: "TextDetector" in globalThis,
     online: navigator.onLine,
-    tesseractReady: Boolean(workerPromise),
+    tesseractReady: ocrEngineReady(),
   });
   if (!plan.canOcr)
     throw new Error("OCR needs one online use first to download the " +

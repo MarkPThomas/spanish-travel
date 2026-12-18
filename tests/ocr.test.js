@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ocrPlan, shouldInvert, meanLuminance, ocrTargetSize,
   cleanOcrText, textDetectorText, isOcrAssetUrl, TESSERACT_CDN,
+  OCR_CACHE, ocrProgressText, ocrEngineReady, ocrPrefetchUrls,
   SHARE_CACHE, SHARE_KEY } from "../ocr.js";
 
 const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
@@ -64,7 +65,7 @@ test("pinned Spanish Tesseract CDN; SW caches only OCR assets cross-origin", () 
   assert.equal(isOcrAssetUrl("https://example.com/tesseract.js"), false);
 });
 
-test("wiring: submit/paste/drop/share all OCR; SW v33 precaches ocr.js", () => {
+test("wiring: submit/paste/drop/share all OCR; SW v34 precaches ocr.js", () => {
   const app = read("app.js"), html = read("index.html"),
     sw = read("sw.js"), manifest = JSON.parse(read("manifest.webmanifest"));
   assert.match(app, /from "\.\/ocr\.js"/);
@@ -76,7 +77,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v33 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v33/);
+  assert.match(sw, /spanish-app-v34/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));
@@ -104,4 +105,38 @@ test("native: ML Kit OCR + image picker + Read tab (SDK 53 versions)", () => {
     pkg.dependencies["@infinitered/react-native-mlkit-text-recognition"],
     "^4.0.0");
   assert.ok(JSON.stringify(appJson.expo.plugins).includes("expo-image-picker"));
+});
+
+test("v34: engine cache survives app updates; ready survives reload", () => {
+  const sw = read("sw.js"), app = read("app.js"), ocr = read("ocr.js");
+  // Engine lives in its own persistent cache, preserved on activate —
+  // in the versioned shell cache every update wiped the download.
+  assert.equal(OCR_CACHE, "spanish-ocr-v1");
+  assert.match(sw, /const OCR_CACHE = "spanish-ocr-v1"/);
+  assert.match(sw, /k !== OCR_CACHE/);
+  assert.match(sw, /caches\.open\(OCR_CACHE\)/);
+  assert.doesNotMatch(sw, /caches\.open\(CACHE\)\.then\(async \(cache\) => \{\s*const hit = await cache\.match\(e\.request\)/);
+  // No-cors script loads pass through online (opaque SW responses can
+  // break worker scripts); cached copies still serve offline.
+  assert.match(sw, /e\.request\.mode === "no-cors"/);
+  // Ready flag persists across reloads so offline OCR is not refused
+  // after the engine already downloaded once.
+  assert.match(ocr, /localStorage\.setItem\(READY_KEY/);
+  assert.match(ocr, /tesseractReady: ocrEngineReady\(\)/);
+  assert.equal(ocrEngineReady(), false); // node: no storage, no worker
+  // Warm-up on Read tab open + visible progress for every status.
+  assert.match(app, /warmOcrEngine/);
+  assert.match(app, /if \(view === "read"\) warmReadOcr\(\);/);
+  assert.match(ocrProgressText({ status: "loading language traineddata", progress: 0.5 }), /50%/);
+  assert.match(ocrProgressText({ status: "initializing api", progress: 1 }), /Preparing/);
+  assert.match(ocrProgressText({ status: "recognizing text", progress: 0.25 }), /25%/);
+  assert.match(ocr, /OCR_TIMEOUT_MS/);
+  // Offline claim is real: script/worker/core/lang prefetched (CORS)
+  // into the persistent cache, since no-cors loads bypass SW caching.
+  const urls = ocrPrefetchUrls(true);
+  assert.equal(urls.length, 4);
+  assert.match(urls[2], /tesseract-core-simd-lstm\.wasm\.js$/);
+  assert.match(urls[3], /spa\.traineddata\.gz$/);
+  assert.match(ocrPrefetchUrls(false)[2], /tesseract-core-lstm\.wasm\.js$/);
+  assert.match(ocr, /prefetchOcrAssets/);
 });

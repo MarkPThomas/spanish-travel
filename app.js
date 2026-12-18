@@ -11,7 +11,7 @@ import { buildOppositesRound, buildOppositesHardRound, answerOpposite,
 import { buildFillBlankRound, answerFillBlank, nextFillBlank,
   fillBlankScore } from "./fillblank.js";
 import { IG_AUTHORS, IG_POSTS, analyzePassage } from "./read.js";
-import { ocrImage, imageFromTransfer, takeSharedScreenshot } from "./ocr.js";
+import { ocrImage, imageFromTransfer, takeSharedScreenshot, warmOcrEngine, ocrEngineReady } from "./ocr.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
   dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
@@ -71,6 +71,7 @@ function showView(view) {
   for (const v of ["review", "match", "browse", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
+  if (view === "read") warmReadOcr();
 }
 document.querySelectorAll(".tab").forEach((tab) =>
   tab.addEventListener("click", () => showView(tab.dataset.view)));
@@ -980,6 +981,23 @@ $("#btn-read-example").addEventListener("click", () => {
     "antes del atardecer.";
   analyzeReadText();
 });
+let ocrWarmed = false;
+function warmReadOcr() {
+  if (ocrWarmed) return;
+  ocrWarmed = true;
+  const status = $("#ocr-status");
+  if (ocrEngineReady()) {
+    status.textContent = "OCR engine ready on this device (works offline).";
+    return;
+  }
+  status.textContent = "🔎 Downloading the Spanish OCR engine " +
+    "(first time only, then it works offline)…";
+  warmOcrEngine((t) => { status.textContent = "🔎 " + t; })
+    .then(() => { status.textContent =
+      "✅ OCR engine ready — submit a screenshot."; })
+    .catch((e) => { ocrWarmed = false; status.textContent =
+      "⚠️ " + (e?.message || "OCR engine could not download yet."); });
+}
 async function runOcr(file) {
   if (!file) return;
   const preview = $("#ocr-preview");
