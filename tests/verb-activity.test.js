@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { VERB_TENSES, VERB_MODES, VERB_MATRIX, conjugateVerb,
+import { VERB_TENSES, VERB_MODES, VERB_MATRIX, VERB_PERSON_HINTS,
+  conjugateVerb,
   verbParadigm, verbChips, verbPool, vocabChoices, createVerbState,
   answerVocab, setVerbAnswer, submitVerbTense, verbTenseProgress }
   from "../verb-activity.js";
@@ -97,6 +98,10 @@ test("verb activity: vocab gate unlocks matrix, tenses save/submit separately", 
     "hablan"]) assert.ok(chips.includes(form), form);
   assert.ok(chips.length > 6);
   assert.deepEqual(VERB_MODES, ["aided", "write", "speak"]);
+  // Unanswered cells hint whose form to produce, in English.
+  assert.deepEqual(VERB_PERSON_HINTS, { yo: "I", tu: "you",
+    vos: "you (vos)", usted: "you / he / she", nosotros: "we",
+    ustedes: "you all / they" });
 });
 
 test("verb activity UI wiring: gate, matrix, drag/drop, speak, persistence", () => {
@@ -117,9 +122,12 @@ test("verb activity UI wiring: gate, matrix, drag/drop, speak, persistence", () 
   assert.match(app, /data-verb-chip/); // tap chip then tap cell too
   assert.match(app, /data-verb-input/); // text entry
   assert.match(app, /data-verb-speak/); // tap to speak
+  assert.match(app, /\$\{hint\} — drop here/); // aided hint
+  assert.match(app, /\$\{hint\} — tap to speak/); // speak hint
+  assert.match(app, /placeholder="\$\{hint\}"/); // text-entry hint
   assert.match(app, /listenOnce\(ttsLocale\(settings\.dialect\)\)/);
   assert.match(app, /submitVerbTense\(currentVerbState\(\), currentVerb\(\), verbActivity\.tense\)/);
   assert.match(app, /safe\(renderVerbActivity\)/);
   assert.match(sw, /verb-activity\.js/);
-  assert.match(sw, /spanish-app-v54/);
+  assert.match(sw, /spanish-app-v55/);
 });

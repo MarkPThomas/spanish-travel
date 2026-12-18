@@ -44,7 +44,7 @@ import { speak, listenOnce, recognitionAvailable,
 import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
   from "./modality.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
-  VERB_MATRIX, VERB_PERSON_LABELS, conjugateVerb, verbChips, verbPool,
+  VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
   submitVerbTense, verbTenseProgress } from "./verb-activity.js";
 
@@ -1255,16 +1255,18 @@ function renderVerbMatrix() {
           `${result.accentOnly ? " (accent)" : ""}</span>`
       : "";
     const label = `<label>${VERB_PERSON_LABELS[person]}</label>`;
+    const hint = VERB_PERSON_HINTS[person];
     if (verbActivity.mode === "aided")
       return `${label}<button type="button" class="verb-cell-drop"
-        data-verb-cell="${person}">${value || "drop here"}</button>${verdict}`;
+        data-verb-cell="${person}">${value || `${hint} — drop here`}</button>${verdict}`;
     if (verbActivity.mode === "speak")
       return `${label}<button type="button" class="verb-cell-speak"
-        data-verb-speak="${person}">🎤 ${value || "tap to speak"}</button>${verdict}`;
+        data-verb-speak="${person}">🎤 ${value || `${hint} — tap to speak`}</button>${verdict}`;
     return `${label}<input type="text" autocomplete="off"
       autocapitalize="off" lang="es" data-verb-input="${person}"
+      placeholder="${hint}"
       value="${value.replace(/"/g, "&quot;")}"
-      aria-label="${VERB_PERSON_LABELS[person]} ${VERB_TENSE_LABELS[tense]}">${verdict}`;
+      aria-label="${VERB_PERSON_LABELS[person]} (${hint}) ${VERB_TENSE_LABELS[tense]}">${verdict}`;
   };
   $("#verb-matrix").innerHTML =
     `<tr><th></th><th>1st person</th><th>2nd person</th><th>3rd person</th></tr>` +

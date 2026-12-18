@@ -17,6 +17,12 @@ export const VERB_PERSON_LABELS = {
   yo: "yo", tu: "tú", vos: "vos", usted: "usted / él / ella",
   nosotros: "nosotros", ustedes: "ustedes / ellos",
 };
+// English pronoun hint shown inside each unanswered cell, so the
+// learner knows whose form to produce without decoding the label.
+export const VERB_PERSON_HINTS = {
+  yo: "I", tu: "you", vos: "you (vos)", usted: "you / he / she",
+  nosotros: "we", ustedes: "you all / they",
+};
 // 3x3 matrix layout: person columns, singular/plural rows under a
 // header row. Tú and vos share the 2nd-person singular cell as two
 // inputs; usted/él/ella share 3rd singular, ustedes/ellos 3rd plural.
