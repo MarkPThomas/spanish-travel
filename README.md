@@ -59,7 +59,9 @@ session-end reflection + final score, dialect focus + mixture ratio (standard Ca
 tables, Match tab (index-card strips: drag/tap-tap Spanish onto English;
 Opposites pairs mode — Spanish strip onto its Spanish opposite — and
 hard mode — type the opposite of a shown Spanish word; Fill in the
-blank easy — choose the missing Spanish word/phrase from five options —
+blank easy — choose the missing Spanish word/phrase from five options
+(double-tap an option to submit; the result shows for a second, then
+the next question loads automatically) —
 and hard — write it from scratch, both from deck example sentences and
 filterable by vocab set; aided/pure recall, no SRS change), decayed domain+area proficiency profile + placement calibrator, itinerary
 trip lessons, 🔊 TTS, 🎤 mic pronunciation check, progress stats,

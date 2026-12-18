@@ -729,8 +729,20 @@ let oppositesHardState = null;
 let fillBlankState = null;
 let fillBlankChoice = "";
 let lastFillTap = null;
+let fillBlankAdvanceTimer = null;
+function clearFillBlankAdvance() {
+  clearTimeout(fillBlankAdvanceTimer);
+  fillBlankAdvanceTimer = null;
+}
+function advanceFillBlank() {
+  clearFillBlankAdvance();
+  if (!fillBlankState) return;
+  nextFillBlank(fillBlankState); fillBlankChoice = ""; lastFillTap = null;
+  renderFillBlank();
+}
 const matchMode = () => $("#match-mode").value;
 function newMatchRound() {
+  clearFillBlankAdvance();
   const mode = matchMode(), size = Number($("#match-size").value);
   const fillMode = mode === "fill-easy" || mode === "fill-hard";
   $("#match-category-label").hidden = mode !== "translation" && !fillMode;
@@ -762,8 +774,8 @@ function newMatchRound() {
       `Fill in the blank — ${easy ? "easy" : "hard"}`;
     $("#match-instructions").textContent = easy
       ? "Choose the Spanish word or phrase that completes each sentence — " +
-        "tap to select, double-tap to submit. Aided recall: the answer " +
-        "is among the options."
+        "tap to select, double-tap to submit and move on after a second. " +
+        "Aided recall: the answer is among the options."
       : "No options: write the missing Spanish word or phrase from scratch, " +
         "then submit.";
     fillBlankState = buildFillBlankRound(DECK, {
@@ -853,7 +865,7 @@ function renderFillBlank() {
       lastFillTap = submit ? null
         : { option: button.dataset.fillOption, at: now };
       renderFillBlank();
-      if (submit) submitFillBlank();
+      if (submit) submitFillBlank({ autoAdvance: true });
     }));
   input.hidden = easy;
   input.value = ""; input.disabled = false;
@@ -863,7 +875,7 @@ function renderFillBlank() {
   feedback.textContent = "";
   if (!easy) input.focus();
 }
-function submitFillBlank() {
+function submitFillBlank({ autoAdvance = false } = {}) {
   if (!fillBlankState || fillBlankState.locked) return;
   const response = fillBlankState.mode === "easy"
     ? fillBlankChoice : $("#fill-answer").value;
@@ -888,6 +900,21 @@ function submitFillBlank() {
   next.textContent = fillBlankState.index >=
     fillBlankState.questions.length - 1 ? "Finish" : "Next";
   next.focus();
+  if (autoAdvance) {
+    // Double-tap is the fast path: show the result briefly, then load
+    // the next question (or the round-done screen) automatically.
+    // Capture state+index so a stale timer can never skip a question
+    // after a manual Next, Listen, or new round.
+    const submittedState = fillBlankState;
+    const submittedIndex = fillBlankState.index;
+    clearFillBlankAdvance();
+    fillBlankAdvanceTimer = setTimeout(() => {
+      fillBlankAdvanceTimer = null;
+      if (fillBlankState === submittedState && fillBlankState.locked &&
+          fillBlankState.index === submittedIndex)
+        advanceFillBlank();
+    }, 1000);
+  }
 }
 function renderMatch() {
   const strip = (p, lang) => {
@@ -988,11 +1015,9 @@ $("#btn-fill-submit").addEventListener("click", submitFillBlank);
 $("#fill-answer").addEventListener("keydown", (e) => {
   if (e.key === "Enter") submitFillBlank();
 });
-$("#btn-fill-next").addEventListener("click", () => {
-  nextFillBlank(fillBlankState); fillBlankChoice = ""; lastFillTap = null;
-  renderFillBlank();
-});
+$("#btn-fill-next").addEventListener("click", advanceFillBlank);
 $("#btn-fill-listen").addEventListener("click", () => {
+  clearFillBlankAdvance(); // stay on this result while listening
   const q = fillBlankState?.questions[fillBlankState.index];
   if (q && fillBlankState.locked)
     speak(q.sentence, ttsLocale(settings.dialect), currentRate());

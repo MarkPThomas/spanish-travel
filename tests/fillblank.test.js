@@ -66,7 +66,7 @@ test("every general vocab set can field a full 8-question round", () => {
   }
 });
 
-test("UI wiring: easy/hard modes, options + typed answer, SW v30", () => {
+test("UI wiring: easy/hard modes, options + typed answer, SW v46", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -78,7 +78,7 @@ test("UI wiring: easy/hard modes, options + typed answer, SW v30", () => {
   assert.match(app, /from "\.\/fillblank\.js"/);
   assert.match(app, /buildFillBlankRound/);
   assert.match(app, /answerFillBlank/);
-  assert.match(sw, /spanish-app-v45/);
+  assert.match(sw, /spanish-app-v46/);
   assert.match(sw, /"fillblank\.js"/);
 });
 
@@ -88,12 +88,33 @@ test("easy: double-tap/click on the same option auto-submits", () => {
   // Same 500 ms same-option rule as flashcards (learn.js isDoubleTap).
   assert.match(app,
     /const submit = isDoubleTap\(lastFillTap, button\.dataset\.fillOption, now\);/);
-  assert.match(app, /lastFillTap = submit \? null\s+: \{ option: button\.dataset\.fillOption, at: now \};\s+renderFillBlank\(\);\s+if \(submit\) submitFillBlank\(\);/);
+  assert.match(app, /lastFillTap = submit \? null\s+: \{ option: button\.dataset\.fillOption, at: now \};\s+renderFillBlank\(\);\s+if \(submit\) submitFillBlank\(\{ autoAdvance: true \}\);/);
   // Tap tracking resets per round and per question, so a fast tap on the
   // next question's same-text option cannot submit it unseen.
   assert.match(app, /fillBlankChoice = ""; lastFillTap = null;\s+renderFillBlank\(\);/);
   assert.match(app, /nextFillBlank\(fillBlankState\); fillBlankChoice = ""; lastFillTap = null;/);
-  assert.match(app, /tap to select, double-tap to submit/);
+  assert.match(app, /tap to select, double-tap to submit and move on after a second/);
   assert.match(css,
     /\.fill-options button\{touch-action:manipulation;user-select:none;-webkit-user-select:none;/);
+});
+
+test("double-tap result shows ~1s, then next question auto-loads", () => {
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  // Only the double-tap fast path opts in; Submit answer / Enter keep
+  // the result up until Next is tapped.
+  assert.match(app, /function submitFillBlank\(\{ autoAdvance = false \} = \{\}\)/);
+  assert.equal((app.match(/submitFillBlank\(\{ autoAdvance: true \}\)/g) || [])
+    .length, 1);
+  assert.match(app, /\$\("#btn-fill-submit"\)\.addEventListener\("click", submitFillBlank\);/);
+  // Result (feedback + correct/wrong option styling) renders first,
+  // then a 1000 ms timer advances — like the vocab-card result pause.
+  assert.match(app, /if \(autoAdvance\) \{[\s\S]*?fillBlankAdvanceTimer = setTimeout\(\(\) => \{[\s\S]*?advanceFillBlank\(\);[\s\S]*?\}, 1000\);/);
+  // Stale-timer guard: same state, still locked, same question index.
+  assert.match(app, /fillBlankState === submittedState && fillBlankState\.locked &&\s+fillBlankState\.index === submittedIndex/);
+  // Manual Next, Listen, and any new round/mode/category/size change
+  // (all routed through newMatchRound) cancel the pending advance.
+  assert.match(app, /\$\("#btn-fill-next"\)\.addEventListener\("click", advanceFillBlank\);/);
+  assert.match(app, /function advanceFillBlank\(\) \{\s+clearFillBlankAdvance\(\);/);
+  assert.match(app, /\$\("#btn-fill-listen"\)\.addEventListener\("click", \(\) => \{\s+clearFillBlankAdvance\(\);/);
+  assert.match(app, /function newMatchRound\(\) \{\s+clearFillBlankAdvance\(\);/);
 });
