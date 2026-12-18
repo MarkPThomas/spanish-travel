@@ -15,7 +15,7 @@
  */
 // Proficiency profile + placement calibrator — pure module, no DOM/storage.
 //
-// Domains: the 27 vocab categories (travel…feelings, slang,
+// Domains: the 29 vocab categories (travel…fauna, slang,
 // cussing, idioms) + grammar +
 // listening + speaking. Each domain holds a 0–100 score.
 //
@@ -41,7 +41,7 @@ export const DOMAINS = [
   "food", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
+  "nature", "manmade", "feelings", "flora", "fauna", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
@@ -70,7 +70,7 @@ export function emptyProfile(now = Date.now()) {
   return {
     version: 2, calibratedAt: null,
     domains: Object.fromEntries(DOMAINS.map((d) => [d, emptyEntry()])),
-    // Three modality areas, tracked alongside the 27 vocab domains.
+    // Three modality areas, tracked alongside the 29 vocab domains.
     areas: Object.fromEntries(AREAS.map((a) => [a, emptyEntry()])),
     createdAt: now,
   };
@@ -340,6 +340,14 @@ export const CALIBRATOR_BANK = [
   item("feelings", 2, "type", "Say in Spanish: I am tired", "estoy cansado"),
   item("feelings", 3, "type", "Say in Spanish: he is jealous and angry", "esta celoso y enojado"),
   item("feelings", 4, "type", "Say in Spanish: how do you feel today?", "como te sientes hoy"),
+  item("flora", 1, "type", "Say in Spanish: the tree", "el arbol"),
+  item("flora", 2, "type", "Say in Spanish: the leaf", "la hoja"),
+  item("flora", 3, "type", "Say in Spanish: the seed", "la semilla"),
+  item("flora", 4, "type", "Say in Spanish: the plants grow after the rain", "las plantas crecen despues de la lluvia"),
+  item("fauna", 1, "type", "Say in Spanish: the wildlife", "la fauna"),
+  item("fauna", 2, "type", "Say in Spanish: the nest", "el nido"),
+  item("fauna", 3, "type", "Say in Spanish: the predator", "el depredador"),
+  item("fauna", 4, "type", "Say in Spanish: the condor is a protected species", "el condor es una especie protegida"),
   item("slang", 1, "type", "In Ecuador, 'chévere' means… (one English word)", "great"),
   item("slang", 2, "type", "In Chile, 'una luca' is how many pesos? (number)", "1000"),
   item("slang", 3, "type", "In Argentina, 'el laburo' means… (one English word)", "work"),
@@ -365,14 +373,14 @@ export const CALIBRATOR_BANK = [
   item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
 ];
-export const CALIBRATOR_LENGTH = 33;
+export const CALIBRATOR_LENGTH = 35;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "slang", "cussing", "idioms"];
+  "nature", "manmade", "feelings", "flora", "fauna", "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
 export function startCalibrator() {

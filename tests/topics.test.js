@@ -13,20 +13,20 @@ import { ACTIVITY_CATEGORIES } from "../itinerary.js";
 const TOPICS = ["colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings"];
+  "nature", "manmade", "feelings", "flora", "fauna"];
 const byCat = (cat) => DECK.filter((c) => c.category === cat);
 
 test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
   const sizes = { colors: 30, counting: 38, weather: 47, dates: 36,
     animals: 60, sports: 33, architecture: 31, mountaineering: 71,
     body: 44, bones: 36, vehicles: 37, directions: 38, geometry: 41,
-    units: 45, nature: 51, manmade: 49, feelings: 62,
+    units: 45, nature: 51, manmade: 49, feelings: 62, flora: 59, fauna: 63,
     food: 36 };
   for (const cat of [...TOPICS, "food"]) {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 1152);
+  assert.equal(DECK.length, 1274);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -59,6 +59,11 @@ const VERBS = {
   manmade: ["pavimentar", "iluminar", "enviar"],
   feelings: ["sentirse", "enojarse", "preocuparse", "relajarse",
              "llorar", "reír", "extrañar"],
+  flora: ["crecer", "florecer", "brotar", "germinar", "marchitarse",
+          "podar", "regar", "plantar", "sembrar", "cosechar"],
+  fauna: ["habitar", "alimentarse", "reproducirse", "migrar", "hibernar",
+          "anidar", "pastar", "acechar", "esconderse", "adaptarse",
+          "extinguirse"],
 };
 test("audit: every general category has nouns and >=3 common verbs", () => {
   for (const [cat, verbs] of Object.entries(VERBS)) {
@@ -155,7 +160,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v24/);
+  assert.match(sw, /spanish-app-v25/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -270,7 +275,7 @@ test("cussing/idioms are proficiency domains with calibrator coverage", () => {
     const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
     assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   }
-  assert.equal(CALIBRATOR_LENGTH, 33);
+  assert.equal(CALIBRATOR_LENGTH, 35);
 });
 
 // Dec 17, 2026 adjective audit: every general category carries common
@@ -309,6 +314,10 @@ const ADJECTIVES = {
             "subterráneo", "peatonal", "mecánico"],
   feelings: ["feliz", "triste", "contento", "enojado", "cansado",
              "agotado", "borracho", "celoso", "nervioso", "preocupado"],
+  flora: ["frondoso", "florido", "marchito", "espinoso", "perenne",
+          "aromático", "tóxico", "medicinal"],
+  fauna: ["nocturno", "migratorio", "acuático", "terrestre", "arborícola",
+          "venenoso", "domesticado", "protegido"],
 };
 test("audit: every general category has >=3 explicit adjectives", () => {
   for (const [cat, adjs] of Object.entries(ADJECTIVES)) {
@@ -421,4 +430,55 @@ test("feelings cover emotions and states cores", () => {
   assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   assert.ok(ACTIVITY_CATEGORIES.rest.includes("feelings"));
   assert.ok(ACTIVITY_CATEGORIES.guide.includes("feelings"));
+});
+
+test("flora/fauna cover plant and wildlife cores without duplicating sets", () => {
+  const es = (cat) => byCat(cat).map((c) => c.es);
+  for (const w of ["la flora", "la planta", "la vegetación", "el árbol",
+                   "el arbusto", "la hierba", "el pasto", "la flor",
+                   "la hoja", "la rama", "el tronco", "la raíz",
+                   "la corteza", "la semilla", "el brote", "el pétalo",
+                   "el polen", "la espina", "el follaje", "la enredadera",
+                   "el helecho", "el cactus", "la palmera", "el pino",
+                   "la araucaria", "el ñire", "el alerce", "la orquídea",
+                   "el frailejón", "la paja brava", "el ichu", "la alga",
+                   "el liquen", "frondoso", "florido", "marchito",
+                   "espinoso", "perenne", "crecer", "florecer", "brotar",
+                   "germinar", "marchitarse", "regar", "plantar",
+                   "sembrar", "cosechar"])
+    assert.ok(es("flora").includes(w), `flora missing ${w}`);
+  for (const w of ["la fauna", "la especie", "el mamífero", "el ave",
+                   "el reptil", "el anfibio", "el insecto", "el arácnido",
+                   "el depredador", "la presa", "el herbívoro",
+                   "el carnívoro", "el omnívoro", "la manada", "el rebaño",
+                   "la bandada", "el enjambre", "la madriguera", "el nido",
+                   "la guarida", "el hábitat", "la cría", "el macho",
+                   "la hembra", "la garra", "las plumas", "las escamas",
+                   "el pelaje", "los cuernos", "las astas", "la aleta",
+                   "el caparazón", "el aguijón", "el colmillo",
+                   "la vizcacha", "el huemul", "el pudú", "el flamenco",
+                   "la gaviota", "el loro", "la tarántula", "la luciérnaga",
+                   "nocturno", "migratorio", "acuático", "terrestre",
+                   "venenoso", "protegido", "habitar", "alimentarse",
+                   "reproducirse", "migrar", "hibernar", "anidar", "pastar",
+                   "acechar", "esconderse", "adaptarse", "extinguirse"])
+    assert.ok(es("fauna").includes(w), `fauna missing ${w}`);
+  // Earlier sets keep their surfaces: alpine flora in mountaineering,
+  // common species in animals, and the Chile el pico trap in cussing.
+  for (const w of ["el musgo", "la lenga", "el hongo"])
+    assert.ok(es("mountaineering").includes(w) && !es("flora").includes(w),
+      `${w} stays in mountaineering only`);
+  for (const w of ["el perro", "el cóndor", "la llama", "la vicuña"])
+    assert.ok(es("animals").includes(w) && !es("fauna").includes(w),
+      `${w} stays in animals only`);
+  assert.ok(!es("fauna").includes("el pico"), "el pico trap stays cussing-only");
+  // Both are proficiency domains with calibrator coverage, and ride
+  // climb/hike lessons where Mark will actually see them.
+  for (const cat of ["flora", "fauna"]) {
+    assert.ok(DOMAINS.includes(cat), `${cat} in DOMAINS`);
+    const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
+    assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
+    assert.ok(ACTIVITY_CATEGORIES.climb.includes(cat), `${cat} on climb`);
+    assert.ok(ACTIVITY_CATEGORIES.hike.includes(cat), `${cat} on hike`);
+  }
 });

@@ -91,12 +91,12 @@ Rule of thumb: drill to *acquire* a performance for today, mix and space to
   tú/vos/usted, ser/estar/ir/tener/querer/poder. Conjugation drills ride
   the same interleaved SRS queue as vocab (vos drills only under
   Argentina); accents count. Reference tables in the Grammar tab.
-- **Proficiency profile**: per-domain scores (27 vocab domains, grammar,
+- **Proficiency profile**: per-domain scores (29 vocab domains, grammar,
   listening, speaking) from graded performance. Unused domains decay:
   `floor + (peak − floor)·2^(−days/half-life)`, floor = 35% of peak,
   half-life 45 d vocab / 60 d grammar / 30 d listening+speaking. Practice
   restarts the clock from the decayed score — a gap costs, but the core
-  stays. The 33-item adaptive placement (Profile tab) sets levels;
+  stays. The 35-item adaptive placement (Profile tab) sets levels;
   re-run it after 3+ weeks away.
 - **Trip lessons**: the Profile tab lists daily lessons assembled from the
   itinerary — activity vocab, slang near arrival, grammar arc, weakest
