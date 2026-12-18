@@ -104,10 +104,24 @@ export const DELIVERY_DIFFICULTY = DELIVERY_WEIGHT;
 export const RECALL_DIFFICULTY = RECALL_WEIGHT;
 export const RESPONSE_DIFFICULTY = RESPONSE_WEIGHT;
 
-/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode */
-export function difficultyBreakdown(stage, mode) {
+/** Persisted dial target (1-4), or null when the learner has not set
+ *  one. It sticks across cards and sessions like the mode toggles —
+ *  clearing it on advance made the value reset to 1 on the next word.
+ *  @param {unknown} value @returns {number|null} */
+export function normalizeWordDifficultyTarget(value) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n >= 1 && n <= MAX_DIFFICULTY ? n : null;
+}
+
+/** @param {string} stage @param {Partial<SessionMode>|null|undefined} mode
+ *  @param {number|null} [target] learner-set dial target: the card
+ *  brought forward for that target carries it as its effective word
+ *  difficulty (points included), so the value does not reset to the
+ *  raw SRS stage (1 for every new word) on arrival. */
+export function difficultyBreakdown(stage, mode, target = null) {
   const m = normalizeSessionMode(mode);
-  const word = WORD_DIFFICULTY[stage] ?? 1;
+  const word = normalizeWordDifficultyTarget(target) ??
+    (WORD_DIFFICULTY[stage] ?? 1);
   const delivery = DELIVERY_WEIGHT[m.delivery];
   const recall = RECALL_WEIGHT[m.recall];
   const response = RESPONSE_WEIGHT[m.response];

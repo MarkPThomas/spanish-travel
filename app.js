@@ -106,10 +106,23 @@ document.querySelectorAll(".tab").forEach((tab) =>
 let reviewCategory = ""; // "" = mixed across categories
 function startSession() {
   sessionScore = emptyScore();
-  pendingNextDifficulty = null;
+  // The dial target sticks across cards and sessions (persisted in
+  // settings); clearing it here reset the value to 1 on the next word.
+  if (pendingNextDifficulty === null)
+    pendingNextDifficulty = settings.wordDifficultyTarget ?? null;
   syncSessionModeControls();
   session = buildSession(ALL_CARDS, progress, Date.now(), 10,
     { ...sessionOpts(), category: reviewCategory });
+  if (pendingNextDifficulty !== null && session.length) {
+    const target = snapDifficultyPending(pendingNextDifficulty);
+    pendingNextDifficulty = target;
+    const plan = planNextDifficulty(session, target);
+    const external = externalDifficultyCandidate(target, plan);
+    if (external) session.unshift(externalDifficultyEntry(external));
+    else if (plan && plan.index > 0)
+      session.unshift(session.splice(plan.index, 1)[0]);
+    if (session[0]) session[0].targetDifficulty = target;
+  }
   nextCard();
 }
 // Category pickers share one hierarchy: alphabetical groups, categories
@@ -231,7 +244,6 @@ document.querySelectorAll("[data-randomize]").forEach((btn) =>
   }));
 document.querySelectorAll("[data-session-mode]").forEach((btn) =>
   btn.addEventListener("click", async () => {
-    pendingNextDifficulty = null;
     const mode = normalizeSessionMode({ ...settings.sessionMode,
       [btn.dataset.sessionMode]: btn.dataset.value });
     await updateSettings({ sessionMode: mode });
@@ -359,8 +371,10 @@ function syncNextDifficultyControls() {
   const endDrag = (e) => {
     if (!difficultyDrag || e.pointerId !== difficultyDrag.pointerId) return;
     difficultyDrag = null;
-    if (pendingNextDifficulty !== null)
+    if (pendingNextDifficulty !== null) {
       pendingNextDifficulty = snapDifficultyPending(pendingNextDifficulty);
+      updateSettings({ wordDifficultyTarget: pendingNextDifficulty });
+    }
     dial.classList.remove("dragging");
     syncNextDifficultyControls();
   };
@@ -401,6 +415,8 @@ function syncNextDifficultyControls() {
     else if (e.key === "End") pendingNextDifficulty = range.max;
     else return;
     e.preventDefault();
+    pendingNextDifficulty = snapDifficultyPending(pendingNextDifficulty);
+    updateSettings({ wordDifficultyTarget: pendingNextDifficulty });
     syncNextDifficultyControls();
   });
 }
@@ -456,7 +472,8 @@ function renderCard() {
   const mode = normalizeSessionMode(current.effectiveMode ||
     settings.sessionMode);
   const format = formatForSessionMode(mode);
-  const breakdown = difficultyBreakdown(current.stage, mode);
+  const breakdown = difficultyBreakdown(current.stage, mode,
+    current.targetDifficulty ?? null);
   Object.assign(current, { sessionMode: mode, effectiveMode: mode, format,
     difficulty: breakdown.word, points: breakdown.points,
     difficultyBreakdown: breakdown,
@@ -715,11 +732,13 @@ async function advanceAfterResult() {
     const target = pendingNextDifficulty;
     const plan = planNextDifficulty(session, target);
     const external = externalDifficultyCandidate(target, plan);
-    pendingNextDifficulty = null;
     if (external) session.unshift(externalDifficultyEntry(external));
     else if (plan && plan.index > 0)
       session.unshift(session.splice(plan.index, 1)[0]);
-  } else pendingNextDifficulty = null;
+    // Target sticks for every following word until dragged again;
+    // the selected card carries it as its effective difficulty.
+    if (session[0]) session[0].targetDifficulty = target;
+  }
   nextCard();
 }
 $("#btn-next").addEventListener("click", advanceAfterResult);

@@ -141,10 +141,12 @@ test("rate levels labelled, clamped 0.6-1.0, never above native", () => {
   const mode = { delivery: "reading", recall: "aided", response: "choose" };
   assert.deepEqual(normalizeSettings({ ttsRate: 2, autoAdvance: false }),
     { ttsRate: 1.0, autoAdvance: false, sessionMode: mode,
-      randomize: { delivery: false, recall: false, response: false } });
+      randomize: { delivery: false, recall: false, response: false },
+      wordDifficultyTarget: null });
   assert.deepEqual(normalizeSettings(null),
     { ttsRate: 0.75, autoAdvance: true, sessionMode: mode,
-      randomize: { delivery: false, recall: false, response: false } });
+      randomize: { delivery: false, recall: false, response: false },
+      wordDifficultyTarget: null });
 });
 
 test("auto-advance raises ceiling with hearing, never lowers user setting", () => {

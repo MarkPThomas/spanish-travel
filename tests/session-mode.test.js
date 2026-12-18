@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { AIDED_RECALL_CHOICES, normalizeSessionMode, normalizeRandomize,
   rollSessionMode, difficultyBreakdown,
   modeWeight, difficultyRange,
-  planNextDifficulty, nextDifficultyLabel, difficultyDragPending,
+  planNextDifficulty, nextDifficultyLabel, normalizeWordDifficultyTarget,
+  difficultyDragPending,
   snapDifficultyPending, DIFFICULTY_DRAG_STEP_PX,
   difficultyText, formatForSessionMode, scoreAttempt, emptyScore,
   applyScore, scoreText, recordModeResult, modeAnalyticsSummary,
@@ -219,7 +220,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v50", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v51", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -253,7 +254,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v50",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v50/);
+  assert.match(sw, /spanish-app-v51/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
@@ -298,6 +299,23 @@ test("next-word difficulty: dial picks word only, never the mode", () => {
     "Word 1/4 · Next target 3/4");
   assert.equal(nextDifficultyLabel(1, null, hardPlan),
     "Word 1/4 · Next 1/4");
+  // Regression (Mark, Dec 18): value reset to 1 on the next word —
+  // the target was one-shot and cleared on advance/session/mode flip.
+  // It now persists in settings and the selected card carries it as
+  // its effective difficulty, so arrival does not drop back to stage 1.
+  assert.equal(normalizeWordDifficultyTarget(4), 4);
+  assert.equal(normalizeWordDifficultyTarget(9), null);
+  assert.equal(normalizeWordDifficultyTarget(null), null);
+  assert.equal(normalizeSettings({ wordDifficultyTarget: 3 })
+    .wordDifficultyTarget, 3);
+  assert.equal(difficultyBreakdown("new",
+    { delivery: "reading", recall: "aided", response: "choose" }, 4).word, 4);
+  assert.equal(difficultyBreakdown("new",
+    { delivery: "reading", recall: "aided", response: "choose" }, 4).points, 4);
+  assert.equal((app.match(/pendingNextDifficulty = null;/g) || []).length, 1); // declaration only, never cleared
+  assert.match(app, /wordDifficultyTarget: pendingNextDifficulty/);
+  assert.match(app, /session\[0\]\.targetDifficulty = target;/);
+  assert.match(app, /current\.targetDifficulty \?\? null/);
   assert.match(app, /nextDifficultyLabel\(currentTotal, pendingNextDifficulty, plan\)/);
   assert.match(app, /closest queued \$\{nextTotal\}\/4/);
   assert.match(app, /externalDifficultyCandidate\(target, plan\)/);

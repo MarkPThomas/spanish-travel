@@ -8,7 +8,8 @@
  *   support?: string, generation?: string}} FormatMeta
  * @typedef {{ttsRate: number, autoAdvance: boolean,
  *   sessionMode: import('./session-mode.js').SessionMode,
- *   randomize: import('./session-mode.js').RandomizeModes}} ModalitySettings
+ *   randomize: import('./session-mode.js').RandomizeModes,
+ *   wordDifficultyTarget: number|null}} ModalitySettings
  * @typedef {import('./srs.js').CardState} CardState
  */
 // Three-area modality design — pure module, no DOM/storage.
@@ -54,7 +55,8 @@
 // the labelled levels and clamping.
 import { clampRate, DEFAULT_RATE } from "./speech.js";
 import { DEFAULT_SESSION_MODE, normalizeSessionMode,
-  DEFAULT_RANDOMIZE, normalizeRandomize } from "./session-mode.js";
+  DEFAULT_RANDOMIZE, normalizeRandomize,
+  normalizeWordDifficultyTarget } from "./session-mode.js";
 import { STAGES, stageFor } from "./srs.js";
 export { STAGES, stageFor };
 
@@ -243,13 +245,14 @@ export function stepFormat(format, direction) {
 /** @type {ModalitySettings} */
 export const DEFAULT_SETTINGS = { ttsRate: DEFAULT_RATE, autoAdvance: true,
   sessionMode: { ...DEFAULT_SESSION_MODE },
-  randomize: { ...DEFAULT_RANDOMIZE } };
+  randomize: { ...DEFAULT_RANDOMIZE }, wordDifficultyTarget: null };
 /** @type {(s?: Partial<ModalitySettings>|null) => ModalitySettings} */
 export const normalizeSettings = (s) => ({
   ttsRate: clampRate(s?.ttsRate ?? DEFAULT_RATE),
   autoAdvance: s?.autoAdvance !== false,
   sessionMode: normalizeSessionMode(s?.sessionMode),
   randomize: normalizeRandomize(s?.randomize),
+  wordDifficultyTarget: normalizeWordDifficultyTarget(s?.wordDifficultyTarget),
 });
 /** @param {number|null|undefined} score @returns {number} */
 export function suggestedRateForHearing(score) {
