@@ -641,20 +641,21 @@ function openReadDetail(i) {
   const t = seg.token;
   $("#read-detail-title").textContent = seg.text;
   $("#read-detail-kind").textContent =
-    { verb: "verb", noun: "noun", phrase: "phrase",
-      function: "function word", unknown: "not in deck yet" }[t.kind];
+    { verb: "verb", noun: "noun", adjective: "adjective", phrase: "phrase",
+      function: "function word" }[t.kind];
   const lines = [];
   if (t.article) lines.push(`Article — ${t.article}.`);
   if (t.functionNote) lines.push(t.functionNote + ".");
-  for (const v of t.verbForms)
+  if (t.proper) lines.push("Proper noun.");
+  if (t.verbForm) {
+    const v = t.verbForm;
     lines.push(v.tense === "infinitive"
       ? `Infinitive ${v.infinitive} — to ${v.gloss}.`
       : `${v.infinitive} (to ${v.gloss}) — ${v.tenseLabel}, ${v.personLabel}.`);
-  if (t.possibleVerb)
-    lines.push(`Possible form of ${t.possibleVerb.infinitive} — ` +
-      `${t.possibleVerb.tenseLabel}` +
-      `${t.possibleVerb.personLabel ? ", " + t.possibleVerb.personLabel : ""}` +
-      " (regular endings; check the context).");
+  }
+  if (t.deckVerb)
+    lines.push(`${t.deckVerb.infinitive} — ${t.deckVerb.tenseLabel}` +
+      `${t.deckVerb.personLabel ? ", " + t.deckVerb.personLabel : ""}.`);
   if (t.card) {
     const c = t.card;
     lines.push(`<strong>${esc(c.es)}</strong> — ${esc(c.en)}` +
@@ -669,10 +670,8 @@ function openReadDetail(i) {
         `${esc(chip.countryLabel)} ${esc(chip.form)}`).join(" · "));
   }
   if (t.genderNumber) lines.push(`Gender/number: ${t.genderNumber}.`);
-  if (t.guess) lines.push(`Ending guess: ${t.guess}.`);
-  if (!lines.length)
-    lines.push("No deck match yet — a candidate for a new card. " +
-      "Say it aloud, then check it against the post or a dictionary.");
+  if (t.endingAnalysis) lines.push(t.endingAnalysis + ".");
+  if (!lines.length) lines.push("Say it aloud in the sentence.");
   $("#read-detail-body").innerHTML =
     lines.map((l) => `<p>${l}</p>`).join("");
   $("#read-detail").hidden = false;

@@ -123,9 +123,8 @@ nav{flex-wrap:wrap}
 .read-token:active{transform:none}
 .read-token.token-verb{color:#b91c1c;font-weight:700;text-decoration:underline double;text-underline-offset:4px}
 .read-token.token-noun{color:#1d4ed8;font-weight:600}
-.read-token.token-phrase{color:#15803d;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.read-token.token-phrase,.read-token.token-adjective{color:#15803d;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .read-token.token-function{color:#7e22ce;font-style:italic}
-.read-token.token-unknown{text-decoration:underline dotted;text-underline-offset:4px}
 .read-token.selected{outline:2px solid var(--accent);outline-offset:1px}
 .read-detail{text-align:left;margin:12px 0}
 .read-detail h3{margin:0 0 6px}
@@ -136,5 +135,5 @@ nav{flex-wrap:wrap}
 .ig-vocab span{background:#e7efe9;color:var(--accent);border-radius:999px;padding:2px 10px;font-size:.85rem}
 @media (prefers-color-scheme:dark){
  .read-token.token-verb{color:#fca5a5}.read-token.token-noun{color:#93c5fd}
- .read-token.token-phrase{color:#86efac}.read-token.token-function{color:#d8b4fe}
+ .read-token.token-phrase,.read-token.token-adjective{color:#86efac}.read-token.token-function{color:#d8b4fe}
  .ig-vocab span{background:#243028}}

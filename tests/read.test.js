@@ -41,21 +41,33 @@ test("analyzePassage reproduces input exactly, longest phrase wins", () => {
 test("drill-down: known verb, deck verb form, noun gender, function word", () => {
   const tengo = analyzeToken("tengo");
   assert.equal(tengo.kind, "verb");
-  assert.equal(tengo.verbForms[0].infinitive, "tener");
-  assert.equal(tengo.verbForms[0].person, "yo");
+  assert.equal(tengo.verbForm.infinitive, "tener");
+  assert.equal(tengo.verbForm.person, "yo");
   const llega = analyzeToken("llega");
   assert.equal(llega.kind, "verb");
-  assert.equal(llega.possibleVerb.infinitive, "llegar");
-  assert.match(llega.possibleVerb.personLabel, /él/);
+  assert.equal(llega.deckVerb.infinitive, "llegar");
+  assert.match(llega.deckVerb.personLabel, /él/);
   const cumbre = analyzeToken("cumbre", "la");
   assert.equal(cumbre.kind, "noun");
   assert.equal(cumbre.card.en, "the summit");
   assert.equal(cumbre.genderNumber, "feminine singular");
   assert.equal(analyzeToken("la").article, "feminine singular");
   assert.match(analyzeToken("porque").functionNote, /because/);
-  const unknown = analyzeToken("facturadas");
-  assert.equal(unknown.kind, "unknown");
-  assert.ok(unknown.guess, "ending guess labelled, not certain");
+  // Definite choice, known or not: no possible/guess hedging anywhere.
+  const facturadas = analyzeToken("facturadas");
+  assert.equal(facturadas.kind, "adjective");
+  assert.match(facturadas.endingAnalysis, /Past participle/);
+  assert.equal(facturadas.genderNumber, "feminine plural");
+  const quito = analyzePassage("Llega a Quito mañana.")
+    .find((seg) => seg.text === "Quito").token;
+  assert.equal(quito.kind, "noun");
+  assert.equal(quito.proper, true);
+  assert.equal(analyzeToken("fui").verbForm.infinitive, "ser",
+    "one definite choice when paradigms overlap");
+  const readJs = read("read.js"), appJs = read("app.js");
+  for (const hedge of ["possible form", "Ending guess", "not in deck yet",
+    "(by ending)", "is likely"])
+    assert.ok(!readJs.includes(hedge) && !appJs.includes(hedge), hedge);
   assert.equal(fold("¿Dónde está el niño?"), "donde esta el niño");
 });
 
@@ -71,7 +83,7 @@ test("flashcard category mode: session stays in the chosen category", () => {
     "empty category stays mixed");
 });
 
-test("UI wiring: category picker, Read tab OCR + IG, SW v15 precaches read.js", () => {
+test("UI wiring: category picker, Read tab OCR + IG, SW v16 precaches read.js", () => {
   const html = read("index.html"), app = read("app.js"), sw = read("sw.js");
   for (const id of ["review-category", "btn-new-session", "view-read",
     "ocr-file", "ocr-preview", "ocr-status", "read-text",
@@ -86,6 +98,6 @@ test("UI wiring: category picker, Read tab OCR + IG, SW v15 precaches read.js", 
   assert.match(app, /TextDetector/);
   assert.match(app, /analyzePassage\(text\)/);
   assert.match(app, /renderIgPosts\(\);/);
-  assert.match(sw, /spanish-app-v15/);
+  assert.match(sw, /spanish-app-v16/);
   assert.ok(sw.includes('"read.js"'));
 });

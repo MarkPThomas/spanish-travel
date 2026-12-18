@@ -32,7 +32,7 @@ open in Chrome → ⋮ → *Add to Home screen*. After first load it runs fully 
 | `NATIVE.md` | Optional React Native / Jetpack Compose path: portable pure core, platform adapters (offline speech, notifications), decision matrix, migration triggers |
 | `store.js` | Progress in IndexedDB → localStorage → memory fallback; JSON export/import |
 | `speech.js` | Web Speech TTS (Spanish voice) at adjustable rate — Slow 0.60× / Careful 0.75× / Natural− 0.90× / Native 1.00×, clamped, never above native — + SpeechRecognition (`es-ES`) pronunciation check; graceful fallback where unsupported |
-| `read.js` | Read tab (pure): 36 curated Instagram alpine sample posts (12 each @octavio.s.o / @e_suarezvalladolid / @agusbuscaglia_, linked not copied, permission-first) + passage analyzer turning pasted/OCR'd Spanish into tappable tokens (deck phrase lookup, verb infinitive/tense/person, noun gender, function words, labelled ending guesses). Screenshot OCR uses on-device TextDetector where the browser exposes it, paste fallback otherwise |
+| `read.js` | Read tab (pure): 36 curated Instagram alpine sample posts (12 each @octavio.s.o / @e_suarezvalladolid / @agusbuscaglia_, linked not copied, permission-first) + passage analyzer turning pasted/OCR'd Spanish into tappable tokens (deck phrase lookup, verb infinitive/tense/person, noun gender, function words, definite ending analysis known or not). Screenshot OCR uses on-device TextDetector where the browser exposes it, paste fallback otherwise |
 | `sw.js` / `manifest.webmanifest` | Offline precache + installable PWA |
 
 Features (Make It Stick design — see LESSON-PLAN.md): interleaved sessions

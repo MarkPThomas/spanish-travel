@@ -8,8 +8,8 @@
 //  2. analyzePassage(): turns pasted/OCR'd Spanish into tappable tokens
 //     with a drill-down analysis per token — deck lookup (longest phrase
 //     first), known verb forms from grammar.js paradigms, function words,
-//     and ending-based guesses clearly labelled as guesses. It is a
-//     study aid, not a parser: unknown words stay unknown.
+//     and ending-based analysis. Every word gets one definite choice —
+//     known or not — so Mark can correct it rather than strip hedges.
 import { DECK } from "./deck.js";
 import { VERB_LIST, VERBS, TENSES, TENSE_LABELS, PERSON_LABELS,
   paradigm } from "./grammar.js";
@@ -301,9 +301,8 @@ for (const verb of VERB_LIST) {
       add(form, tense, person);
 }
 
-// Possible conjugated forms of deck infinitives (regular endings only;
-// stem-changing verbs will miss some forms, so these are labelled
-// "possible form of …", never certain). Grammar-paradigm forms above win.
+// Conjugated forms of deck infinitives (regular endings). The reader
+// commits to this choice; grammar-paradigm forms above win.
 const DECK_VERB_FORMS = new Map();
 {
   const persons = ["yo", "tu", "vos", "usted", "nosotros", "ustedes"];
@@ -339,56 +338,66 @@ const DECK_VERB_FORMS = new Map();
   }
 }
 
-// Ending guesses for verbs outside the paradigm set. Labelled as guesses
-// in the UI; never presented as certain.
-const ENDING_GUESSES = [
-  [/ando$/, "gerund (-ando) — “-ing”, from an -ar verb"],
-  [/iendo$/, "gerund (-iendo) — “-ing”, from an -er/-ir verb"],
-  [/ado$/, "past participle (-ado) — from an -ar verb"],
-  [/ido$/, "past participle (-ido) — from an -er/-ir verb"],
-  [/(ar|er|ir)$/, "infinitive — dictionary form of a verb"],
-  [/é$/, "preterite yo form of an -ar verb (hablé = I spoke)"],
-  [/í$/, "preterite yo form of an -er/-ir verb (viví = I lived)"],
-  [/ó$/, "preterite él/ella/usted form of an -ar verb (habló = he/she spoke)"],
-  [/ió$/, "preterite él/ella/usted form of an -er/-ir verb"],
-  [/amos$/, "nosotros form — present -ar (hablamos) or preterite"],
-  [/aban$/, "imperfect ustedes/ellos form of an -ar verb (hablaban)"],
-  [/ía$/, "imperfect yo/él form of an -er/-ir verb (vivía)"],
-  [/o$/, "present yo form is likely (hablo = I speak)"],
-  [/as$/, "present tú form of an -ar verb is likely (hablas)"],
-  [/es$/, "present tú form of an -er/-ir verb is likely (comes/vives)"],
-  [/a$/, "present él/ella/usted form of an -ar verb is likely (habla)"],
-  [/e$/, "present él/ella/usted form of an -er/-ir verb is likely (come/vive)"],
-  [/an$/, "present ustedes/ellos form of an -ar verb is likely (hablan)"],
-  [/en$/, "present ustedes/ellos form of an -er/-ir verb is likely (comen)"],
+// Ending analysis for words outside the deck/paradigm sets. One definite
+// choice per word, known or not: [pattern, analysis, kind].
+const ENDING_ANALYSES = [
+  [/ando$/, "Gerund (-ando) — “-ing”, from an -ar verb", "verb"],
+  [/iendo$/, "Gerund (-iendo) — “-ing”, from an -er/-ir verb", "verb"],
+  [/(ada|adas|ado|ados)$/, "Past participle — from an -ar verb", "adjective"],
+  [/(ida|idas|ido|idos)$/, "Past participle — from an -er/-ir verb", "adjective"],
+  [/(ar|er|ir)$/, "Infinitive — dictionary form of a verb", "verb"],
+  [/é$/, "Preterite yo form of an -ar verb (hablé = I spoke)", "verb"],
+  [/í$/, "Preterite yo form of an -er/-ir verb (viví = I lived)", "verb"],
+  [/ó$/, "Preterite él/ella/usted form of an -ar verb (habló = he/she spoke)", "verb"],
+  [/ió$/, "Preterite él/ella/usted form of an -er/-ir verb", "verb"],
+  [/amos$/, "Nosotros form, present -ar (hablamos = we speak)", "verb"],
+  [/aban$/, "Imperfect ustedes/ellos form of an -ar verb (hablaban)", "verb"],
+  [/ía$/, "Imperfect yo/él form of an -er/-ir verb (vivía)", "verb"],
+  [/o$/, "Present yo form (hablo = I speak)", "verb"],
+  [/as$/, "Present tú form of an -ar verb (hablas = you speak)", "verb"],
+  [/es$/, "Present tú form of an -er/-ir verb (comes/vives)", "verb"],
+  [/a$/, "Present él/ella/usted form of an -ar verb (habla = he/she speaks)", "verb"],
+  [/e$/, "Present él/ella/usted form of an -er/-ir verb (come/vive)", "verb"],
+  [/an$/, "Present ustedes/ellos form of an -ar verb (hablan)", "verb"],
+  [/en$/, "Present ustedes/ellos form of an -er/-ir verb (comen)", "verb"],
+  [/(ción|sión|dad|tad|tud)$/, "Feminine noun", "noun"],
+  [/s$/, "Plural noun", "noun"],
+  [/.$/, "Noun", "noun"],
 ];
 
 function genderNumber(word, prevWord) {
   const article = prevWord && ARTICLES[fold(prevWord)];
   if (article) return article;
-  if (/as$/.test(word)) return "feminine plural (by ending)";
-  if (/os$/.test(word)) return "masculine plural (by ending)";
-  if (/a$/.test(word)) return "feminine singular (by ending)";
-  if (/o$/.test(word)) return "masculine singular (by ending)";
+  if (/as$/.test(word)) return "feminine plural";
+  if (/os$/.test(word)) return "masculine plural";
+  if (/a$/.test(word)) return "feminine singular";
+  if (/o$/.test(word)) return "masculine singular";
   if (/ción$|sión$|dad$|tad$|tud$/.test(word))
-    return "feminine singular (by ending)";
-  if (/s$/.test(word)) return "plural (by ending)";
+    return "feminine singular";
+  if (/s$/.test(word)) return "plural";
   return null;
 }
 
-/** Analyze one token (word or matched phrase) in context.
- *  @param {string} surface @param {string} [prevWord] */
-export function analyzeToken(surface, prevWord = "") {
+/** Analyze one token (word or matched phrase) in context. Always one
+ *  definite choice, known or not.
+ *  @param {string} surface @param {string} [prevWord]
+ *  @param {{proper?: boolean}} [opts] */
+export function analyzeToken(surface, prevWord = "", opts = {}) {
   const key = fold(surface);
   const card = DECK_INDEX.get(key) || null;
   const verbForms = VERB_FORMS.get(key) || [];
-  const possibleVerb = !verbForms.length && !key.includes(" ")
+  const deckVerb = !verbForms.length && !key.includes(" ")
     ? DECK_VERB_FORMS.get(key) || null : null;
   const article = ARTICLES[key] || null;
   const fn = FUNCTION_WORDS[surface.toLowerCase()] ||
     FUNCTION_WORDS[key] || null;
-  let kind = "unknown";
-  if (verbForms.length || possibleVerb) kind = "verb";
+  const ending = !verbForms.length && !deckVerb && !card && !article &&
+      !fn && !opts.proper
+    ? ENDING_ANALYSES.find(([re]) => re.test(surface.toLowerCase()))
+    : null;
+  let kind;
+  if (opts.proper) kind = "noun";
+  else if (verbForms.length || deckVerb) kind = "verb";
   else if (article || fn) kind = "function";
   else if (card) {
     // Deck verbs are stored as infinitives; article-led cards are nouns.
@@ -396,18 +405,17 @@ export function analyzeToken(surface, prevWord = "") {
       !/^(el|la|los|las)\s/.test(fold(card.es)) ? "verb" : "noun";
     if (/^(hace|está|hay)\s/.test(fold(card.es))) kind = "phrase";
     if (key.includes(" ")) kind = kind === "verb" ? "verb" : "phrase";
-  } else if (/(ar|er|ir|ando|iendo|ado|ido)$/.test(key)) kind = "verb";
-  const guess = !verbForms.length && !possibleVerb && !card && !article && !fn
-    ? ENDING_GUESSES.find(([re]) => re.test(surface.toLowerCase()))?.[1] || null
-    : null;
+  } else kind = ending[2];
   return {
-    surface, kind, card: card || possibleVerb?.card || null,
-    verbForms, possibleVerb, article,
-    functionNote: fn,
-    genderNumber: (kind === "noun" || kind === "phrase") &&
+    surface, kind, card: card || deckVerb?.card || null,
+    // One definite verb choice even when paradigms overlap (fui: ser).
+    verbForm: verbForms[0] || null, deckVerb, article,
+    functionNote: fn, proper: Boolean(opts.proper),
+    genderNumber: (kind === "noun" || kind === "phrase" ||
+        kind === "adjective") && !opts.proper &&
         (!card || /^(el|la|los|las|un|una|unos|unas)\s/.test(fold(card.es)))
       ? genderNumber(key.split(" ").at(-1), prevWord) : null,
-    guess,
+    endingAnalysis: ending ? ending[1] : null,
   };
 }
 
@@ -437,7 +445,11 @@ export function analyzePassage(text) {
     if (first.start > cursor)
       segments.push({ text: src.slice(cursor, first.start) });
     const surface = src.slice(first.start, last.end);
-    segments.push({ text: surface, token: analyzeToken(surface, prevWord) });
+    const before = src.slice(cursor, first.start);
+    const proper = span === 1 && /^\p{Lu}/u.test(surface) &&
+      prevWord !== "" && !/[.!?…\n]/.test(before);
+    segments.push({ text: surface,
+      token: analyzeToken(surface, prevWord, { proper }) });
     prevWord = last.text;
     cursor = last.end;
     i += span;
