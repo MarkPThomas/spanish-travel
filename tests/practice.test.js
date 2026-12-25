@@ -19,9 +19,9 @@ test("categories orthogonal: counting/food pools mix types",()=>{
   assert.ok(mtn.filter(x=>x.type==="phrase").length>=15);
   for(const x of food.slice(0,20)){const o=choicesFor(x,food,()=>0.3);
     assert.equal(o.length,5);assert.ok(o.includes(x.en));}});
-test("UI wiring practice rows both tabs, SW v63",()=>{
+test("UI wiring practice rows both tabs, SW v65",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   assert.equal((html.match(/data-practice=/g)||[]).length,6);
-  assert.match(html,/mixed types/); assert.match(sw,/spanish-app-v63/);
+  assert.match(html,/mixed types/); assert.match(sw,/spanish-app-v65/);
   assert.match(sw,/"practice\.js"/);});

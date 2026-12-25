@@ -1,0 +1,138 @@
+// @ts-check
+// Category graph: basic/general -> niche/advanced, prerequisites
+// (hard = locked until met, soft = suggested first), completion dates,
+// stale re-testing on a non-linear fadeout, refresher plans from weak
+// retest parts. Pure module; state lives in game.graph.
+import { ensureGame, makeCustomPlan } from "./gamify.js";
+
+export const RETEST_INTERVALS_DAYS = [7, 30, 90, 180, 365];
+export const RETEST_LABELS = ["weekly", "monthly", "quarterly", "half-yearly", "annually"];
+export const NODE_COMPLETE = { minAttempts: 10, minAccuracy: 0.8 };
+const DAY = 86400000;
+
+// level: 0 foundations, 1 everyday, 2 situational, 3 niche/advanced.
+// requires: hard prerequisites; suggests: soft (recommended first).
+const n = (id, label, level, categories, requires = [], suggests = []) =>
+  ({ id, label, level, categories, requires, suggests });
+export const GRAPH_NODES = [
+  n("counting", "Counting & numbers", 0, ["counting", "units"]),
+  n("dates-time", "Days, dates & time", 0, ["dates"], ["counting"]),
+  n("colors-shapes", "Colors, shapes & size", 0, ["colors", "geometry"]),
+  n("directions", "Directions & position", 0, ["directions"], [], ["counting"]),
+  n("feelings", "Feelings & body basics", 0, ["feelings", "body"]),
+  n("travel", "Travel essentials", 1, ["travel", "transport"], ["counting"], ["directions"]),
+  n("food", "Food & eating", 1, ["food"], ["counting"]),
+  n("drinks", "Drinks", 1, ["drinks"], [], ["food"]),
+  n("lodging", "Lodging", 1, ["lodging"], ["travel"]),
+  n("weather", "Weather", 1, ["weather", "dates"], [], ["dates-time"]),
+  n("shopping", "Shopping & transactions", 1, ["shopping"], ["counting"], ["travel"]),
+  n("seafood", "Seafood & coastal food", 2, ["seafood"], ["food"]),
+  n("urban", "Urban life (clubs, restaurants, bathroom, library, museums)", 2,
+    ["architecture", "manmade", "food", "travel"], ["travel", "shopping"], ["directions"]),
+  n("tourism", "Tourism", 2, ["travel", "architecture", "food", "shopping"],
+    ["travel", "shopping", "urban", "food"], ["dates-time", "weather"]),
+  n("medical", "Medical & health", 2, ["medical", "body", "bones"], ["feelings"]),
+  n("nature", "Nature, flora & fauna", 2, ["nature", "flora", "fauna", "animals"], [], ["weather"]),
+  n("vehicles", "Vehicles & driving", 2, ["vehicles", "transport"], ["travel"]),
+  n("sports", "Sports", 2, ["sports"], [], ["feelings"]),
+  n("rock-climbing", "Rock climbing", 2, ["mountaineering", "sports"], []),
+  n("mountain", "Mountain basics", 2, ["mountain", "nature"], ["weather"], ["travel"]),
+  n("alpinism", "Alpinism / mountaineering", 3,
+    ["mountaineering", "mountain", "altitude", "lodging"],
+    ["travel", "weather", "mountain"], ["medical", "rock-climbing"]),
+  n("altitude-medicine", "Altitude & expedition medicine", 3,
+    ["altitude", "medical"], ["alpinism", "medical"]),
+  n("register", "Slang, idioms & register", 3, ["slang", "idioms", "cussing"],
+    ["urban"], ["tourism"]),
+];
+export const nodeById = (id) => GRAPH_NODES.find((x) => x.id === id) || null;
+
+/** Node mastery from category proficiency evidence in game.categories. */
+export function nodeMastery(game, node) {
+  const g = ensureGame(game); let attempts = 0, scoreSum = 0;
+  for (const c of node.categories) { const e = g.categories[c];
+    if (e) { attempts += e.attempts; scoreSum += e.scoreSum; } }
+  const accuracy = attempts ? scoreSum / attempts : 0;
+  return { attempts, accuracy: Math.round(accuracy * 100),
+    complete: attempts >= NODE_COMPLETE.minAttempts && accuracy >= NODE_COMPLETE.minAccuracy };
+}
+export function ensureGraph(game) {
+  const g = ensureGame(game);
+  g.graph = { completedAt: {}, retests: {}, ...(g.graph || {}) };
+  g.graph.completedAt = g.graph.completedAt || {};
+  g.graph.retests = g.graph.retests || {};
+  return g;
+}
+/** Stamp completion dates for newly-complete nodes; schedule first retest. */
+export function updateGraph(game, now = Date.now()) {
+  const g = ensureGraph(structuredClone(game)); const newly = [];
+  for (const node of GRAPH_NODES) {
+    if (!g.graph.completedAt[node.id] && nodeMastery(g, node).complete) {
+      g.graph.completedAt[node.id] = now; newly.push(node.id);
+      g.graph.retests[node.id] = { stage: 0, lastAt: now, lastScore: null,
+        dueAt: now + RETEST_INTERVALS_DAYS[0] * DAY };
+    }
+  }
+  return { game: g, newly };
+}
+export function nodeStatus(game, node, now = Date.now()) {
+  const g = ensureGraph(game); const m = nodeMastery(g, node);
+  const met = (id) => !!g.graph.completedAt[id] ||
+    (nodeById(id) && nodeMastery(g, nodeById(id)).complete);
+  const hardMissing = node.requires.filter((id) => !met(id));
+  const softMissing = node.suggests.filter((id) => !met(id));
+  const completedAt = g.graph.completedAt[node.id] || null;
+  const retest = g.graph.retests[node.id] || null;
+  return { ...m, completedAt,
+    state: completedAt ? "complete" : hardMissing.length ? "locked"
+      : softMissing.length ? "suggested" : "unlocked",
+    hardMissing, softMissing, retest,
+    retestDue: !!(retest && retest.dueAt <= now) };
+}
+export const graphStatus = (game, now = Date.now()) =>
+  GRAPH_NODES.map((node) => ({ node, ...nodeStatus(game, node, now) }));
+export const dueRetests = (game, now = Date.now()) =>
+  graphStatus(game, now).filter((r) => r.retestDue);
+
+/** Topological prerequisite chain for a goal (wide->deep plan order). */
+export function planChain(goalId, includeSoft = true) {
+  const seen = new Set(), order = [];
+  const visit = (id) => { if (seen.has(id)) return; seen.add(id);
+    const node = nodeById(id); if (!node) return;
+    for (const r of node.requires) visit(r);
+    if (includeSoft) for (const s of node.suggests) visit(s);
+    order.push(node); };
+  visit(goalId); return order;
+}
+/** Organic lesson plan for a goal node, prerequisites first. */
+export function planForGoal(goalId, skill = "reading", now = Date.now()) {
+  const chain = planChain(goalId); const goal = nodeById(goalId);
+  const plan = makeCustomPlan(`${goal ? goal.label : goalId} path`,
+    chain.flatMap((x) => x.categories), skill, now);
+  plan.units = chain.map((x) => ({ title: x.label, skill,
+    categories: x.categories, gateItems: 8, nodeId: x.id }));
+  return plan;
+}
+/** Grade a retest: pass advances fadeout stage; fail -> refresher plan
+ *  from the node's weakest categories + back to weekly. */
+export function recordRetest(game, nodeId, score, total, now = Date.now()) {
+  let g = ensureGraph(structuredClone(game));
+  const node = nodeById(nodeId); const pct = total ? score / total : 0;
+  const passed = pct >= 0.8;
+  const prev = g.graph.retests[nodeId] || { stage: 0 };
+  const stage = passed ? Math.min(RETEST_INTERVALS_DAYS.length - 1, prev.stage + 1) : 0;
+  g.graph.retests[nodeId] = { stage, lastAt: now,
+    lastScore: Math.round(pct * 100),
+    dueAt: now + RETEST_INTERVALS_DAYS[stage] * DAY };
+  let refresher = null;
+  if (!passed && node) {
+    const weak = [...node.categories].sort((a, b) => {
+      const acc = (c) => g.categories[c]?.attempts
+        ? g.categories[c].scoreSum / g.categories[c].attempts : 0;
+      return acc(a) - acc(b); });
+    refresher = makeCustomPlan(`Refresher: ${node.label}`, weak, "reading", now);
+    g.customPlans = [...(g.customPlans || []), refresher];
+  }
+  return { game: g, passed, pct: Math.round(pct * 100), stage,
+    nextLabel: RETEST_LABELS[stage], refresher };
+}

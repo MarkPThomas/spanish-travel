@@ -389,3 +389,28 @@ passage sentences — same orthogonal-tag rule as categories.
   notifications require the native shell's OS scheduler
   (expo-notifications) reading the same `notify` settings — not
   claimed in PWA UI copy.
+
+## Category graph, prerequisites & re-testing (Mark, Dec 25 — built v65, `graph.js`)
+
+Categories form a **graph, basic/general → niche/advanced** (levels
+0 foundations, 1 everyday, 2 situational, 3 niche). Each node maps to
+deck categories and declares **hard prerequisites** (locked until met)
+and **soft suggestions** (recommended first). Examples: alpinism
+requires travel + weather + mountain basics; rock climbing has no
+prereqs; tourism requires travel, shopping (itself requiring
+counting), urban (clubs/restaurants/bathroom/library/museums), food.
+A node completes at ≥10 category attempts averaging ≥80% (gate/test
+quizzes feed the same evidence); **completion date is stamped**
+(`game.graph.completedAt`).
+
+Plans grow organically from the graph: **Build plan** on any node
+topologically sorts its prerequisite chain (wide or deep, general or
+targeted) into a lesson plan with gates. Achievement = node states
+🔒/💡/▶️/✅ by level.
+
+**Recycling / stale re-testing**: completed nodes come due on a
+non-linear fadeout — **weekly → monthly → quarterly → half-yearly →
+annually** (`RETEST_INTERVALS_DAYS`). Passing a re-test (≥80%)
+advances the stage; failing generates a **refresher plan** from the
+node's weakest categories and resets to weekly. Due re-tests surface
+at the top of the graph in Profile.

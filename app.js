@@ -49,6 +49,8 @@ import { CLOSED_SETS, CLOSED_ITEMS, closedSet, completionText } from "./closed.j
 import { emptyGame, ensureGame, recordStudy, skillsForMode, skillProficiency,
   categoryStatus, PLANS, allPlans, makeCustomPlan, planProgress, recordGate,
   dailyItems, recordDaily, notificationDue, dayKey, AWARDS } from "./gamify.js";
+import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
+  recordRetest, RETEST_LABELS } from "./graph.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -2190,6 +2192,25 @@ function renderGame(){
     <div class="domain"><span>${r.category}</span><span class="bar"><i style="width:${r.accuracy}%"></i></span>
     <span>${r.accuracy}% · ${r.attempts} attempts</span></div>`).join("")
     :`<p class="muted">No category data yet — drills feed this.</p>`;
+  { const up=updateGraph(game); if(up.newly.length){ game=up.game; saveGame();
+      for(const id of up.newly) toast(`✅ Category complete: ${id}`); }
+    const due=dueRetests(game);
+    $("#due-retests").innerHTML=due.length?`<p><strong>⏰ Re-tests due:</strong> ${due.map(r=>r.node.label).join(", ")}</p>`:"";
+    const icon={locked:"🔒",suggested:"💡",unlocked:"▶️",complete:"✅"};
+    $("#category-graph").innerHTML=[0,1,2,3].map(lv=>`<h3>Level ${lv}</h3>`+
+      graphStatus(game).filter(r=>r.node.level===lv).map(r=>`<div class="row"><span>${icon[r.state]} ${r.node.label}
+        · ${r.accuracy}% · ${r.attempts} attempts${r.completedAt?` · completed ${new Date(r.completedAt).toLocaleDateString()}`:""}
+        ${r.hardMissing.length?` · needs: ${r.hardMissing.join(", ")}`:""}${r.softMissing.length?` · suggested: ${r.softMissing.join(", ")}`:""}
+        ${r.retest?` · re-test ${RETEST_LABELS[r.retest.stage]}${r.retestDue?" — DUE":` due ${new Date(r.retest.dueAt).toLocaleDateString()}`}`:""}</span>
+        <button data-node-test="${r.node.id}" ${r.state==="locked"?"disabled":""}>${r.retestDue?"Re-test":"Test"}</button>
+        <button data-node-plan="${r.node.id}">Build plan</button></div>`).join("")).join("");
+    document.querySelectorAll("[data-node-test]").forEach(b=>b.addEventListener("click",()=>{
+      const node=GRAPH_NODES.find(x=>x.id===b.dataset.nodeTest);
+      startQuiz({kind:"node",node}); }));
+    document.querySelectorAll("[data-node-plan]").forEach(b=>b.addEventListener("click",()=>{
+      const plan=planForGoal(b.dataset.nodePlan);
+      game.customPlans=[...(game.customPlans||[]),plan]; saveGame(); renderGame();
+      toast(`Plan created: ${plan.title} (${plan.units.length} units, prerequisites first)`); })); }
   $("#lesson-plans").innerHTML=allPlans(game).map(plan=>{
     const pr=planProgress(game,plan);
     return `<div class="lesson"><strong>${plan.title}</strong>${plan.custom?" (custom)":""}
@@ -2220,15 +2241,16 @@ function quizPool(categories){
 function startQuiz(ctx){
   const unit=ctx.kind==="gate"?ctx.plan.units[ctx.unitIndex]:null;
   const skill=unit?unit.skill:"reading";
-  const pool=quizPool(unit?unit.categories:null);
+  const pool=quizPool(unit?unit.categories:ctx.kind==="node"?ctx.node.categories:null);
   const items=ctx.kind==="daily"?dailyItems(pool,dayKey(),10)
+    :ctx.kind==="node"?dailyItems(pool,`${ctx.node.id}-${Date.now()}`,10)
     :dailyItems(pool,`${ctx.plan.id}-${ctx.unitIndex}-${Date.now()}`,unit.gateItems||8);
   quiz={...ctx,skill,items,idx:0,score:0,selected:null,answered:false,spoken:""};
   $("#quiz").hidden=false; $("#quiz").scrollIntoView({block:"start"}); renderQuizItem();
 }
 function renderQuizItem(){
   const item=quiz.items[quiz.idx]; quiz.answered=false; quiz.selected=null; quiz.spoken="";
-  setText("#quiz-progress",`${quiz.kind==="daily"?"Daily challenge":`${quiz.plan.title} gate`} · ${quiz.idx+1}/${quiz.items.length} · ${quiz.skill}`);
+  setText("#quiz-progress",`${quiz.kind==="daily"?"Daily challenge":quiz.kind==="node"?`${quiz.node.label} test`:`${quiz.plan.title} gate`} · ${quiz.idx+1}/${quiz.items.length} · ${quiz.skill}`);
   const skill=quiz.skill;
   setText("#quiz-instruction", skill==="listening"?"Listen, then choose the meaning."
     :skill==="writing"?"Write it in Spanish.":skill==="speaking"?"Say it in Spanish."
@@ -2276,6 +2298,10 @@ $("#btn-quiz-next")?.addEventListener("click",()=>{
   if(quiz.kind==="daily"){ const r=recordDaily(game,score,total); game=r.game; saveGame();
     toast(r.already?"Daily already done — no bonus.":`📅 Daily done +${r.bonus} pts`);
     for(const a of r.newAwards) toast(`Award: ${a.label}`); }
+  else if(quiz.kind==="node"){ const r=recordRetest(game,quiz.node.id,score,total); game=r.game;
+    const up=updateGraph(game); game=up.game; saveGame();
+    toast(r.passed?`✅ ${quiz.node.label} ${r.pct}% — next re-test ${r.nextLabel}.`
+      :`↩️ ${quiz.node.label} ${r.pct}% — refresher plan created from weakest parts.`); }
   else { const r=recordGate(game,quiz.plan,quiz.unitIndex,score,total); game=r.game; saveGame();
     toast(`${r.message}${r.bonus?` +${r.bonus} pts`:""}`);
     for(const a of r.newAwards) toast(`Award: ${a.label}`); }
