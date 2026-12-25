@@ -1,7 +1,7 @@
 // Phrases — short common phrases drilled as mini-dialogues (ARCHITECTURE.md §A).
 // Tuple: [category, situationEn, es, en, replyEs, replyEn, difficulty 1-4].
 // Ecuador usted forms where relevant. Pure module, no DOM/storage.
-export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado"];
+export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water"];
 const RAW = [
   ["travel", "Ask someone to repeat slowly", "¿Puede repetirlo más despacio, por favor?", "Can you repeat that more slowly, please?", "Claro, con gusto.", "Of course, gladly.", 1],
   ["travel", "Ask where the bus to Quito leaves", "¿De dónde sale el bus a Quito?", "Where does the bus to Quito leave from?", "Sale de la terminal, andén tres.", "It leaves from the terminal, platform three.", 2],
@@ -98,12 +98,72 @@ const RAW = [
   ["asado", "Ask for chimichurri", "¿Me trae chimichurri, por favor?", "Can you bring me chimichurri, please?", "Claro, aquí tiene.", "Sure, here you are.", 1],
   ["asado", "Ask if it is charcoal grilled", "¿Es a la parrilla con carbón?", "Is it grilled over charcoal?", "Sí, todo a las brasas.", "Yes, everything over embers.", 2],
   ["asado", "Compliment the grill cook", "Felicitaciones al parrillero.", "Compliments to the grill cook.", "¡Gracias! ¿Un poco más?", "Thanks! A little more?", 2],
+  ["geography", "Ask if river is deep", "¿El río es profundo aquí?", "Is the river deep here?", "Sí, no cruce a pie.", "Yes, don't cross on foot.", 2],
+  ["geography", "Ask where coast is", "¿La costa queda lejos?", "Is the coast far?", "A una hora en bus.", "An hour by bus.", 1],
+  ["geography", "Say valley is beautiful", "El valle es hermoso.", "The valley is beautiful.", "Y el lago también.", "And the lake too.", 1],
+  ["geography", "Ask about desert", "¿El desierto es muy seco?", "Is the desert very dry?", "Sí, lleve mucha agua.", "Yes, bring lots of water.", 2],
+  ["geography", "Ask peak name", "¿Cómo se llama ese pico?", "What is that peak called?", "Es el Cayambe.", "It's Cayambe.", 1],
+  ["sports", "Ask who won", "¿Quién ganó el partido?", "Who won the match?", "Ganó el equipo local.", "The home team won.", 1],
+  ["sports", "Say you run", "Corro por las mañanas.", "I run in the mornings.", "¿Cuántos kilómetros?", "How many kilometers?", 1],
+  ["sports", "Ask to play", "¿Puedo jugar con ustedes?", "Can I play with you?", "Claro, falta uno.", "Sure, we're one short.", 2],
+  ["sports", "Ask score", "¿Cómo va el marcador?", "What's the score?", "Dos a uno.", "Two to one.", 2],
+  ["sports", "Say knee hurts after run", "Me duele la rodilla después de correr.", "My knee hurts after running.", "Descanse y ponga hielo.", "Rest and put ice on it.", 2],
+  ["entertainment", "Ask movie time", "¿A qué hora empieza la película?", "What time does the movie start?", "A las ocho.", "At eight.", 1],
+  ["entertainment", "Ask subtitles", "¿Tiene subtítulos en inglés?", "Does it have English subtitles?", "Sí, subtítulos en inglés.", "Yes, English subtitles.", 2],
+  ["entertainment", "Ask live music", "¿Hay música en vivo hoy?", "Is there live music today?", "Sí, desde las nueve.", "Yes, from nine.", 1],
+  ["entertainment", "Recommend series", "¿Qué serie me recomienda?", "What series do you recommend?", "Una serie chilena muy buena.", "A very good Chilean series.", 2],
+  ["entertainment", "Say concert great", "El concierto estuvo genial.", "The concert was great.", "¡Me alegro!", "I'm glad!", 1],
+  ["dancing", "Ask to dance", "¿Quiere bailar conmigo?", "Would you like to dance with me?", "Claro, con gusto.", "Sure, gladly.", 1],
+  ["dancing", "Say beginner", "Soy principiante, ¿me enseña?", "I'm a beginner, will you teach me?", "Siga el ritmo, así.", "Follow the rhythm, like this.", 2],
+  ["dancing", "Ask dance type", "¿Qué baile es este?", "What dance is this?", "Es cueca.", "It's cueca.", 1],
+  ["dancing", "Say step hard", "Ese paso es difícil.", "That step is hard.", "Practiquemos despacio.", "Let's practice slowly.", 2],
+  ["dancing", "Thank partner", "Gracias por el baile.", "Thanks for the dance.", "Fue un placer.", "It was a pleasure.", 1],
+  ["anatomy", "Say muscle sore", "Tengo el músculo dolorido.", "My muscle is sore.", "Estire suave.", "Stretch gently.", 2],
+  ["anatomy", "Ask flex knee", "¿Puedo flexionar la rodilla?", "Can I bend my knee?", "Despacio, sin dolor.", "Slowly, without pain.", 2],
+  ["anatomy", "Say ankle swollen", "El tobillo está hinchado.", "My ankle is swollen.", "Ponga hielo y eleve el pie.", "Ice it and elevate your foot.", 2],
+  ["anatomy", "Say back stiff", "Tengo la espalda rígida.", "My back is stiff.", "Camine un poco.", "Walk a little.", 1],
+  ["anatomy", "Ask heart rate", "¿Mi corazón late muy rápido?", "Is my heart beating very fast?", "Es normal a esta altura.", "It's normal at this altitude.", 3],
+  ["stem", "Say engineer", "Soy ingeniero de software.", "I'm a software engineer.", "¡Qué interesante!", "How interesting!", 2],
+  ["stem", "Ask data", "¿Tiene los datos?", "Do you have the data?", "Sí, en la computadora.", "Yes, on the computer.", 1],
+  ["stem", "Say calculate", "Voy a calcular la distancia.", "I'll calculate the distance.", "Use el mapa.", "Use the map.", 2],
+  ["stem", "Ask graph", "¿Qué muestra la gráfica?", "What does the graph show?", "La altura por día.", "Altitude by day.", 2],
+  ["stem", "Say experiment", "El experimento funcionó.", "The experiment worked.", "Excelente.", "Excellent.", 1],
+  ["fruits", "Ask ripe fruit", "¿La fruta está madura?", "Is the fruit ripe?", "Sí, lista para comer.", "Yes, ready to eat.", 1],
+  ["fruits", "Ask juice fruit", "¿Qué frutas tienen para jugo?", "What fruits do you have for juice?", "Mora, mango y maracuyá.", "Blackberry, mango and passion fruit.", 2],
+  ["fruits", "Order mango", "Un mango maduro, por favor.", "A ripe mango, please.", "Aquí tiene.", "Here you are.", 1],
+  ["fruits", "Ask season", "¿Es fruta de temporada?", "Is it in-season fruit?", "Sí, de la zona.", "Yes, from the area.", 2],
+  ["fruits", "Say sour", "Está un poco ácido.", "It's a bit sour.", "Con azúcar queda bien.", "With sugar it's fine.", 1],
+  ["vegetables", "Ask fresh veg", "¿La verdura es fresca?", "Is the vegetable fresh?", "Llegó hoy del mercado.", "It arrived today from the market.", 2],
+  ["vegetables", "Say no tomato beans", "Sin tomate y sin fréjol, por favor.", "No tomato and no beans, please.", "Entendido.", "Understood.", 2],
+  ["vegetables", "Ask potatoes", "¿Las papas son de aquí?", "Are the potatoes from here?", "Sí, de la sierra.", "Yes, from the highlands.", 1],
+  ["vegetables", "Order salad", "Una ensalada de verduras, por favor.", "A vegetable salad, please.", "¿Con palta?", "With avocado?", 1],
+  ["vegetables", "Ask organic", "¿Es orgánico?", "Is it organic?", "Sí, de la huerta.", "Yes, from the garden.", 1],
+  ["measurements", "Ask distance km", "¿Cuántos kilómetros faltan?", "How many kilometers are left?", "Faltan cinco kilómetros.", "Five kilometers left.", 1],
+  ["measurements", "Ask weight", "¿Cuánto pesa la mochila?", "How much does the backpack weigh?", "Unos quince kilos.", "About fifteen kilos.", 1],
+  ["measurements", "Convert feet", "Seis mil metros, ¿cuántos pies son?", "Six thousand meters, how many feet is that?", "Casi veinte mil pies.", "Almost twenty thousand feet.", 3],
+  ["measurements", "Ask temperature", "¿Qué temperatura hace?", "What's the temperature?", "Diez grados Celsius.", "Ten degrees Celsius.", 1],
+  ["measurements", "Ask wind speed", "¿A qué velocidad va el viento?", "How fast is the wind?", "Cuarenta kilómetros por hora.", "Forty kilometers per hour.", 2],
+  ["currency", "Ask exchange rate", "¿Cuál es el tipo de cambio?", "What's the exchange rate?", "Mil pesos por dólar.", "A thousand pesos per dollar.", 2],
+  ["currency", "Change dollars", "Quiero cambiar cien dólares.", "I want to exchange a hundred dollars.", "¿En billetes pequeños?", "In small bills?", 2],
+  ["currency", "Ask small bills", "¿Tiene billetes pequeños?", "Do you have small bills?", "Sí, de cinco y diez.", "Yes, fives and tens.", 1],
+  ["currency", "Ask card", "¿Aceptan tarjeta o solo efectivo?", "Do you accept card or only cash?", "Solo efectivo.", "Cash only.", 1],
+  ["currency", "Ask change", "¿Tiene cambio de veinte dólares?", "Do you have change for twenty dollars?", "Sí, aquí tiene.", "Yes, here you are.", 1],
+  ["transportation", "Ask subway", "¿Dónde está el metro?", "Where is the subway?", "A dos cuadras.", "Two blocks away.", 1],
+  ["transportation", "Ask train", "¿A qué hora sale el tren?", "What time does the train leave?", "A las siete.", "At seven.", 1],
+  ["transportation", "Rent bicycle", "Quiero alquilar una bicicleta.", "I want to rent a bicycle.", "¿Por cuántas horas?", "For how many hours?", 1],
+  ["transportation", "Ask boat", "¿El barco sale hoy?", "Does the boat leave today?", "Si el clima mejora, sí.", "If weather improves, yes.", 2],
+  ["transportation", "Ask tuktuk", "¿El mototaxi llega al mercado?", "Does the tuktuk go to the market?", "Sí, por dos dólares.", "Yes, for two dollars.", 2],
+  ["water", "Ask beach safe", "¿La playa es segura para nadar?", "Is the beach safe for swimming?", "Sí, pero cuidado con la corriente.", "Yes, but watch the current.", 2],
+  ["water", "Ask tide", "¿A qué hora es la marea baja?", "What time is low tide?", "A las tres de la tarde.", "At three in the afternoon.", 2],
+  ["water", "Say waves big", "Las olas están grandes hoy.", "The waves are big today.", "Mejor no nadar.", "Better not swim.", 1],
+  ["water", "Ask harbor", "¿Dónde queda el puerto?", "Where is the harbor?", "Al final del bulevar.", "At the end of the boulevard.", 1],
+  ["water", "Ask rapids", "¿Los rápidos son peligrosos?", "Are the rapids dangerous?", "Con guía, no.", "With a guide, no.", 2],
 ];
 
 // Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map
 // onto deck themes so a category session mixes vocab+phrases+closed.
 export const PHRASE_CATEGORY_TAGS={travel:["travel"],refugio:["lodging","mountaineering"],
-  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"],cocktails:["cocktails","drinks"],ceviche:["ceviche","seafood","food"],asado:["asado","food"]};
+  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"],cocktails:["cocktails","drinks"],ceviche:["ceviche","seafood","food"],asado:["asado","food"],geography:["geography", "nature"],sports:["sports"],entertainment:["entertainment"],dancing:["dancing", "entertainment", "sports"],anatomy:["anatomy", "body"],stem:["stem"],fruits:["fruits", "food"],vegetables:["vegetables", "food"],measurements:["measurements", "units", "counting"],currency:["currency", "shopping", "counting"]};
 export const PHRASES = RAW.map(([category,situation,es,en,replyEs,replyEn,difficulty],i)=>({
   id:`phrase-${category}-${i+1}`, category, categories:PHRASE_CATEGORY_TAGS[category],
   type:"phrase", situation, es, en, replyEs, replyEn, difficulty }));

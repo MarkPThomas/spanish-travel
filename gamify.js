@@ -116,7 +116,9 @@ export const PLANS = [
     unit("Counting, days & time", "reading", ["counting", "dates"]),
     unit("Travel essentials", "reading", ["travel", "transport"]),
     unit("Food, drinks & seafood", "writing", ["food", "drinks", "seafood", "cocktails", "ceviche", "asado"]),
-    unit("Shopping & transactions", "speaking", ["shopping", "counting"]),
+    unit("Shopping, currency & measurements", "speaking", ["shopping", "currency", "measurements", "counting"]),
+    unit("Fruits, vegetables & geography", "reading", ["fruits", "vegetables", "geography"]),
+    unit("Anatomy, sports, dance & entertainment", "listening", ["anatomy", "sports", "dancing", "entertainment"]),
     unit("Directions & weather", "listening", ["directions", "weather"]),
     unit("Say it out loud", "speaking", ["travel", "food", "feelings"])] },
   { id: "ecuador-climbing", title: "Ecuador climbing trip", custom: false, units: [
