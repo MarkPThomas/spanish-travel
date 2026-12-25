@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v60</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v61</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -190,6 +190,15 @@
           <button type="button" data-session-mode="response" data-value="speak" aria-pressed="false">Speak</button>
         </div>
       </div>
+      <div class="mode-group" role="group" aria-label="Practice">
+        <span>Practice</span>
+        <button type="button" class="dice-toggle" data-practice-dice aria-pressed="false" aria-label="Randomize practice structure per session" title="Randomize focused/interleaved/ramp per session">🎲</button>
+        <div class="mode-options">
+          <button type="button" data-practice="focused" aria-pressed="false">Focused</button>
+          <button type="button" data-practice="interleaved" aria-pressed="true">Interleaved</button>
+          <button type="button" data-practice="ramp" aria-pressed="false">Ramp</button>
+        </div>
+      </div>
     </div>
     <div id="review-done" hidden>
       <p id="review-done-text">✅ Session done. Reflection (30 seconds): what felt hardest, and what
@@ -202,9 +211,16 @@
   <section id="view-phrases" hidden>
     <div class="row"><label>Category
       <select id="phrase-category" aria-label="Phrase category">
-        <option value="">All phrases</option><option value="travel">Travel</option>
-        <option value="refugio">Refugio</option><option value="food">Food</option>
-        <option value="guide">Guide</option></select></label>
+        <option value="">All phrases</option>
+        <optgroup label="Phrase sets"><option value="set:travel">Travel phrases</option>
+        <option value="set:refugio">Refugio phrases</option><option value="set:food">Food phrases</option>
+        <option value="set:guide">Guide phrases</option></optgroup>
+        <optgroup label="Category — mixed types (vocab + phrases)">
+        <option value="travel">Travel (mixed)</option><option value="food">Food (mixed)</option>
+        <option value="mountaineering">Mountaineering (mixed)</option>
+        <option value="lodging">Lodging (mixed)</option><option value="counting">Counting (mixed)</option>
+        <option value="dates">Dates (mixed)</option><option value="weather">Weather (mixed)</option>
+        <option value="feelings">Feelings (mixed)</option></optgroup></select></label>
       <button id="btn-phrase-new">New session</button></div>
     <div class="review-instructions"><p id="phrase-instruction" class="review-prompt" role="status"></p></div>
     <p id="phrase-queue" class="muted queue-info"></p>
@@ -239,6 +255,12 @@
         <div class="mode-options">
           <button type="button" data-phrase-mode="response" data-value="choose" aria-pressed="true">Choose</button>
           <button type="button" data-phrase-mode="response" data-value="write" aria-pressed="false">Write</button></div></div>
+      <div class="mode-group" role="group" aria-label="Practice"><span>Practice</span>
+        <button type="button" class="dice-toggle" data-practice-dice aria-pressed="false" aria-label="Randomize practice structure per session">🎲</button>
+        <div class="mode-options">
+          <button type="button" data-practice="focused" aria-pressed="false">Focused</button>
+          <button type="button" data-practice="interleaved" aria-pressed="true">Interleaved</button>
+          <button type="button" data-practice="ramp" aria-pressed="false">Ramp</button></div></div>
     </div>
   </section>
 

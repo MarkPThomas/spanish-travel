@@ -44,6 +44,7 @@ import { speak, listenOnce, recognitionAvailable,
 import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
   from "./modality.js";
 import { PHRASES, phrasesFor, phraseChoices } from "./phrases.js";
+import { normalizePractice, rollPractice, orderQueue, mixedCategoryPool, choicesFor } from "./practice.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -129,6 +130,29 @@ document.querySelectorAll(".tab").forEach((tab) =>
 // session modes (delivery / recall / response toggles), dynamically
 // scored with partial credit. Grammar drills and slang ride the queue.
 let reviewCategory = ""; // "" = mixed across categories
+// Practice structure (focused/interleaved/ramp), shared Review+Phrases,
+// dice rolls per session. Persisted like difficulty target.
+let practiceStructure = normalizePractice(localStorage.getItem("spanish-practice"));
+let practiceDice = localStorage.getItem("spanish-practice-dice") === "1";
+let practiceEffective = practiceStructure;
+function syncPracticeControls() {
+  document.querySelectorAll("[data-practice]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.practice === practiceStructure)));
+  document.querySelectorAll("[data-practice-dice]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(practiceDice)));
+}
+document.querySelectorAll("[data-practice]").forEach((b) =>
+  b.addEventListener("click", () => {
+    practiceStructure = normalizePractice(b.dataset.practice);
+    try { localStorage.setItem("spanish-practice", practiceStructure); } catch {}
+    syncPracticeControls(); startSession(); startPhraseSession();
+  }));
+document.querySelectorAll("[data-practice-dice]").forEach((b) =>
+  b.addEventListener("click", () => {
+    practiceDice = !practiceDice;
+    try { localStorage.setItem("spanish-practice-dice", practiceDice ? "1" : "0"); } catch {}
+    syncPracticeControls();
+  }));
 function startSession() {
   sessionScore = emptyScore();
   // The dial target sticks across cards and sessions (persisted in
@@ -137,7 +161,7 @@ function startSession() {
     pendingNextDifficulty = settings.wordDifficultyTarget ?? null;
   syncSessionModeControls();
   session = buildSession(ALL_CARDS, progress, Date.now(), 10,
-    { ...sessionOpts(), category: reviewCategory });
+    { ...sessionOpts(), category: reviewCategory, practice: practiceEffective = rollPractice(practiceStructure, practiceDice) });
   if (pendingNextDifficulty !== null && session.length) {
     const target = snapDifficultyPending(pendingNextDifficulty);
     pendingNextDifficulty = target;
@@ -1954,7 +1978,7 @@ $("#file-import").addEventListener("change", async (e) => {
   // match (e.g. mixed-version shell) must never blank the flashcard
   // word and choices, so the session starts no matter what.
   const safe = (fn) => { try { fn(); } catch { /* secondary UI only */ } };
-  safe(syncRateControls); safe(syncDialectControls); safe(syncSessionModeControls); safe(setNet);
+  safe(syncRateControls); safe(syncDialectControls); safe(syncSessionModeControls); safe(syncPracticeControls); safe(setNet);
 
 // Phrases tab (v60 first slice): reading prompt, aided choose-5 /
 // generative write, mini-dialogue reply in feedback, SRS + score.
@@ -1968,12 +1992,18 @@ function phraseEffectiveMode(){
   if(recall==="generation") response="write";
   return {recall,response};
 }
+let phrasePool=PHRASES;
 function startPhraseSession(){
   phraseScore=emptyScore();
   const cat=$("#phrase-category")?.value||"";
-  const now=Date.now();
-  phraseQueue=[...phrasesFor(cat)].sort((a,b)=>
-    ((progress[a.id]?.due??0)-(progress[b.id]?.due??0))||Math.random()-0.5).slice(0,10);
+  // Orthogonal categories: a plain category mixes vocab+phrases(+closed
+  // sets); "set:x" is phrases of that set only; "" is all phrases.
+  phrasePool = !cat ? PHRASES
+    : cat.startsWith("set:") ? phrasesFor(cat.slice(4))
+    : mixedCategoryPool(cat,{cards:ALL_CARDS,phrases:PHRASES,closed:typeof CLOSED_ITEMS!=="undefined"?CLOSED_ITEMS:[]});
+  const due=[...phrasePool].sort((a,b)=>
+    ((progress[a.id]?.due??0)-(progress[b.id]?.due??0))||Math.random()-0.5).slice(0,12);
+  phraseQueue=orderQueue(due, rollPractice(practiceStructure,practiceDice));
   nextPhrase();
 }
 function nextPhrase(){
@@ -1985,7 +2015,7 @@ function nextPhrase(){
   phraseCurrent={...phraseCurrent, mode:phraseEffectiveMode()};
   const {recall,response}=phraseCurrent.mode;
   setText("#phrase-queue",`${phraseQueue.length+1} phrases left · ${phraseCurrent.category}`);
-  setText("#phrase-badge",`${phraseCurrent.category} · difficulty ${phraseCurrent.difficulty}/4`);
+  setText("#phrase-badge",`${phraseCurrent.type||"phrase"} · ${phraseCurrent.category} · difficulty ${phraseCurrent.difficulty}/4`);
   setText("#phrase-instruction", recall==="aided"
     ? (response==="choose"?"What does this phrase mean?":"Write this phrase in Spanish.")
     : `Say it in Spanish: ${phraseCurrent.situation}`);
@@ -1993,7 +2023,7 @@ function nextPhrase(){
   const opts=$("#phrase-options"); opts.innerHTML="";
   opts.hidden=response!=="choose"; $("#phrase-attempt-wrap").hidden=response!=="write";
   if(response==="write") $("#phrase-attempt").value="";
-  if(response==="choose") for(const o of phraseChoices(phraseCurrent)){
+  if(response==="choose") for(const o of choicesFor(phraseCurrent, phrasePool.length>=5?phrasePool:PHRASES)){
     const b=document.createElement("button"); b.type="button"; b.textContent=o; b.setAttribute("aria-pressed","false");
     b.addEventListener("click",()=>{ const now=Date.now();
       if(isDoubleTap(phraseLastTap,o,now)){phraseSelected=o; submitPhrase(); return;}
@@ -2016,7 +2046,7 @@ function submitPhrase(){
   setText("#phrase-score",scoreText(phraseScore));
   setText("#phrase-result",r.outcome==="correct"?"✓ Correct":r.outcome==="partial"?"◐ Close":"✗ Not quite");
   setText("#phrase-answer",`${phraseCurrent.es} — ${phraseCurrent.en}`);
-  setText("#phrase-reply",`Likely reply: “${phraseCurrent.replyEs}” (${phraseCurrent.replyEn})`);
+  setText("#phrase-reply",phraseCurrent.replyEs?`Likely reply: “${phraseCurrent.replyEs}”${phraseCurrent.replyEn?` (${phraseCurrent.replyEn})`:""}`:"");
   $("#phrase-feedback").hidden=false;
   $("#btn-phrase-submit").hidden=true; $("#btn-phrase-next").hidden=false;
 }

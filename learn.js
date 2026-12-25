@@ -19,6 +19,7 @@ import { normalizeDialectSettings, effectiveShare, presentationFor, isRegionalCa
 import { FORMATS, FORMAT_LABELS, FORMAT_MATRIX, eligibleFormats,
   formatPool, stageFor, rateForCard, normalizeSettings } from "./modality.js";
 import { AIDED_RECALL_CHOICES } from "./session-mode.js";
+import { orderQueue, normalizePractice } from "./practice.js";
 
 export { FORMATS, FORMAT_LABELS };
 
@@ -97,7 +98,12 @@ export function buildSession(deck, progress, now = Date.now(), newLimit = 10, op
     { cards: buckets.new, weight: 1 },
     { cards: buckets.stretch, weight: 1 },
   ]);
-  return assignFormats(interleave(mixed), progress, { ...o, bucketOf });
+  // Practice structure: focused = blocked by category, interleaved =
+  // mixed (default), ramp = blocked third then interleaved.
+  const practice = normalizePractice(o.practice);
+  const ordered = practice === "interleaved" ? interleave(mixed)
+    : orderQueue(mixed, practice);
+  return assignFormats(ordered, progress, { ...o, bucketOf });
 }
 
 // Category-diverse selection: round-robin across categories (fresh) or

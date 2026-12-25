@@ -64,8 +64,13 @@ const RAW = [
   ["guide", "Ask how the other climber is", "¿Cómo está mi compañero?", "How is my partner?", "Bien, viene detrás de nosotros.", "Fine, he's behind us.", 2],
   ["guide", "Thank the guide for the day", "Gracias por guiarnos hoy.", "Thank you for guiding us today.", "Fue un placer, buen trabajo.", "It was a pleasure, good work.", 2],
 ];
+// Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map
+// onto deck themes so a category session mixes vocab+phrases+closed.
+export const PHRASE_CATEGORY_TAGS={travel:["travel"],refugio:["lodging","mountaineering"],
+  food:["food"],guide:["mountaineering","travel"]};
 export const PHRASES = RAW.map(([category,situation,es,en,replyEs,replyEn,difficulty],i)=>({
-  id:`phrase-${category}-${i+1}`, category, situation, es, en, replyEs, replyEn, difficulty }));
+  id:`phrase-${category}-${i+1}`, category, categories:PHRASE_CATEGORY_TAGS[category],
+  type:"phrase", situation, es, en, replyEs, replyEn, difficulty }));
 export const phrasesFor = (cat) => cat ? PHRASES.filter(p=>p.category===cat) : PHRASES;
 // Aided choose-5: meaning options, answer + 4 same-category-first distractors.
 export function phraseChoices(phrase, rng=Math.random){
