@@ -1,0 +1,211 @@
+# Spanish App — Architecture & Build Strategy
+
+Dec 25, 2026. Strategy document only; no UI built from it yet.
+Companions: `LESSON-PLAN.md` (learning principles), `AI-LESSONS.md`,
+`SYNC.md`. This doc is the map for returning to work in bits: what the
+sections are, what cuts across all of them, what to reuse, what to build
+in what order.
+
+## Where we are (v59)
+
+Tabs: Review (flashcards), Match (pairs / opposites / fill-blank),
+Browse, Grammar (verb conjugation matrix + tables), Read (passage/OCR
+diagramming), Profile. Deck ≈1,322 cards across ~30 themed categories
+(grouped: Body & health / Everyday life / Language & register /
+Outdoors & mountains), each category carrying nouns + verbs +
+adjectives. Offline-first PWA, SM-2 SRS, TTS/STT, dynamic scoring.
+
+The gap Mark named Dec 25: everything is word-sized (vocab) or
+analysis-sized (Read/translation). Missing are the two utterance-sized
+sections — **short common phrases** and **longer speech** — drilled,
+not just read.
+
+## The four cross-cutting concerns (explicit, everywhere)
+
+Every drill in every section is a point in this space. New sections
+must not invent their own mode system; they plug into these axes.
+
+1. **Recall style** — `aided` (Spanish present, recognize/choose) vs
+   `generative` (meaning/situation given, produce Spanish from scratch).
+   Already `RECALLS` in `session-mode.js`. Generative cannot be
+   answered from a list (choosing it moves Choose→Write) — keep that
+   invariant for phrases/speech too, with one exception below
+   (response-selection in dialogues, §Phrases).
+2. **Prompt style** — `reading` (written) vs `listening` (TTS audio, no
+   transcript). Already `DELIVERIES`. **Images later**: reserve
+   `image` as a third delivery value now in the type/docs so prompt
+   rendering is a switch, not a rewrite; do not build it yet.
+   Prompt language (ES prompt → EN answer vs EN prompt → ES answer)
+   already exists in `modality.js` formats; keep it a format property,
+   not a fifth user toggle.
+3. **Response style** — `choose` (selection/matching, always exactly
+   **5 choices** when aided) vs `write` (typing) vs `speak` (STT).
+   Already `RESPONSES`. Matching (Match tab) is choose-at-board-scale.
+4. **Categories/themes** — feelings, food, travel, mountains, climbing…
+   Already `CATEGORIES`/`CATEGORY_GROUPS` in `deck.js`, alphabetical
+   hierarchy. **New: user-created custom categories.** A category is a
+   named set of prompt ids (any section: card, phrase, passage) the
+   user assembles to customize study ("Refugio small talk", "Bus
+   station"). Stored locally (IndexedDB via `store.js`), sync-ready
+   (UUID + tombstone per `SYNC.md`), usable as a session filter
+   anywhere the built-in category picker appears. Built-in categories
+   stay read-only seed data; custom ones never mutate the deck.
+
+Dice randomization per axis, mode analytics, and point weights
+(delivery +1, generative +1, write +1, speak +2) already exist in
+`session-mode.js` and apply unchanged to new sections. Difficulty is
+intrinsic to the item (never SRS stage, never the dial) — phrases and
+passages need their own intrinsic score (length, idiom load, tense
+range, speed for listening) feeding the same 1–4 scale.
+
+### Standing UI rules (all sections, no exceptions)
+
+Instructions above the card; mode rows below the card, category
+right-aligned → 🎲 dice → mode buttons, dice on one vertical axis;
+score beside difficulty dial; no nested scrolling (fold/expand in
+place); exactly one answer surface (choose XOR write XOR speak);
+double-tap same choice auto-submits; aided lists always 5; no auto
+listening/speaking without dice (headphones/privacy); offline-first —
+everything below must work in a tent.
+
+## New section A — Phrases (short common phrases + responses)
+
+Unit: a **phrase item** — situation prompt, Spanish phrase, English,
+optional common response(s), category, register/country tags like
+cards. Example: prompt "Ask if the refuge has water" → *¿Hay agua en
+el refugio?* → likely reply *Sí, hay una canilla afuera* ("Yes,
+there's a tap outside"), which itself becomes the next prompt.
+
+The response chain is the point: phrases are drilled as
+**mini-dialogues**, not isolated sentences. All mode combinations:
+
+| Recall | Prompt | Response | Drill |
+|---|---|---|---|
+| aided | reading | choose | ES phrase → pick meaning (5) |
+| aided | listening | choose | hear phrase → pick meaning / pick apt reply (5) |
+| aided | reading/listening | write/speak | hear/read ES → type/say the reply |
+| generative | reading | write/speak | EN situation → produce ES phrase |
+| generative | listening | speak | hear EN situation (or ES question) → answer aloud in ES |
+| generative | listening | choose* | hear ES question → choose apt reply (5) |
+
+\*The one deliberate exception to "generative can't choose": choosing
+*which reply fits* is generative judgment, not recognition of a shown
+answer. Keep it labelled distinctly (e.g. "Reply") so the invariant
+stays honest elsewhere.
+
+Seed content: harvest first from what exists — travel-category cards
+that are already phrases (*¿puede repetir?*, *necesito ayuda*),
+example sentences in `deck.js`, itinerary phrases. Then author
+dialogue sets per category (refugio, bus, restaurant, guide, medical).
+Corrections from real conversation become phrase items (existing rule).
+
+## New section B — Speech (longer passages)
+
+Unit: a **passage item** — 3–10 sentences of connected Spanish
+(narrative, guide briefing, weather report, story), with sentence
+segmentation, translation, vocab links into the deck, category.
+Sources: Read-tab passages already analyzed (Octavio native text
+first), AI-generated lessons (`AI-LESSONS.md`), user-pasted text.
+
+Drills are the same axes at passage scale, chunked so no nested scroll
+and one answer surface at a time:
+
+- **Listening comprehension**: hear passage (TTS, rate ≤ native) →
+  choose answer to a question (5) / type summary / speak retelling.
+- **Dictation**: hear one sentence → type it (partial credit per word,
+  existing `scoreAttempt`).
+- **Shadowing / read-aloud**: read sentence → speak it, STT compare.
+- **Cloze passage**: generative fill-blank across a paragraph
+  (extends `fillblank.js`).
+- **Retell**: read/hear passage → speak/type it back in own words;
+  scored on key-vocab coverage, not exact match.
+- **Sentence ordering** (choose/matching at passage scale): shuffled
+  sentences → tap into order. This is Match's engine reused.
+
+Passage difficulty: length, sentence complexity, vocab deck-coverage %,
+TTS rate. SRS applies per passage and per extracted sentence; missed
+words feed back as vocab cards (analytics → lessons loop already
+designed).
+
+## Vocabulary breakdowns — 2 today, 4 wanted
+
+Today there are really **two** first-class breakdowns: **verbs**
+(Grammar tab: 150-verb conjugation matrix, tense tabs, drag/type/speak
+cells) and **everything else** (Review deck, where nouns/adjectives/
+adverbs are mixed into themed categories; part of speech is only
+inferred in the Read lexicon, not a deck field). Mark's question:
+should it be four — verbs, nouns, adjectives, adverbs? Yes, as
+**views/filters over one deck**, not four decks:
+
+1. **Verbs** — exists; refine: link matrix ↔ deck card ↔ phrases using
+   the verb; irregular/stem-change drills as their own queue.
+2. **Nouns** — needs: explicit `pos` + gender/article on every card
+   (data pass), gender drills (el/la choose-5), pluralization.
+3. **Adjectives** — needs: `pos` pass, agreement drills (gender/number
+   endings in phrase context — the deferred agreement arcs belong
+   here), opposites already exist.
+4. **Adverbs** — thinnest today (scattered: *muy, ya, siempre, bien*…);
+   needs: seed set per category (time/manner/place/degree),
+   adjective→adverb (-mente) formation drills, placement in phrases.
+
+Prerequisite for 2–4: one data pass adding `pos` (and noun gender) to
+deck tuples, regression-asserted like the OCR-definition pass
+(0 unclassified). Then a POS filter beside the category picker in
+Review/Browse — same session engine, no new tab needed initially.
+
+## Refactor / reuse map
+
+Build once, layer sections on top:
+
+- **Prompt engine** (extract from `app.js` Review rendering): given an
+  item + mode (recall × delivery × response), render prompt, one
+  answer surface, score, feedback. Vocab card, phrase, and passage
+  sentence are all items with `prompt/answer/accept[]/category/
+  difficulty`. This is the key refactor; today Review, Match,
+  fill-blank, opposites, verb-activity each hand-roll it.
+- **Mode matrix**: `session-mode.js` (toggles, dice, weights,
+  analytics) + `modality.js` (format tiers) — reuse as-is; add
+  `image` delivery value reserved, phrase/passage formats as new
+  matrix cells.
+- **Scoring**: `scoreAttempt` partial credit — reuse for phrase typing,
+  dictation, retell (key-vocab variant).
+- **SRS**: `srs.js` per item id — phrases/passages/custom-category
+  items get ids in the same store; interleaving in `learn.js`
+  generalizes from cards to items.
+- **Speech**: `speech.js` TTS/STT + rate ladder — reuse; passage
+  listening adds sentence-by-sentence replay.
+- **Categories**: picker component + hierarchy — reuse; custom
+  categories join the same picker.
+- **Read/passage analysis**: `read.js`/`passage.js` diagramming feeds
+  Speech items; OCR definitions already 0-missing.
+
+## Build order (phased, each bit returnable)
+
+1. **Data pass**: `pos` + noun gender on deck; phrase items harvested
+   from existing phrase-cards/examples into `phrases.js` seed.
+   (No UI change; tests assert coverage.)
+2. **Prompt engine extraction**: Review runs on it, behavior identical
+   (regression tests first). Unlocks everything below.
+3. **Phrases tab, aided+generative × reading × choose/write** — first
+   slice (below). Listening/speak added next, same engine.
+4. **Custom categories**: create/name/add items from Browse + any
+   drill's "add to…" ; session filter. (Small, high personalization.)
+5. **POS views**: noun gender + adjective agreement + adverb seed/drills
+   as Review filters.
+6. **Speech tab**: passage item + listening comprehension + dictation,
+   then shadowing/retell/ordering. Seed from Octavio/Read passages.
+7. **Image delivery** (when wanted): prompt-style third value.
+
+**First slice recommendation**: steps 1+3 minimal — harvest ~60 phrase
+items across travel/refugio/food/guide with replies, Phrases tab on
+the existing mode rows (reading only, choose-5 + write), SRS + score
+wired. It proves the item/engine shape on real content before the
+full engine extraction is generalized to Speech.
+
+## Gamification & personalization — placeholder
+
+Coming in a later prompt from Mark. Not designed here. Hooks it will
+likely want, so don't paint over them: score/streak counters
+(`session-mode.js`), mode analytics, custom categories (§4 above),
+profile (`profile.js`). Nothing in steps 1–6 should hard-code reward
+logic into the prompt engine.
