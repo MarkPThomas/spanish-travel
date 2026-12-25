@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v61</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v62</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -209,6 +209,10 @@
   </section>
 
   <section id="view-phrases" hidden>
+    <details class="session-settings"><summary>Closed sets — completion</summary>
+      <div id="closed-sets" class="row"></div>
+      <p class="muted">Finite lists with a real denominator: tap a set to drill it. % = mature in SRS.</p>
+    </details>
     <div class="row"><label>Category
       <select id="phrase-category" aria-label="Phrase category">
         <option value="">All phrases</option>

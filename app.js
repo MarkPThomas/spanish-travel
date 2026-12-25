@@ -45,6 +45,7 @@ import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
   from "./modality.js";
 import { PHRASES, phrasesFor, phraseChoices } from "./phrases.js";
 import { normalizePractice, rollPractice, orderQueue, mixedCategoryPool, choicesFor } from "./practice.js";
+import { CLOSED_SETS, CLOSED_ITEMS, closedSet, completionText } from "./closed.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -1999,8 +2000,9 @@ function startPhraseSession(){
   // Orthogonal categories: a plain category mixes vocab+phrases(+closed
   // sets); "set:x" is phrases of that set only; "" is all phrases.
   phrasePool = !cat ? PHRASES
+    : cat.startsWith("closed:") ? (closedSet(cat.slice(7))?.items || [])
     : cat.startsWith("set:") ? phrasesFor(cat.slice(4))
-    : mixedCategoryPool(cat,{cards:ALL_CARDS,phrases:PHRASES,closed:typeof CLOSED_ITEMS!=="undefined"?CLOSED_ITEMS:[]});
+    : mixedCategoryPool(cat,{cards:ALL_CARDS,phrases:PHRASES,closed:CLOSED_ITEMS});
   const due=[...phrasePool].sort((a,b)=>
     ((progress[a.id]?.due??0)-(progress[b.id]?.due??0))||Math.random()-0.5).slice(0,12);
   phraseQueue=orderQueue(due, rollPractice(practiceStructure,practiceDice));
@@ -2032,6 +2034,17 @@ function nextPhrase(){
     (opts.append?opts.append(b):opts.appendChild?.(b));
   }
 }
+function renderClosedSets(){
+  const el=$("#closed-sets"); if(!el) return; el.innerHTML="";
+  for(const set of CLOSED_SETS){ const b=document.createElement("button"); b.type="button";
+    b.textContent=completionText(set,progress);
+    b.addEventListener("click",()=>{ const sel=$("#phrase-category");
+      if(sel){ if(![...sel.options].some(o=>o.value===`closed:${set.id}`)){
+        const o=document.createElement("option"); o.value=`closed:${set.id}`;
+        o.textContent=set.label; (sel.append?sel.append(o):sel.appendChild?.(o));} sel.value=`closed:${set.id}`; }
+      startPhraseSession(); });
+    (el.append?el.append(b):el.appendChild?.(b)); }
+}
 function submitPhrase(){
   if(!phraseCurrent||phraseDone) return;
   const {recall,response}=phraseCurrent.mode;
@@ -2042,7 +2055,7 @@ function submitPhrase(){
   phraseDone=true;
   phraseScore=applyScore(phraseScore,r.score,phraseCurrent.difficulty+(recall==="generation"?1:0)+(response==="write"?1:0));
   progress[phraseCurrent.id]=review(progress[phraseCurrent.id],r.grade,Date.now(),1,{format:`phrase-${recall}-${response}`});
-  saveProgress(progress);
+  saveProgress(progress); renderClosedSets();
   setText("#phrase-score",scoreText(phraseScore));
   setText("#phrase-result",r.outcome==="correct"?"✓ Correct":r.outcome==="partial"?"◐ Close":"✗ Not quite");
   setText("#phrase-answer",`${phraseCurrent.es} — ${phraseCurrent.en}`);
@@ -2065,7 +2078,7 @@ $("#btn-phrase-new")?.addEventListener("click",startPhraseSession);
 $("#phrase-category")?.addEventListener("change",startPhraseSession);
 $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPhrase();});
 
-  startPhraseSession();
+  renderClosedSets(); startPhraseSession();
   startSession();
   safe(renderBrowse); safe(renderGrammar); safe(renderPassage);
   safe(renderVerbActivity);
