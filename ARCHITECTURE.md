@@ -43,7 +43,19 @@ must not invent their own mode system; they plug into these axes.
    Already `RESPONSES`. Matching (Match tab) is choose-at-board-scale.
 4. **Categories/themes** — feelings, food, travel, mountains, climbing…
    Already `CATEGORIES`/`CATEGORY_GROUPS` in `deck.js`, alphabetical
-   hierarchy. **New: user-created custom categories.** A category is a
+   hierarchy. **A category is an orthogonal tag, not tied to a
+   section or item type** (Mark, Dec 25): the same category cuts
+   across vocab (any POS), phrases, and speech/passages. Counting is
+   the clearest example — number nouns (*tres, tercero*), counting
+   phrases (*¿cuánto cuesta?, somos cuatro*), and a passage with
+   prices/times all carry `counting`; likewise `weather` spans
+   adjectives (*nublado*), phrases (*va a nevar*), and a weather-report
+   passage, and `climbing` spans nouns, verbs, refugio phrases, and
+   guide-briefing speech. So: items carry `categories[]` tags
+   independent of their type/section; a category session can mix item
+   types (or filter to one type), and category progress/coverage
+   aggregates across types. Never encode category in the section/tab
+   structure. **New: user-created custom categories.** A category is a
    named set of prompt ids (any section: card, phrase, passage) the
    user assembles to customize study ("Refugio small talk", "Bus
    station"). Stored locally (IndexedDB via `store.js`), sync-ready
@@ -106,9 +118,9 @@ Implications:
   regression-assert completeness (like OCR definitions 0-missing).
   Functional: author generators + templates with slots (time, weather,
   quantity), not fixed items. Open: author/harvest continuously,
-  corrections and real conversation feed it; categories/themes (§4)
-  mainly organize open content, while closed sets are their own
-  named sets regardless of theme.
+  corrections and real conversation feed it. Categories/themes (§4)
+  tag across all of it — a closed set like counting is also a
+  category whose phrases/passages live alongside its list items.
 - **Scoring.** Closed/functional: exact answer exists — strict
   scoring, speed can count. Open: partial credit / key-vocab coverage
   (existing `scoreAttempt` + retell variant), accent-only errors
