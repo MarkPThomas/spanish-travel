@@ -73,6 +73,7 @@ export const GRAPH_NODES = [
   n("snow-ice", "Snow & ice types", 2, ["snow-ice"], ["weather", "mountain"], ["alpinism"]),
   n("clouds", "Clouds & sky", 2, ["clouds"], ["weather"], ["mountain"]),
   n("glaciers", "Glaciers & crevasses", 3, ["glaciers"], ["mountain", "weather"], ["alpinism", "snow-ice"]),
+  n("business", "Business (contracts, meetings, scheduling)", 2, ["business", "shopping"], ["dates-time", "currency"], ["shopping", "counting"]),
   n("register", "Slang, idioms & register", 3, ["slang", "idioms", "cussing"],
     ["urban"], ["tourism"]),
 ];

@@ -1,7 +1,7 @@
 // Phrases — short common phrases drilled as mini-dialogues (ARCHITECTURE.md §A).
 // Tuple: [category, situationEn, es, en, replyEs, replyEn, difficulty 1-4].
 // Ecuador usted forms where relevant. Pure module, no DOM/storage.
-export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations","positional","comparative","cars","boats","bicycles","motorcycles","snow-ice","clouds","glaciers"];
+export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations","positional","comparative","cars","boats","bicycles","motorcycles","snow-ice","clouds","glaciers","business"];
 const RAW = [
   ["travel", "Ask someone to repeat slowly", "¿Puede repetirlo más despacio, por favor?", "Can you repeat that more slowly, please?", "Claro, con gusto.", "Of course, gladly.", 1],
   ["travel", "Ask where the bus to Quito leaves", "¿De dónde sale el bus a Quito?", "Where does the bus to Quito leave from?", "Sale de la terminal, andén tres.", "It leaves from the terminal, platform three.", 2],
@@ -232,13 +232,18 @@ const RAW = [
   ["glaciers", "Ask rope up", "¿Nos encordamos aquí?", "Shall we rope up here?", "Sí, antes del glaciar.", "Yes, before the glacier.", 2],
   ["glaciers", "Ask bergschrund", "¿La rimaya está abierta?", "Is the bergschrund open?", "Sí, pero hay puente.", "Yes, but there's a bridge.", 3],
   ["glaciers", "Say couloir steep", "El corredor es muy empinado.", "The couloir is very steep.", "Subimos con dos piolets.", "We climb with two axes.", 2],
-  ["glaciers", "Warn serac", "El serac puede caer.", "The serac may fall.", "Pasamos rápido.", "We move fast past it.", 2]
+  ["glaciers", "Warn serac", "El serac puede caer.", "The serac may fall.", "Pasamos rápido.", "We move fast past it.", 2],
+  ["business", "Sign here", "¿Dónde firmo el contrato?", "Where do I sign the contract?", "Aquí, junto a la firma.", "Here, next to the signature.", 2],
+  ["business", "Schedule meeting", "¿Podemos programar una reunión el lunes?", "Can we schedule a meeting on Monday?", "Sí, a las diez.", "Yes, at ten.", 1],
+  ["business", "Reschedule", "Necesito reprogramar la cita.", "I need to reschedule the appointment.", "¿El martes le conviene?", "Does Tuesday suit you?", 2],
+  ["business", "Ask invoice", "¿Me puede enviar la factura?", "Can you send me the invoice?", "Sí, hoy mismo.", "Yes, today.", 1],
+  ["business", "Agree price", "El precio acordado es en dólares.", "The agreed price is in dollars.", "Perfecto, firmamos.", "Perfect, we sign.", 2]
 ];
 
 // Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map
 // onto deck themes so a category session mixes vocab+phrases+closed.
 export const PHRASE_CATEGORY_TAGS={travel:["travel"],refugio:["lodging","mountaineering"],
-  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"],cocktails:["cocktails","drinks"],ceviche:["ceviche","seafood","food"],asado:["asado","food"],geography:["geography", "nature"],sports:["sports"],entertainment:["entertainment"],dancing:["dancing", "entertainment", "sports"],anatomy:["anatomy", "body"],stem:["stem"],fruits:["fruits", "food"],vegetables:["vegetables", "food"],measurements:["measurements", "units", "counting"],currency:["currency", "shopping", "counting"],cars:["cars","transportation","vehicles"],boats:["boats","transportation","water"],bicycles:["bicycles","transportation","sports"],motorcycles:["motorcycles","transportation","vehicles"],"snow-ice":["snow-ice","weather","mountain"],clouds:["clouds","weather"],glaciers:["glaciers","mountain","mountaineering"]};
+  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"],cocktails:["cocktails","drinks"],ceviche:["ceviche","seafood","food"],asado:["asado","food"],geography:["geography", "nature"],sports:["sports"],entertainment:["entertainment"],dancing:["dancing", "entertainment", "sports"],anatomy:["anatomy", "body"],stem:["stem"],fruits:["fruits", "food"],vegetables:["vegetables", "food"],measurements:["measurements", "units", "counting"],currency:["currency", "shopping", "counting"],cars:["cars","transportation","vehicles"],boats:["boats","transportation","water"],bicycles:["bicycles","transportation","sports"],motorcycles:["motorcycles","transportation","vehicles"],"snow-ice":["snow-ice","weather","mountain"],clouds:["clouds","weather"],glaciers:["glaciers","mountain","mountaineering"],business:["business","shopping","currency","dates"]};
 export const PHRASES = RAW.map(([category,situation,es,en,replyEs,replyEn,difficulty],i)=>({
   id:`phrase-${category}-${i+1}`, category, categories:PHRASE_CATEGORY_TAGS[category],
   type:"phrase", situation, es, en, replyEs, replyEn, difficulty }));

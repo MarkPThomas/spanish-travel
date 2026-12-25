@@ -41,7 +41,7 @@ export const DOMAINS = [
   "food", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "cars", "boats", "bicycles", "motorcycles", "snow-ice", "clouds", "glaciers", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "cars", "boats", "bicycles", "motorcycles", "snow-ice", "clouds", "glaciers", "business", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
@@ -499,16 +499,20 @@ export const CALIBRATOR_BANK = [
   item("glaciers", 1, "type", "Say in Spanish: the crevasse", "la grieta"),
   item("glaciers", 2, "type", "Say in Spanish: the bergschrund", "la rimaya"),
   item("glaciers", 3, "type", "Say in Spanish: rope up before the glacier", "encordarse antes del glaciar"),
-  item("glaciers", 4, "type", "Say in Spanish: the couloir is steep", "el corredor es empinado")
+  item("glaciers", 4, "type", "Say in Spanish: the couloir is steep", "el corredor es empinado"),
+  item("business", 1, "type", "Say in Spanish: the signature", "la firma"),
+  item("business", 2, "type", "Say in Spanish: sign the contract", "firmar el contrato"),
+  item("business", 3, "type", "Say in Spanish: schedule a meeting Monday", "programar una reunion el lunes"),
+  item("business", 4, "type", "Say in Spanish: reschedule the appointment", "reprogramar la cita")
 ];
-export const CALIBRATOR_LENGTH = 70;
+export const CALIBRATOR_LENGTH = 71;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "cars", "boats", "bicycles", "motorcycles", "snow-ice", "clouds", "glaciers", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "cars", "boats", "bicycles", "motorcycles", "snow-ice", "clouds", "glaciers", "business", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
   "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */

@@ -4,7 +4,7 @@ import { phrasesFor } from "../phrases.js";
 import { nodeById } from "../graph.js";
 import { DOMAINS, CALIBRATOR_BANK } from "../profile.js";
 const NEW=["geography","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations","positional","comparative"];
-test("v71 categories: 24 vocab + 5 phrases, domains, graph prereqs",()=>{
+test("v72 categories: 24 vocab + 5 phrases, domains, graph prereqs",()=>{
   for(const c of NEW){ assert.equal(DECK.filter(x=>x.category===c).length,24,c);
     assert.equal(phrasesFor(c).length,5,c); assert.ok(CATEGORIES.includes(c));
     assert.ok(DOMAINS.includes(c),c);
