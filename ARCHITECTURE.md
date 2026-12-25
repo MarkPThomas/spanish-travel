@@ -133,6 +133,84 @@ Implications:
   the data pass (build step 1) touches them; no UI change in the
   Phrases first slice beyond the tag existing in the data model.
 
+## Practice structure — blocked vs interleaved (Mark, Dec 25)
+
+Another cross-cutting dimension, from *Make It Stick*: **how items
+are ordered within and across sessions**. Two poles:
+
+- **Focused/blocked repetitive practice** — one thing at a time,
+  repeated: one category, one POS, one tense, one phrase set, one
+  mode combination, drilled in a block. Feels fluent fast; good for
+  first encoding, form/mechanics (conjugation cells, pronunciation,
+  gender endings), and confidence. Risk: illusions of mastery —
+  blocked success does not predict retrieval when the cue/context
+  changes, because the learner never has to *choose* which tool
+  applies.
+- **Interleaved practice** — mixed: categories, POS, tenses, item
+  types (vocab/phrase/passage), and mode combinations shuffled so
+  each item requires discrimination ("which tense? which register?
+  noun or verb?") before production. Feels harder, scores lower
+  in-session, retains and transfers better. The dice randomization
+  already in `session-mode.js` is interleaving at the mode-axis
+  level; this dimension extends it to content.
+
+This dimension operates at **two levels**, both designed, neither
+hard-coded into sections:
+
+1. **Session mode (within/across sections).** A session-level
+   control, peer to recall/prompt/response: `blocked` (single
+   category/type/mode, repeats allowed) vs `interleaved` (mixed
+   queue drawn across the selected categories/types/modes) vs
+   `mixed ramp` (block to introduce, then interleave to consolidate
+   — the default arc for new material). Applies within a section
+   (interleave verb tenses in Grammar; interleave phrase categories)
+   and across sections (one queue mixing vocab cards, phrases, and
+   passage sentences under a shared category — possible because
+   categories are orthogonal tags and items share the prompt-engine
+   shape). SRS due-queue (`learn.js`) is already a natural
+   interleaver; blocked mode is the deliberate override for focused
+   repair ("my preterite endings", "refugio phrases before tomorrow").
+2. **Lesson plan / syllabus sequencing (across days/weeks).** The
+   ordering layer above sessions: what to introduce when, in what
+   order, when to advance, and how earlier material returns.
+   Principles: introduce blocked (encode the new set/form), then
+   interleave with prior sets (discriminate + retrieve), then space
+   (SRS intervals, retrieval after delay, not massed re-reading).
+   **Mastery gates**: advance on interleaved/generative evidence,
+   not blocked/aided score — e.g. a closed set (months, counting)
+   is "done" when produced generatively, mixed with other sets,
+   after a delay; an open theme advances by coverage + mature-item
+   count, never 100% (see Content patterns). Syllabus is data, not
+   code: ordered units referencing categories/sets/types + gate
+   criteria, so lesson plans can be authored, customized, and
+   AI-generated (`AI-LESSONS.md`) without touching the engine.
+   Analytics (mode/category/POS error rates) feed the syllabus:
+   weak discrimination pairs (ser/estar, preterite/imperfect,
+   el/la) get deliberately interleaved contrast blocks.
+
+Implications:
+
+- **Queue builder is the seam.** One function takes (item pool from
+  category/type filters, practice structure, mode axes/dice, SRS
+  due state) and emits the session queue; sections never order
+  their own items. Blocked = pool narrowed + repeats; interleaved =
+  pool widened + shuffle with no same-type runs; ramp = phased pool.
+- **Scoring honesty.** In-session score will drop under
+  interleaving by design; progress/gamification must compare like
+  with like (blocked score vs interleaved score labelled, mastery
+  credited from interleaved/generative/delayed retrieval). Do not
+  let the UI punish the harder, better mode.
+- **Retrieval over re-exposure.** Both poles are retrieval practice
+  (produce, then feedback), never re-reading lists; blocked repeats
+  should still vary prompt/response axis so repetition is retrieval,
+  not echoing. Spacing lives in SRS; interleaving lives in the
+  queue; the syllabus schedules both.
+- **Build placement.** Session-mode toggle + queue builder land with
+  the prompt-engine extraction (build step 2) since every section
+  consumes the queue; syllabus data model + gates come after
+  Phrases/custom categories exist to sequence (after step 4), first
+  as a static default path over closed sets → core themes.
+
 ## New section A — Phrases (short common phrases + responses)
 
 Unit: a **phrase item** — situation prompt, Spanish phrase, English,
