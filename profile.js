@@ -41,7 +41,7 @@ export const DOMAINS = [
   "food", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
@@ -464,15 +464,23 @@ export const CALIBRATOR_BANK = [
   item("relations", 2, "type", "Say in Spanish: my brother", "mi hermano"),
   item("relations", 3, "type", "Say in Spanish: close friend", "amigo cercano"),
   item("relations", 4, "type", "Say in Spanish: I miss my family", "extrano a mi familia"),
+  item("positional", 1, "type", "Say in Spanish: here", "aqui"),
+  item("positional", 2, "type", "Say in Spanish: inside or outside", "dentro o fuera"),
+  item("positional", 3, "type", "Say in Spanish: beside the door", "al lado de la puerta"),
+  item("positional", 4, "type", "Say in Spanish: beneath the bridge", "debajo del puente"),
+  item("comparative", 1, "type", "Say in Spanish: better than", "mejor que"),
+  item("comparative", 2, "type", "Say in Spanish: larger than", "mas grande que"),
+  item("comparative", 3, "type", "Say in Spanish: colder than yesterday", "mas frio que ayer"),
+  item("comparative", 4, "type", "Say in Spanish: the best of all", "el mejor de todos"),
 ];
-export const CALIBRATOR_LENGTH = 61;
+export const CALIBRATOR_LENGTH = 63;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
   "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */

@@ -359,7 +359,7 @@ const COMMON_DEFINITIONS = {
   contraiga: ["contract (command)", "verb"], anemona: ["anemone", "noun"],
   snorkel: ["snorkel", "noun"], nectar: ["nectar", "noun"],
   aletear: ["to flap wings", "verb"], miel: ["honey", "noun"],
-  tela: ["cloth / web", "noun"], heno: ["hay", "noun"], ingeniero: ["engineer", "noun"],
+  tela: ["cloth / web", "noun"], heno: ["hay", "noun"], ingeniero: ["engineer", "noun"], enfrente: ["opposite", "adverb"],
   faltar: ["to be missing / to lack", "verb"],
   esperar: ["to wait / to hope", "verb"],
   necesitar: ["to need", "verb"],

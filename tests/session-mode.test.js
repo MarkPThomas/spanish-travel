@@ -236,7 +236,7 @@ test("score counter accumulates points, outcomes, and streak", () => {
   assert.equal(scoreText(c), "Score 12.5/22 · 3✓ 1◐ 1✗ · streak 2");
 });
 
-test("UI wiring: compact toggles beneath card, score beside difficulty, SW v69", () => {
+test("UI wiring: compact toggles beneath card, score beside difficulty, SW v70", () => {
   for (const [group, values] of [["delivery", ["reading", "listening"]],
       ["recall", ["aided", "generation"]],
       ["response", ["choose", "write", "speak"]]])
@@ -270,7 +270,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v69",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v69/);
+  assert.match(sw, /spanish-app-v70/);
   assert.match(sw, /"session-mode\.js"/);
 });
 

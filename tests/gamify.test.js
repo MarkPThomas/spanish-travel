@@ -38,11 +38,11 @@ test("notification due logic",()=>{
   assert.equal(notificationDue({enabled:true,time:"08:00",intervalHours:24,lastNotified:null},now),true);
   assert.equal(notificationDue({enabled:false,time:"08:00"},now),false);
   assert.equal(notificationDue({enabled:true,time:"10:00"},now),false);});
-test("UI wiring v69",()=>{
+test("UI wiring v70",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   for(const id of ["game-summary","btn-daily","skill-proficiency","lesson-plans",
     "custom-plan-name","notify-enabled","toast"]) assert.match(html,new RegExp(`id="${id}"`));
-  assert.match(html,/v69</); assert.match(app,/recordGate/); assert.match(app,/Notification/);
-  assert.match(sw,/spanish-app-v69/); assert.match(sw,/"gamify\.js"/);});
+  assert.match(html,/v70</); assert.match(app,/recordGate/); assert.match(app,/Notification/);
+  assert.match(sw,/spanish-app-v70/); assert.match(sw,/"gamify\.js"/);});

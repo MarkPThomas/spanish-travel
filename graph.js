@@ -19,6 +19,8 @@ export const GRAPH_NODES = [
   n("dates-time", "Days, dates & time", 0, ["dates"], ["counting"]),
   n("colors-shapes", "Colors, shapes & size", 0, ["colors", "geometry"]),
   n("directions", "Directions & position", 0, ["directions"], [], ["counting"]),
+  n("positional", "Positional (inside, beside, over there)", 0, ["positional"], [], ["directions"]),
+  n("comparative", "Relative & comparative", 1, ["comparative"], [], ["counting", "positional"]),
   n("feelings", "Feelings & body basics", 0, ["feelings", "body"]),
   n("relations", "Relations (family & friends)", 0, ["relations"], [], ["feelings"]),
   n("travel", "Travel essentials", 1, ["travel", "transport"], ["counting"], ["directions"]),

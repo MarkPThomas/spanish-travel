@@ -1,7 +1,7 @@
 // Phrases — short common phrases drilled as mini-dialogues (ARCHITECTURE.md §A).
 // Tuple: [category, situationEn, es, en, replyEs, replyEn, difficulty 1-4].
 // Ecuador usted forms where relevant. Pure module, no DOM/storage.
-export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations"];
+export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations","positional","comparative"];
 const RAW = [
   ["travel", "Ask someone to repeat slowly", "¿Puede repetirlo más despacio, por favor?", "Can you repeat that more slowly, please?", "Claro, con gusto.", "Of course, gladly.", 1],
   ["travel", "Ask where the bus to Quito leaves", "¿De dónde sale el bus a Quito?", "Where does the bus to Quito leave from?", "Sale de la terminal, andén tres.", "It leaves from the terminal, platform three.", 2],
@@ -188,6 +188,16 @@ const RAW = [
   ["relations", "Introduce friend", "Le presento a mi amigo.", "Let me introduce my friend.", "Encantado.", "Pleased to meet you.", 1],
   ["relations", "Ask married", "¿Está casado?", "Are you married?", "No, estoy soltero.", "No, I'm single.", 1],
   ["relations", "Say miss family", "Extraño a mi familia.", "I miss my family.", "Es normal viajando.", "That's normal traveling.", 2],
+  ["positional", "Ask inside", "¿Está dentro o fuera?", "Is it inside or outside?", "Dentro, al lado de la puerta.", "Inside, beside the door.", 1],
+  ["positional", "Say over there", "El refugio está allí.", "The refuge is over there.", "Sí, detrás de la colina.", "Yes, behind the hill.", 1],
+  ["positional", "Ask beside", "¿Al lado de qué está?", "What is it next to?", "Al lado del mercado.", "Next to the market.", 1],
+  ["positional", "Say on top", "Está encima de la mesa.", "It's on top of the table.", "Gracias, lo veo.", "Thanks, I see it.", 1],
+  ["positional", "Say here", "Aquí estoy, ¿me ve?", "Here I am, do you see me?", "Sí, acá a la derecha.", "Yes, over here on the right.", 1],
+  ["comparative", "Compare peaks", "Chimborazo es más alto que Cotopaxi.", "Chimborazo is higher than Cotopaxi.", "Sí, el más alto de Ecuador.", "Yes, the highest in Ecuador.", 2],
+  ["comparative", "Say better today", "Hoy me siento mejor que ayer.", "I feel better today than yesterday.", "Excelente.", "Excellent.", 1],
+  ["comparative", "Ask cheaper", "¿Tiene algo más barato?", "Do you have something cheaper?", "Este es más barato.", "This one is cheaper.", 1],
+  ["comparative", "Say colder", "La cumbre es más fría que el refugio.", "The summit is colder than the refuge.", "Mucho más fría.", "Much colder.", 2],
+  ["comparative", "Ask larger", "¿Tiene uno más grande?", "Do you have a larger one?", "Sí, este es más grande.", "Yes, this one is larger.", 1],
 ];
 
 // Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map

@@ -69,8 +69,8 @@ test("stats counts new/due/learning/mastered/reviews", () => {
   assert.equal(isMastered(progress[deck[2].id]), true);
 });
 
-test("deck: 1918 cards, all fields, unique ids, expected categories", () => {
-  assert.equal(DECK.length, 1918, `deck size ${DECK.length}`);
+test("deck: 1966 cards, all fields, unique ids, expected categories", () => {
+  assert.equal(DECK.length, 1966, `deck size ${DECK.length}`);
   assert.deepEqual(CATEGORIES,
     ["travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
      "colors", "counting", "weather", "dates", "animals", "sports",
@@ -79,7 +79,7 @@ test("deck: 1918 cards, all fields, unique ids, expected categories", () => {
      "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
      "geography", "entertainment", "dancing", "anatomy", "stem", "fruits",
      "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds",
-     "insects", "buildings", "relations", "slang", "cussing", "idioms"]);
+     "insects", "buildings", "relations", "positional", "comparative", "slang", "cussing", "idioms"]);
   assert.equal(new Set(DECK.map((c) => c.id)).size, DECK.length);
   for (const c of DECK) {
     for (const f of ["es", "en", "pronunciation", "category", "example"])

@@ -3,13 +3,13 @@ import { DECK, CATEGORIES, CATEGORY_GROUPS } from "../deck.js";
 import { phrasesFor } from "../phrases.js";
 import { nodeById } from "../graph.js";
 import { DOMAINS, CALIBRATOR_BANK } from "../profile.js";
-const NEW=["geography","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations"];
-test("v69 categories: 24 vocab + 5 phrases, domains, graph prereqs",()=>{
+const NEW=["geography","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations","positional","comparative"];
+test("v70 categories: 24 vocab + 5 phrases, domains, graph prereqs",()=>{
   for(const c of NEW){ assert.equal(DECK.filter(x=>x.category===c).length,24,c);
     assert.equal(phrasesFor(c).length,5,c); assert.ok(CATEGORIES.includes(c));
     assert.ok(DOMAINS.includes(c),c);
     assert.deepEqual(CALIBRATOR_BANK.filter(i=>i.domain===c).map(i=>i.difficulty).sort(),[1,2,3,4],c);
-    assert.ok(DECK.filter(x=>x.category===c&&/^(el|la|los|las) /.test(x.es)).length>=10,c+" nouns"); }
+    if(!["positional","comparative"].includes(c)) assert.ok(DECK.filter(x=>x.category===c&&/^(el|la|los|las) /.test(x.es)).length>=10,c+" nouns"); }
   assert.equal(DECK.filter(x=>x.category==="sports").length,45);
   assert.equal(phrasesFor("sports").length,5);
   assert.deepEqual(nodeById("sports").requires,["anatomy"]);
