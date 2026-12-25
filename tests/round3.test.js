@@ -16,7 +16,7 @@ const ALL = [...DECK, ...GRAMMAR_CARDS];
 
 // --- Country-tagged vocab ---------------------------------------------------
 test("country counts: regional + cussing + idioms, soroche/puna retagged", () => {
-  assert.deepEqual(countryCounts(DECK), { general: 1740, EC: 57, PE: 56, CL: 56, AR: 57 });
+  assert.deepEqual(countryCounts(DECK), { general: 1908, EC: 57, PE: 56, CL: 56, AR: 57 });
   const slang = DECK.filter((c) => c.category === "slang");
   assert.equal(slang.length, 120);
   assert.equal(slang.filter((c) => c.country === "PE").length, 30);
@@ -52,10 +52,10 @@ test("buildSession respects country filter (incl. vos drills)", () => {
   assert.ok(ec.length > 0);
   assert.ok(ec.every(({ card }) => card.country === "EC" || card.country === "general"));
   assert.ok(!ec.some(({ card }) => card.person === "vos"));
-  const ar = buildSession(ALL, {}, T0, 60, { country: "AR" });
+  const ar = buildSession(ALL, {}, T0, 120, { country: "AR" });
   assert.ok(ar.some(({ card }) => card.person === "vos"), "vos drills appear for AR");
   assert.ok(ar.every(({ card }) => card.country === "AR" || card.country === "general"));
-  const pe = buildSession(ALL, {}, T0, 60, { country: "PE" });
+  const pe = buildSession(ALL, {}, T0, 120, { country: "PE" });
   assert.ok(pe.some(({ card }) => card.country === "PE"), "Peru slang appears for PE");
   assert.ok(pe.every(({ card }) => card.country === "PE" || card.country === "general"));
   assert.ok(!pe.some(({ card }) => card.person === "vos"));
@@ -168,7 +168,7 @@ function runCalibrator(answerFn) {
   return { state: s, items };
 }
 
-test("calibrator: 63 items, all domains covered, adaptive difficulty", () => {
+test("calibrator: 70 items, all domains covered, adaptive difficulty", () => {
   const { state, items } = runCalibrator(() => true);
   assert.equal(items.length, CALIBRATOR_LENGTH);
   assert.equal(new Set(items.map((i) => i.index)).size, CALIBRATOR_LENGTH);
@@ -181,7 +181,7 @@ test("calibrator: 63 items, all domains covered, adaptive difficulty", () => {
   const wrong = runCalibrator(() => false);
   const wrongGrammar = wrong.items.filter((i) => i.domain === "grammar");
   assert.ok(wrongGrammar[1].difficulty < wrongGrammar[0].difficulty);
-  assert.equal(CALIBRATOR_BANK.length, 228);
+  assert.equal(CALIBRATOR_BANK.length, 256);
 });
 
 test("calibrator scoring: all-correct > mixed > all-wrong; sets profile", () => {

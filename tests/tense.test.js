@@ -13,8 +13,8 @@ test("phrases tagged by tense",()=>{
   assert.equal(tenseOfPhrase("Dormí muy mal anoche."),"past");
   for(const p of PHRASES) assert.ok(p.tense&&p.tenses.includes(p.tense),p.id);
   assert.ok(phrasesByTense("present").length>=50);});
-test("UI wiring tense focus, SW v70",()=>{
+test("UI wiring tense focus, SW v71",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   assert.match(html,/id="verb-tense-focus"/); assert.match(html,/tense:future/);
-  assert.match(html,/v70</); assert.match(sw,/spanish-app-v70/);});
+  assert.match(html,/v71</); assert.match(sw,/spanish-app-v71/);});

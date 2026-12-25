@@ -66,6 +66,13 @@ export const GRAPH_NODES = [
     ["travel", "weather", "mountain"], ["medical", "rock-climbing"]),
   n("altitude-medicine", "Altitude & expedition medicine", 3,
     ["altitude", "medical"], ["alpinism", "medical"]),
+  n("cars", "Cars (parts, types, driving)", 2, ["cars"], ["transportation"], ["vehicles"]),
+  n("boats", "Boats & sailing", 2, ["boats"], ["transportation"], ["water"]),
+  n("bicycles", "Bicycles & cycling", 2, ["bicycles"], ["transportation"], ["sports"]),
+  n("motorcycles", "Motorcycles", 2, ["motorcycles"], ["transportation"], ["vehicles"]),
+  n("snow-ice", "Snow & ice types", 2, ["snow-ice"], ["weather", "mountain"], ["alpinism"]),
+  n("clouds", "Clouds & sky", 2, ["clouds"], ["weather"], ["mountain"]),
+  n("glaciers", "Glaciers & crevasses", 3, ["glaciers"], ["mountain", "weather"], ["alpinism", "snow-ice"]),
   n("register", "Slang, idioms & register", 3, ["slang", "idioms", "cussing"],
     ["urban"], ["tourism"]),
 ];

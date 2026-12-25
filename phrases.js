@@ -1,7 +1,7 @@
 // Phrases — short common phrases drilled as mini-dialogues (ARCHITECTURE.md §A).
 // Tuple: [category, situationEn, es, en, replyEs, replyEn, difficulty 1-4].
 // Ecuador usted forms where relevant. Pure module, no DOM/storage.
-export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations","positional","comparative"];
+export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations","positional","comparative","cars","boats","bicycles","motorcycles","snow-ice","clouds","glaciers"];
 const RAW = [
   ["travel", "Ask someone to repeat slowly", "¿Puede repetirlo más despacio, por favor?", "Can you repeat that more slowly, please?", "Claro, con gusto.", "Of course, gladly.", 1],
   ["travel", "Ask where the bus to Quito leaves", "¿De dónde sale el bus a Quito?", "Where does the bus to Quito leave from?", "Sale de la terminal, andén tres.", "It leaves from the terminal, platform three.", 2],
@@ -198,12 +198,47 @@ const RAW = [
   ["comparative", "Ask cheaper", "¿Tiene algo más barato?", "Do you have something cheaper?", "Este es más barato.", "This one is cheaper.", 1],
   ["comparative", "Say colder", "La cumbre es más fría que el refugio.", "The summit is colder than the refuge.", "Mucho más fría.", "Much colder.", 2],
   ["comparative", "Ask larger", "¿Tiene uno más grande?", "Do you have a larger one?", "Sí, este es más grande.", "Yes, this one is larger.", 1],
+  ["cars", "Ask flat tire", "¿Puede revisar el neumático pinchado?", "Can you check the flat tire?", "Sí, lo cambio ahora.", "Yes, I'll change it now.", 2],
+  ["cars", "Ask gasoline", "¿Dónde hay gasolina cerca?", "Where is gasoline nearby?", "A dos cuadras.", "Two blocks away.", 1],
+  ["cars", "Say won't start", "El coche no arranca.", "The car won't start.", "Puede ser la batería.", "It may be the battery.", 2],
+  ["cars", "Ask 4x4", "¿Necesitamos un todoterreno para el refugio?", "Do we need a 4x4 for the refuge?", "Sí, el camino es malo.", "Yes, the road is bad.", 2],
+  ["cars", "Ask park", "¿Dónde puedo estacionar?", "Where can I park?", "Junto al hotel.", "Next to the hotel.", 1],
+  ["boats", "Ask departure", "¿A qué hora zarpa el barco?", "What time does the boat depart?", "A las seis de la mañana.", "At six in the morning.", 1],
+  ["boats", "Ask life jacket", "¿Tiene chalecos salvavidas?", "Do you have life jackets?", "Sí, para todos.", "Yes, for everyone.", 1],
+  ["boats", "Say seasick", "Estoy mareado.", "I'm seasick.", "Siéntese en la popa.", "Sit in the stern.", 1],
+  ["boats", "Ask harbor", "¿El puerto está lejos?", "Is the harbor far?", "No, a diez minutos.", "No, ten minutes away.", 1],
+  ["boats", "Ask anchor", "¿Podemos anclar en la bahía?", "Can we anchor in the bay?", "Sí, es tranquila.", "Yes, it's calm.", 2],
+  ["bicycles", "Ask rent bike", "¿Alquilan bicicletas de montaña?", "Do you rent mountain bikes?", "Sí, por día.", "Yes, by the day.", 1],
+  ["bicycles", "Say flat", "Pinché la rueda.", "I got a flat tire.", "Tengo un parche.", "I have a patch.", 2],
+  ["bicycles", "Ask pump", "¿Tiene una bomba de aire?", "Do you have an air pump?", "Sí, aquí está.", "Yes, here it is.", 1],
+  ["bicycles", "Ask bike lane", "¿Hay ciclovía hasta el lago?", "Is there a bike lane to the lake?", "Sí, sigue el río.", "Yes, it follows the river.", 2],
+  ["bicycles", "Ask helmet", "¿El casco está incluido?", "Is the helmet included?", "Sí, incluido.", "Yes, included.", 1],
+  ["motorcycles", "Ask rent moto", "¿Alquilan motocicletas?", "Do you rent motorcycles?", "Sí, con casco.", "Yes, with a helmet.", 1],
+  ["motorcycles", "Say loud", "El escape es muy ruidoso.", "The exhaust is very loud.", "Sí, es potente.", "Yes, it's powerful.", 1],
+  ["motorcycles", "Ask clutch", "El embrague está duro.", "The clutch is stiff.", "Lo ajustamos.", "We'll adjust it.", 2],
+  ["motorcycles", "Ask dirt road", "¿La moto de cross sube ese camino?", "Can the dirt bike go up that road?", "Sí, sin problema.", "Yes, no problem.", 2],
+  ["motorcycles", "Say skid", "La moto derrapó en la grava.", "The motorcycle skidded on the gravel.", "¿Está bien?", "Are you okay?", 2],
+  ["snow-ice", "Ask powder", "¿Hay nieve polvo arriba?", "Is there powder snow up high?", "Sí, profunda.", "Yes, deep.", 1],
+  ["snow-ice", "Warn slab", "Cuidado con la placa de viento.", "Careful with the wind slab.", "Gracias, lo evito.", "Thanks, I'll avoid it.", 2],
+  ["snow-ice", "Say rime", "La escarcha cubre la tienda.", "Rime covers the tent.", "Hace mucho frío.", "It's very cold.", 2],
+  ["snow-ice", "Ask frozen", "¿El lago está congelado?", "Is the lake frozen?", "Sí, completamente.", "Yes, completely.", 1],
+  ["snow-ice", "Warn slippery", "El hielo está resbaladizo.", "The ice is slippery.", "Uso crampones.", "I'll use crampons.", 1],
+  ["clouds", "Say sea of clouds", "Estamos sobre el mar de nubes.", "We're above the sea of clouds.", "¡Qué vista!", "What a view!", 2],
+  ["clouds", "Ask clear", "¿Se va a despejar?", "Will it clear up?", "Sí, por la mañana.", "Yes, in the morning.", 1],
+  ["clouds", "Warn storm", "El cumulonimbo trae tormenta.", "The thunderhead brings a storm.", "Bajamos ahora.", "We descend now.", 2],
+  ["clouds", "Say fog", "La niebla cubre la cumbre.", "Fog covers the summit.", "Esperamos aquí.", "We wait here.", 1],
+  ["clouds", "Say lenticular", "La nube lenticular indica viento fuerte.", "The lenticular cloud indicates strong wind.", "Mejor esperar.", "Better to wait.", 3],
+  ["glaciers", "Warn crevasse", "Cuidado, hay una grieta.", "Careful, there's a crevasse.", "La veo, gracias.", "I see it, thanks.", 1],
+  ["glaciers", "Ask rope up", "¿Nos encordamos aquí?", "Shall we rope up here?", "Sí, antes del glaciar.", "Yes, before the glacier.", 2],
+  ["glaciers", "Ask bergschrund", "¿La rimaya está abierta?", "Is the bergschrund open?", "Sí, pero hay puente.", "Yes, but there's a bridge.", 3],
+  ["glaciers", "Say couloir steep", "El corredor es muy empinado.", "The couloir is very steep.", "Subimos con dos piolets.", "We climb with two axes.", 2],
+  ["glaciers", "Warn serac", "El serac puede caer.", "The serac may fall.", "Pasamos rápido.", "We move fast past it.", 2]
 ];
 
 // Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map
 // onto deck themes so a category session mixes vocab+phrases+closed.
 export const PHRASE_CATEGORY_TAGS={travel:["travel"],refugio:["lodging","mountaineering"],
-  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"],cocktails:["cocktails","drinks"],ceviche:["ceviche","seafood","food"],asado:["asado","food"],geography:["geography", "nature"],sports:["sports"],entertainment:["entertainment"],dancing:["dancing", "entertainment", "sports"],anatomy:["anatomy", "body"],stem:["stem"],fruits:["fruits", "food"],vegetables:["vegetables", "food"],measurements:["measurements", "units", "counting"],currency:["currency", "shopping", "counting"]};
+  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"],cocktails:["cocktails","drinks"],ceviche:["ceviche","seafood","food"],asado:["asado","food"],geography:["geography", "nature"],sports:["sports"],entertainment:["entertainment"],dancing:["dancing", "entertainment", "sports"],anatomy:["anatomy", "body"],stem:["stem"],fruits:["fruits", "food"],vegetables:["vegetables", "food"],measurements:["measurements", "units", "counting"],currency:["currency", "shopping", "counting"],cars:["cars","transportation","vehicles"],boats:["boats","transportation","water"],bicycles:["bicycles","transportation","sports"],motorcycles:["motorcycles","transportation","vehicles"],"snow-ice":["snow-ice","weather","mountain"],clouds:["clouds","weather"],glaciers:["glaciers","mountain","mountaineering"]};
 export const PHRASES = RAW.map(([category,situation,es,en,replyEs,replyEn,difficulty],i)=>({
   id:`phrase-${category}-${i+1}`, category, categories:PHRASE_CATEGORY_TAGS[category],
   type:"phrase", situation, es, en, replyEs, replyEn, difficulty }));

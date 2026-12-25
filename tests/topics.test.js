@@ -26,7 +26,7 @@ test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 1966);
+  assert.equal(DECK.length, 2134);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -160,7 +160,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v70/);
+  assert.match(sw, /spanish-app-v71/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -277,7 +277,7 @@ test("cussing/idioms are proficiency domains with calibrator coverage", () => {
     const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
     assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   }
-  assert.equal(CALIBRATOR_LENGTH, 63);
+  assert.equal(CALIBRATOR_LENGTH, 70);
 });
 
 // Dec 17, 2026 adjective audit: every general category carries common

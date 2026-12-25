@@ -41,7 +41,7 @@ export const DOMAINS = [
   "food", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "cars", "boats", "bicycles", "motorcycles", "snow-ice", "clouds", "glaciers", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
@@ -472,15 +472,43 @@ export const CALIBRATOR_BANK = [
   item("comparative", 2, "type", "Say in Spanish: larger than", "mas grande que"),
   item("comparative", 3, "type", "Say in Spanish: colder than yesterday", "mas frio que ayer"),
   item("comparative", 4, "type", "Say in Spanish: the best of all", "el mejor de todos"),
+  item("cars", 1, "type", "Say in Spanish: the engine", "el motor"),
+  item("cars", 2, "type", "Say in Spanish: flat tire", "neumatico pinchado"),
+  item("cars", 3, "type", "Say in Spanish: seat belt", "cinturon de seguridad"),
+  item("cars", 4, "type", "Say in Spanish: we need a 4x4 for the refuge", "necesitamos un todoterreno para el refugio"),
+  item("boats", 1, "type", "Say in Spanish: the boat", "el barco"),
+  item("boats", 2, "type", "Say in Spanish: life jacket", "chaleco salvavidas"),
+  item("boats", 3, "type", "Say in Spanish: anchor in the bay", "anclar en la bahia"),
+  item("boats", 4, "type", "Say in Spanish: what time does it depart", "a que hora zarpa"),
+  item("bicycles", 1, "type", "Say in Spanish: the bicycle", "la bicicleta"),
+  item("bicycles", 2, "type", "Say in Spanish: mountain bike", "bicicleta de montana"),
+  item("bicycles", 3, "type", "Say in Spanish: I got a flat", "pinche la rueda"),
+  item("bicycles", 4, "type", "Say in Spanish: is the helmet included", "el casco esta incluido"),
+  item("motorcycles", 1, "type", "Say in Spanish: the motorcycle", "la motocicleta"),
+  item("motorcycles", 2, "type", "Say in Spanish: the clutch", "el embrague"),
+  item("motorcycles", 3, "type", "Say in Spanish: dirt bike", "moto de cross"),
+  item("motorcycles", 4, "type", "Say in Spanish: it skidded on gravel", "derrapo en la grava"),
+  item("snow-ice", 1, "type", "Say in Spanish: powder snow", "nieve polvo"),
+  item("snow-ice", 2, "type", "Say in Spanish: wind slab", "placa de viento"),
+  item("snow-ice", 3, "type", "Say in Spanish: rime covers the tent", "la escarcha cubre la tienda"),
+  item("snow-ice", 4, "type", "Say in Spanish: careful, slippery ice", "cuidado hielo resbaladizo"),
+  item("clouds", 1, "type", "Say in Spanish: the cloud", "la nube"),
+  item("clouds", 2, "type", "Say in Spanish: sea of clouds", "mar de nubes"),
+  item("clouds", 3, "type", "Say in Spanish: will it clear up", "se va a despejar"),
+  item("clouds", 4, "type", "Say in Spanish: lenticular means strong wind", "lenticular indica viento fuerte"),
+  item("glaciers", 1, "type", "Say in Spanish: the crevasse", "la grieta"),
+  item("glaciers", 2, "type", "Say in Spanish: the bergschrund", "la rimaya"),
+  item("glaciers", 3, "type", "Say in Spanish: rope up before the glacier", "encordarse antes del glaciar"),
+  item("glaciers", 4, "type", "Say in Spanish: the couloir is steep", "el corredor es empinado")
 ];
-export const CALIBRATOR_LENGTH = 63;
+export const CALIBRATOR_LENGTH = 70;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "positional", "comparative", "cars", "boats", "bicycles", "motorcycles", "snow-ice", "clouds", "glaciers", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
   "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
