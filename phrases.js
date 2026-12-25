@@ -1,7 +1,7 @@
 // Phrases — short common phrases drilled as mini-dialogues (ARCHITECTURE.md §A).
 // Tuple: [category, situationEn, es, en, replyEs, replyEn, difficulty 1-4].
 // Ecuador usted forms where relevant. Pure module, no DOM/storage.
-export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water"];
+export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado","geography","sports","entertainment","dancing","anatomy","stem","fruits","vegetables","measurements","currency","transportation","water","sea-animals","land-animals","birds","insects","buildings","relations"];
 const RAW = [
   ["travel", "Ask someone to repeat slowly", "¿Puede repetirlo más despacio, por favor?", "Can you repeat that more slowly, please?", "Claro, con gusto.", "Of course, gladly.", 1],
   ["travel", "Ask where the bus to Quito leaves", "¿De dónde sale el bus a Quito?", "Where does the bus to Quito leave from?", "Sale de la terminal, andén tres.", "It leaves from the terminal, platform three.", 2],
@@ -158,6 +158,36 @@ const RAW = [
   ["water", "Say waves big", "Las olas están grandes hoy.", "The waves are big today.", "Mejor no nadar.", "Better not swim.", 1],
   ["water", "Ask harbor", "¿Dónde queda el puerto?", "Where is the harbor?", "Al final del bulevar.", "At the end of the boulevard.", 1],
   ["water", "Ask rapids", "¿Los rápidos son peligrosos?", "Are the rapids dangerous?", "Con guía, no.", "With a guide, no.", 2],
+  ["sea-animals", "Ask whales", "¿Se ven ballenas aquí?", "Are whales seen here?", "En temporada, sí.", "In season, yes.", 2],
+  ["sea-animals", "Say dolphin", "Vi un delfín cerca del barco.", "I saw a dolphin near the boat.", "¡Qué suerte!", "How lucky!", 1],
+  ["sea-animals", "Ask jellyfish", "¿Hay medusas en la playa?", "Are there jellyfish at the beach?", "Hoy no, el agua está limpia.", "Not today, water is clean.", 2],
+  ["sea-animals", "Ask turtles", "¿Las tortugas ponen huevos aquí?", "Do turtles lay eggs here?", "Sí, en la noche.", "Yes, at night.", 2],
+  ["sea-animals", "Say seal", "La foca está en la roca.", "The seal is on the rock.", "No se acerque mucho.", "Don't get too close.", 1],
+  ["land-animals", "Ask llamas", "¿Las llamas cargan peso?", "Do llamas carry weight?", "Sí, unos treinta kilos.", "Yes, about thirty kilos.", 2],
+  ["land-animals", "Say dog follows", "El perro nos sigue en el sendero.", "The dog follows us on the trail.", "Es de la comunidad.", "It belongs to the community.", 2],
+  ["land-animals", "Ask puma", "¿Hay pumas en esta zona?", "Are there pumas in this area?", "Sí, pero se ven poco.", "Yes, but rarely seen.", 2],
+  ["land-animals", "Ask alpaca wool", "¿La lana de alpaca es suave?", "Is alpaca wool soft?", "Muy suave y caliente.", "Very soft and warm.", 1],
+  ["land-animals", "Say bear", "El oso de anteojos vive en el bosque.", "The spectacled bear lives in the forest.", "Está protegido.", "It's protected.", 2],
+  ["birds", "Ask condor", "¿Ese es un cóndor?", "Is that a condor?", "Sí, el cóndor andino.", "Yes, the Andean condor.", 1],
+  ["birds", "Say hummingbird", "Un colibrí en las flores.", "A hummingbird in the flowers.", "Hay muchos aquí.", "There are many here.", 1],
+  ["birds", "Ask owl", "¿El búho caza de noche?", "Does the owl hunt at night?", "Sí, es nocturno.", "Yes, it's nocturnal.", 2],
+  ["birds", "Ask penguins", "¿Hay pingüinos en Galápagos?", "Are there penguins in Galapagos?", "Sí, pequeños y rápidos.", "Yes, small and fast.", 2],
+  ["birds", "Say flock", "Las aves vuelan en bandada.", "The birds fly in a flock.", "Van hacia el lago.", "They're heading to the lake.", 2],
+  ["insects", "Say mosquito bite", "Me picó un mosquito.", "A mosquito bit me.", "Ponga crema.", "Put on cream.", 1],
+  ["insects", "Ask bees", "¿Las abejas hacen miel aquí?", "Do bees make honey here?", "Sí, miel de la zona.", "Yes, local honey.", 1],
+  ["insects", "Say butterfly", "La mariposa es de colores vivos.", "The butterfly is brightly colored.", "Es una monarca.", "It's a monarch.", 2],
+  ["insects", "Ask spider", "¿La araña es peligrosa?", "Is the spider dangerous?", "No, esta no.", "No, this one isn't.", 2],
+  ["insects", "Say firefly", "Una luciérnaga en la noche.", "A firefly at night.", "Brilla verde.", "It glows green.", 1],
+  ["buildings", "Ask old building", "¿Qué edificio es ese?", "What building is that?", "La catedral colonial.", "The colonial cathedral.", 1],
+  ["buildings", "Ask floors", "¿Cuántos pisos tiene?", "How many floors does it have?", "Veinte pisos.", "Twenty floors.", 1],
+  ["buildings", "Say bridge", "El puente cruza el cañón.", "The bridge crosses the canyon.", "Es muy alto.", "It's very high.", 1],
+  ["buildings", "Ask lighthouse", "¿El faro funciona todavía?", "Does the lighthouse still work?", "Sí, cada noche.", "Yes, every night.", 2],
+  ["buildings", "Say ruins", "El castillo está en ruinas.", "The castle is in ruins.", "Pero bien conservado.", "But well preserved.", 2],
+  ["relations", "Ask family", "¿Su familia vive aquí?", "Does your family live here?", "No, vive en otra ciudad.", "No, they live in another city.", 1],
+  ["relations", "Say brother Australia", "Mi hermano vive en Australia.", "My brother lives in Australia.", "¡Lejos!", "Far away!", 1],
+  ["relations", "Introduce friend", "Le presento a mi amigo.", "Let me introduce my friend.", "Encantado.", "Pleased to meet you.", 1],
+  ["relations", "Ask married", "¿Está casado?", "Are you married?", "No, estoy soltero.", "No, I'm single.", 1],
+  ["relations", "Say miss family", "Extraño a mi familia.", "I miss my family.", "Es normal viajando.", "That's normal traveling.", 2],
 ];
 
 // Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map

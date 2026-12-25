@@ -41,7 +41,7 @@ export const DOMAINS = [
   "food", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
 ];
 /** @type {Record<string, string>} */
 export const DOMAIN_LABELS = Object.fromEntries(
@@ -440,15 +440,39 @@ export const CALIBRATOR_BANK = [
   item("water", 2, "type", "Say in Spanish: high tide", "marea alta"),
   item("water", 3, "type", "Say in Spanish: the river current", "la corriente del rio"),
   item("water", 4, "type", "Say in Spanish: safe to swim?", "segura para nadar"),
+  item("sea-animals", 1, "type", "Say in Spanish: the whale", "la ballena"),
+  item("sea-animals", 2, "type", "Say in Spanish: sea turtle", "tortuga marina"),
+  item("sea-animals", 3, "type", "Say in Spanish: jellyfish sting", "picadura de medusa"),
+  item("sea-animals", 4, "type", "Say in Spanish: saltwater fish", "pez de agua salada"),
+  item("land-animals", 1, "type", "Say in Spanish: the llama", "la llama"),
+  item("land-animals", 2, "type", "Say in Spanish: alpaca wool", "lana de alpaca"),
+  item("land-animals", 3, "type", "Say in Spanish: spectacled bear", "oso de anteojos"),
+  item("land-animals", 4, "type", "Say in Spanish: protected by law", "protegido por ley"),
+  item("birds", 1, "type", "Say in Spanish: the condor", "el condor"),
+  item("birds", 2, "type", "Say in Spanish: hummingbird", "el colibri"),
+  item("birds", 3, "type", "Say in Spanish: fly in a flock", "volar en bandada"),
+  item("birds", 4, "type", "Say in Spanish: nocturnal owl", "buho nocturno"),
+  item("insects", 1, "type", "Say in Spanish: the bee", "la abeja"),
+  item("insects", 2, "type", "Say in Spanish: mosquito bite", "picadura de mosquito"),
+  item("insects", 3, "type", "Say in Spanish: bees pollinate flowers", "las abejas polinizan las flores"),
+  item("insects", 4, "type", "Say in Spanish: brightly colored butterfly", "mariposa de colores vivos"),
+  item("buildings", 1, "type", "Say in Spanish: the building", "el edificio"),
+  item("buildings", 2, "type", "Say in Spanish: two-story house", "casa de dos pisos"),
+  item("buildings", 3, "type", "Say in Spanish: suspension bridge", "puente colgante"),
+  item("buildings", 4, "type", "Say in Spanish: well preserved ruins", "ruinas bien conservadas"),
+  item("relations", 1, "type", "Say in Spanish: the family", "la familia"),
+  item("relations", 2, "type", "Say in Spanish: my brother", "mi hermano"),
+  item("relations", 3, "type", "Say in Spanish: close friend", "amigo cercano"),
+  item("relations", 4, "type", "Say in Spanish: I miss my family", "extrano a mi familia"),
 ];
-export const CALIBRATOR_LENGTH = 55;
+export const CALIBRATOR_LENGTH = 61;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
+  "nature", "manmade", "feelings", "flora", "fauna", "geography", "entertainment", "dancing", "anatomy", "stem", "fruits", "vegetables", "measurements", "currency", "transportation", "water", "sea-animals", "land-animals", "birds", "insects", "buildings", "relations", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
   "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
