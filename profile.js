@@ -38,7 +38,7 @@ export { AREAS, AREA_LABELS };
 /** @type {string[]} */
 export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
-  "food", "shopping", "drinks", "seafood", "colors", "counting", "weather", "dates",
+  "food", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
   "nature", "manmade", "feelings", "flora", "fauna", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
@@ -384,15 +384,27 @@ export const CALIBRATOR_BANK = [
   item("seafood", 2, "type", "Say in Spanish: is the fish fresh?", "el pescado es fresco"),
   item("seafood", 3, "type", "Say in Spanish: grilled trout", "trucha a la plancha"),
   item("seafood", 4, "type", "Say in Spanish: no shellfish for me", "sin mariscos para mi"),
+  item("cocktails", 1, "type", "Say in Spanish: a pisco sour, please", "un pisco sour por favor"),
+  item("cocktails", 2, "type", "Say in Spanish: with lots of ice", "con mucho hielo"),
+  item("cocktails", 3, "type", "Say in Spanish: something alcohol-free", "algo sin alcohol"),
+  item("cocktails", 4, "type", "Say in Spanish: make it less strong", "menos fuerte por favor"),
+  item("ceviche", 1, "type", "Say in Spanish: fish ceviche", "ceviche de pescado"),
+  item("ceviche", 2, "type", "Say in Spanish: very spicy", "bien picante"),
+  item("ceviche", 3, "type", "Say in Spanish: what does the ceviche contain?", "que lleva el ceviche"),
+  item("ceviche", 4, "type", "Say in Spanish: mixed ceviche to share", "ceviche mixto para compartir"),
+  item("asado", 1, "type", "Say in Spanish: the grill", "la parrilla"),
+  item("asado", 2, "type", "Say in Spanish: steak medium", "bife a punto"),
+  item("asado", 3, "type", "Say in Spanish: what cuts do you have?", "que cortes tienen"),
+  item("asado", 4, "type", "Say in Spanish: compliments to the grill cook", "felicitaciones al parrillero"),
 ];
-export const CALIBRATOR_LENGTH = 38;
+export const CALIBRATOR_LENGTH = 41;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "shopping", "drinks", "seafood",
+  "nature", "manmade", "feelings", "flora", "fauna", "shopping", "drinks", "seafood", "cocktails", "ceviche", "asado",
   "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */

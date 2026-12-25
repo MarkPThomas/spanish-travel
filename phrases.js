@@ -1,7 +1,7 @@
 // Phrases — short common phrases drilled as mini-dialogues (ARCHITECTURE.md §A).
 // Tuple: [category, situationEn, es, en, replyEs, replyEn, difficulty 1-4].
 // Ecuador usted forms where relevant. Pure module, no DOM/storage.
-export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals"];
+export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals","cocktails","ceviche","asado"];
 const RAW = [
   ["travel", "Ask someone to repeat slowly", "¿Puede repetirlo más despacio, por favor?", "Can you repeat that more slowly, please?", "Claro, con gusto.", "Of course, gladly.", 1],
   ["travel", "Ask where the bus to Quito leaves", "¿De dónde sale el bus a Quito?", "Where does the bus to Quito leave from?", "Sale de la terminal, andén tres.", "It leaves from the terminal, platform three.", 2],
@@ -83,11 +83,27 @@ const RAW = [
   ["animals", "Ask if there are llamas nearby", "¿Hay llamas cerca de aquí?", "Are there llamas near here?", "Sí, pastan en el páramo.", "Yes, they graze on the páramo.", 2],
   ["animals", "Ask if the horse is gentle", "¿El caballo es manso?", "Is the horse gentle?", "Sí, es muy tranquilo.", "Yes, it's very calm.", 2],
   ["animals", "Say you saw a fox", "Vi un zorro en el camino.", "I saw a fox on the trail.", "¡Qué suerte!", "How lucky!", 1],
+  ["cocktails", "Ask what cocktails they have", "¿Qué cócteles tienen?", "What cocktails do you have?", "Pisco sour y mojito.", "Pisco sour and mojito.", 1],
+  ["cocktails", "Order a pisco sour", "Un pisco sour, por favor.", "A pisco sour, please.", "¿Con clara de huevo?", "With egg white?", 1],
+  ["cocktails", "Ask for it less strong", "¿Me lo hace menos fuerte, por favor?", "Can you make it less strong, please?", "Claro, con más hielo.", "Sure, with more ice.", 2],
+  ["cocktails", "Ask for something alcohol-free", "¿Tienen algo sin alcohol?", "Do you have anything alcohol-free?", "Sí, un mojito sin alcohol.", "Yes, an alcohol-free mojito.", 2],
+  ["cocktails", "Ask what the local drink is", "¿Cuál es el trago típico de aquí?", "What is the typical drink here?", "La piscola, en Chile.", "The piscola, in Chile.", 2],
+  ["ceviche", "Ask what the ceviche contains", "¿Qué lleva el ceviche?", "What does the ceviche contain?", "Pescado, limón, cebolla y ají.", "Fish, lime, onion and chili.", 2],
+  ["ceviche", "Ask if it is made to order", "¿El ceviche es al instante?", "Is the ceviche made to order?", "Sí, se prepara al momento.", "Yes, it's prepared on the spot.", 2],
+  ["ceviche", "Order mixed ceviche to share", "Un ceviche mixto para compartir.", "A mixed ceviche to share.", "¿Bien picante o suave?", "Very spicy or mild?", 2],
+  ["ceviche", "Ask for extra toasted corn", "¿Me trae más cancha, por favor?", "Can you bring me more toasted corn, please?", "Enseguida.", "Right away.", 2],
+  ["ceviche", "Say the marinade is great", "La leche de tigre está buenísima.", "The marinade is excellent.", "Es el secreto de la casa.", "It's the house secret.", 3],
+  ["asado", "Ask what cuts there are", "¿Qué cortes tienen hoy?", "What cuts do you have today?", "Vacío, entraña y tira de asado.", "Flank, skirt steak and short ribs.", 2],
+  ["asado", "Order steak medium", "El bife a punto, por favor.", "The steak medium, please.", "Perfecto, jugoso por dentro.", "Perfect, juicy inside.", 2],
+  ["asado", "Ask for chimichurri", "¿Me trae chimichurri, por favor?", "Can you bring me chimichurri, please?", "Claro, aquí tiene.", "Sure, here you are.", 1],
+  ["asado", "Ask if it is charcoal grilled", "¿Es a la parrilla con carbón?", "Is it grilled over charcoal?", "Sí, todo a las brasas.", "Yes, everything over embers.", 2],
+  ["asado", "Compliment the grill cook", "Felicitaciones al parrillero.", "Compliments to the grill cook.", "¡Gracias! ¿Un poco más?", "Thanks! A little more?", 2],
 ];
+
 // Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map
 // onto deck themes so a category session mixes vocab+phrases+closed.
 export const PHRASE_CATEGORY_TAGS={travel:["travel"],refugio:["lodging","mountaineering"],
-  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"]};
+  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"],cocktails:["cocktails","drinks"],ceviche:["ceviche","seafood","food"],asado:["asado","food"]};
 export const PHRASES = RAW.map(([category,situation,es,en,replyEs,replyEn,difficulty],i)=>({
   id:`phrase-${category}-${i+1}`, category, categories:PHRASE_CATEGORY_TAGS[category],
   type:"phrase", situation, es, en, replyEs, replyEn, difficulty }));

@@ -141,7 +141,7 @@ test("verb activity UI wiring: gate, matrix, drag/drop, speak, persistence", () 
   assert.doesNotMatch(app,
     /<th>1st person<\/th><th>2nd person<\/th><th>3rd person<\/th>/);
   assert.match(sw, /verb-activity\.js/);
-  assert.match(sw, /spanish-app-v65/);
+  assert.match(sw, /spanish-app-v66/);
 });
 
 test("verb definition: single tap selects, submit or double-tap checks", () => {

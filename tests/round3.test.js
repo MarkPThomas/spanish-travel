@@ -16,7 +16,7 @@ const ALL = [...DECK, ...GRAMMAR_CARDS];
 
 // --- Country-tagged vocab ---------------------------------------------------
 test("country counts: regional + cussing + idioms, soroche/puna retagged", () => {
-  assert.deepEqual(countryCounts(DECK), { general: 1200, EC: 57, PE: 56, CL: 56, AR: 57 });
+  assert.deepEqual(countryCounts(DECK), { general: 1272, EC: 57, PE: 56, CL: 56, AR: 57 });
   const slang = DECK.filter((c) => c.category === "slang");
   assert.equal(slang.length, 120);
   assert.equal(slang.filter((c) => c.country === "PE").length, 30);
@@ -168,7 +168,7 @@ function runCalibrator(answerFn) {
   return { state: s, items };
 }
 
-test("calibrator: 38 items, all domains covered, adaptive difficulty", () => {
+test("calibrator: 41 items, all domains covered, adaptive difficulty", () => {
   const { state, items } = runCalibrator(() => true);
   assert.equal(items.length, CALIBRATOR_LENGTH);
   assert.equal(new Set(items.map((i) => i.index)).size, CALIBRATOR_LENGTH);
@@ -181,7 +181,7 @@ test("calibrator: 38 items, all domains covered, adaptive difficulty", () => {
   const wrong = runCalibrator(() => false);
   const wrongGrammar = wrong.items.filter((i) => i.domain === "grammar");
   assert.ok(wrongGrammar[1].difficulty < wrongGrammar[0].difficulty);
-  assert.equal(CALIBRATOR_BANK.length, 140);
+  assert.equal(CALIBRATOR_BANK.length, 152);
 });
 
 test("calibrator scoring: all-correct > mixed > all-wrong; sets profile", () => {

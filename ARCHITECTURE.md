@@ -414,3 +414,15 @@ annually** (`RETEST_INTERVALS_DAYS`). Passing a re-test (≥80%)
 advances the stage; failing generates a **refresher plan** from the
 node's weakest categories and resets to weekly. Due re-tests surface
 at the top of the graph in Profile.
+
+## Food subcategories (Mark, Dec 25 — built v66)
+
+Drinks → **cocktails** (alcoholic/cocktails: pisco sour, piscola,
+terremoto, fernet con coca…), **ceviche** (raw seafood cured in lime
+juice with red onion, cilantro, ají, salt; leche de tigre marinade;
+camote/choclo/cancha sides, chifles in Ecuador; tiradito related), and
+Argentine **asado** (parrilla grill, parrillero, cortes: tira de asado,
+vacío, entraña, bife de chorizo, ojo de bife; chimichurri, brasas).
+Each: 24 vocab + 5 phrases, proficiency domain + calibrator items,
+graph node level 2 (cocktails←drinks, ceviche←seafood, asado←food).
+Note: *sapo* = toad — not the BBQ word.

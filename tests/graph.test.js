@@ -44,10 +44,10 @@ test("retest fadeout + refresher on weak retest",()=>{
   assert.match(r.refresher.title,/Refresher/);
   assert.equal(g.customPlans.at(-1).title,r.refresher.title);
   assert.equal(r.nextLabel,"weekly"); });
-test("UI wiring v65",()=>{
+test("UI wiring v66",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   for(const id of ["category-graph","due-retests"]) assert.match(html,new RegExp(`id="${id}"`));
-  assert.match(html,/v65</); assert.match(app,/planForGoal/); assert.match(app,/recordRetest/);
-  assert.match(sw,/spanish-app-v65/); assert.match(sw,/"graph\.js"/); });
+  assert.match(html,/v66</); assert.match(app,/planForGoal/); assert.match(app,/recordRetest/);
+  assert.match(sw,/spanish-app-v66/); assert.match(sw,/"graph\.js"/); });

@@ -115,7 +115,7 @@ export const PLANS = [
   { id: "foundations", title: "Foundations", custom: false, units: [
     unit("Counting, days & time", "reading", ["counting", "dates"]),
     unit("Travel essentials", "reading", ["travel", "transport"]),
-    unit("Food, drinks & seafood", "writing", ["food", "drinks", "seafood"]),
+    unit("Food, drinks & seafood", "writing", ["food", "drinks", "seafood", "cocktails", "ceviche", "asado"]),
     unit("Shopping & transactions", "speaking", ["shopping", "counting"]),
     unit("Directions & weather", "listening", ["directions", "weather"]),
     unit("Say it out loud", "speaking", ["travel", "food", "feelings"])] },

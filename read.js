@@ -347,6 +347,10 @@ const FUNCTION_WORDS = {
 // lemmaCandidates below, so OCR text does not go definitionless just
 // because a word is plural, gendered, a participle, or conjugated.
 const COMMON_DEFINITIONS = {
+  maracuya: ["passion fruit", "noun"], ingrediente: ["ingredient", "noun"],
+  whisky: ["whisky", "noun"], crocante: ["crunchy", "adjective"],
+  humedecer: ["to moisten", "verb"], pizza: ["pizza", "noun"],
+  bife: ["steak (Argentina)", "noun"],
   faltar: ["to be missing / to lack", "verb"],
   esperar: ["to wait / to hope", "verb"],
   necesitar: ["to need", "verb"],
