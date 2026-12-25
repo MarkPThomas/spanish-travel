@@ -435,3 +435,17 @@ export function verbTenseProgress(state, tense) {
   return { filled, submitted: slot?.submitted || null,
     savedAt: slot?.savedAt || null };
 }
+
+// Tense-focused practice (Mark Dec 25): verbs approached two ways —
+// all tenses/forms per verb, or one tense grouping across verbs.
+export const TENSE_FOCUS = {
+  all: { label: "All tenses", tenses: VERB_TENSES },
+  present: { label: "Present only", tenses: ["present"] },
+  past: { label: "Past (preterite + imperfect)", tenses: ["preterite", "imperfect"] },
+  future: { label: "Future only", tenses: ["future"] },
+  imperative: { label: "Imperative only", tenses: ["command"] },
+  conditional: { label: "Conditional only", tenses: ["conditional"] },
+  subjunctive: { label: "Subjunctive only", tenses: ["subjunctive"] },
+};
+export const tensesForFocus = (focus) =>
+  (TENSE_FOCUS[focus] || TENSE_FOCUS.all).tenses;

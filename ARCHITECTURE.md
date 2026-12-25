@@ -345,6 +345,23 @@ the existing mode rows (reading only, choose-5 + write), SRS + score
 wired. It proves the item/engine shape on real content before the
 full engine extraction is generalized to Speech.
 
+## Verbs two directions + tense groupings (Mark, Dec 25)
+
+Verbs are approached **two ways**: (1) per-verb, all tenses/forms
+(existing matrix), and (2) **tense-focused** — one tense grouping
+across many verbs (only future, only past = preterite+imperfect,
+only imperative…). Tense is another orthogonal tag/filter, peer to
+category: `TENSE_FOCUS` in `verb-activity.js` (all/present/past/
+future/imperative/conditional/subjunctive); focused mode restricts
+tense tabs and keeps the tense as you move verb to verb.
+
+Tense groupings also apply to **phrases/speech**: longer phrases
+naturally contain verbs and are open-ended; short/common phrases are
+somewhat closed lists. Both carry `tense`/`tenses[]` tags
+(`tenseOfPhrase` in `phrases.js`, phrase + likely reply) so a
+tense-focused session can mix conjugation cells, phrases, and later
+passage sentences — same orthogonal-tag rule as categories.
+
 ## Gamification & personalization — placeholder
 
 Coming in a later prompt from Mark. Not designed here. Hooks it will

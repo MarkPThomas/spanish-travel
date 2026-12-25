@@ -13,8 +13,8 @@ test("completion % mature/total",()=>{
   const c=setCompletion(days,prog);
   assert.deepEqual([c.total,c.seen,c.mature,c.pct],[7,2,1,14]);
   assert.match(completionText(days,prog),/1\/7 mature \(14%\)/);});
-test("UI wiring closed sets, SW v62",()=>{
+test("UI wiring closed sets, SW v63",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
-  assert.match(html,/id="closed-sets"/); assert.match(html,/v62</);
-  assert.match(sw,/spanish-app-v62/); assert.match(sw,/"closed\.js"/);});
+  assert.match(html,/id="closed-sets"/); assert.match(html,/v63</);
+  assert.match(sw,/spanish-app-v63/); assert.match(sw,/"closed\.js"/);});

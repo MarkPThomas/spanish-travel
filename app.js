@@ -43,13 +43,13 @@ import { speak, listenOnce, recognitionAvailable,
   ttsAvailable, rateLabel } from "./speech.js";
 import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
   from "./modality.js";
-import { PHRASES, phrasesFor, phraseChoices } from "./phrases.js";
+import { PHRASES, phrasesFor, phraseChoices, phrasesByTense } from "./phrases.js";
 import { normalizePractice, rollPractice, orderQueue, mixedCategoryPool, choicesFor } from "./practice.js";
 import { CLOSED_SETS, CLOSED_ITEMS, closedSet, completionText } from "./closed.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
-  submitVerbTense, verbTenseProgress } from "./verb-activity.js";
+  submitVerbTense, verbTenseProgress, TENSE_FOCUS, tensesForFocus } from "./verb-activity.js";
 
 const ALL_CARDS = [...DECK, ...GRAMMAR_CARDS];
 const byId = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
@@ -1180,14 +1180,14 @@ $("#match-size").addEventListener("change", newMatchRound);
 // separately.
 const VERB_ACTIVITY_KEY = "spanish-verb-activity-v1";
 const verbPoolList = verbPool(DECK);
-let verbActivity = { index: 0, tense: "present", mode: "aided",
+let verbActivity = { index: 0, tense: "present", mode: "aided", tenseFocus: "all",
   byVerb: {} };
 try {
   const saved = JSON.parse(localStorage.getItem(VERB_ACTIVITY_KEY) || "null");
   if (saved && typeof saved === "object") verbActivity = {
     index: Math.min(Math.max(0, saved.index || 0), verbPoolList.length - 1),
     tense: VERB_TENSES.includes(saved.tense) ? saved.tense : "present",
-    mode: VERB_MODES.includes(saved.mode) ? saved.mode : "aided",
+    mode: VERB_MODES.includes(saved.mode) ? saved.mode : "aided", tenseFocus: TENSE_FOCUS[saved.tenseFocus] ? saved.tenseFocus : "all",
     byVerb: saved.byVerb || {} };
 } catch {}
 let selectedVerbChip = null;
@@ -1212,6 +1212,7 @@ function persistVerbActivity() {
 function renderVerbActivity() {
   const verb = currentVerb();
   const state = currentVerbState();
+  const tf=$("#verb-tense-focus"); if(tf) tf.value=verbActivity.tenseFocus;
   setText("#verb-position",
     `Verb ${verbActivity.index + 1} of ${verbPoolList.length}`);
   setText("#verb-infinitive", verb.es);
@@ -1241,7 +1242,7 @@ function renderVerbMatrix() {
   const state = currentVerbState();
   const tense = verbActivity.tense;
   const slot = state.tenses[tense];
-  $("#verb-tense-tabs").innerHTML = VERB_TENSES.map((t) => {
+  $("#verb-tense-tabs").innerHTML = tensesForFocus(verbActivity.tenseFocus).map((t) => {
     const progress = verbTenseProgress(state, t);
     const mark = progress.submitted
       ? ` ✓${progress.submitted.correct}/${progress.submitted.total}`
@@ -1375,6 +1376,12 @@ $("#verb-next")?.addEventListener("click", () => {
     verbActivity.index + 1);
   selectedVerbChip = null; selectedVerbVocabChoice = null;
   lastVerbVocabTap = null; renderVerbActivity();
+});
+$("#verb-tense-focus")?.addEventListener("change", (e) => {
+  verbActivity.tenseFocus = e.target.value;
+  const allowed = tensesForFocus(verbActivity.tenseFocus);
+  if (!allowed.includes(verbActivity.tense)) verbActivity.tense = allowed[0];
+  selectedVerbChip = null; persistVerbActivity(); renderVerbActivity();
 });
 $("#verb-tense-tabs")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-verb-tense]");
@@ -2000,6 +2007,7 @@ function startPhraseSession(){
   // Orthogonal categories: a plain category mixes vocab+phrases(+closed
   // sets); "set:x" is phrases of that set only; "" is all phrases.
   phrasePool = !cat ? PHRASES
+    : cat.startsWith("tense:") ? phrasesByTense(cat.slice(6))
     : cat.startsWith("closed:") ? (closedSet(cat.slice(7))?.items || [])
     : cat.startsWith("set:") ? phrasesFor(cat.slice(4))
     : mixedCategoryPool(cat,{cards:ALL_CARDS,phrases:PHRASES,closed:CLOSED_ITEMS});
@@ -2017,7 +2025,7 @@ function nextPhrase(){
   phraseCurrent={...phraseCurrent, mode:phraseEffectiveMode()};
   const {recall,response}=phraseCurrent.mode;
   setText("#phrase-queue",`${phraseQueue.length+1} phrases left · ${phraseCurrent.category}`);
-  setText("#phrase-badge",`${phraseCurrent.type||"phrase"} · ${phraseCurrent.category} · difficulty ${phraseCurrent.difficulty}/4`);
+  setText("#phrase-badge",`${phraseCurrent.type||"phrase"} · ${phraseCurrent.category}${phraseCurrent.tense?` · ${phraseCurrent.tense}`:""} · difficulty ${phraseCurrent.difficulty}/4`);
   setText("#phrase-instruction", recall==="aided"
     ? (response==="choose"?"What does this phrase mean?":"Write this phrase in Spanish.")
     : `Say it in Spanish: ${phraseCurrent.situation}`);

@@ -83,3 +83,16 @@ export function phraseChoices(phrase, rng=Math.random){
   for(let i=opts.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]];}
   return opts;}
 export const phraseTargets=(p)=>[p.es];
+// Tense tags: short/common phrases are a somewhat-closed list, but each
+// naturally contains verb forms — tag the tense grouping so tense-focused
+// practice can pull phrases too (longer speech = open-ended, same tags).
+export function tenseOfPhrase(es){
+  const s=" "+es.toLowerCase()+" ";
+  if(/\b(voy|vas|va|vamos|van) a [a-záéíóúñ]+(ar|er|ir)\b/.test(s)) return "future";
+  if(/\b(podría|gustaría|quisiera|debería)\b/.test(s)) return "conditional";
+  if(/(dormí|estuvo|fue|ayer)/.test(s)) return "past";
+  if(/^(síganme|siéntese|tome|mueva|póngase|siga|use|traiga)\b/.test(es.toLowerCase())) return "imperative";
+  return "present";
+}
+for(const p of PHRASES){ p.tense=tenseOfPhrase(p.es); p.tenses=[...new Set([p.tense,tenseOfPhrase(p.replyEs)])]; }
+export const phrasesByTense=(t)=>PHRASES.filter(p=>p.tenses.includes(t));

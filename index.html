@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v62</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v63</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -224,7 +224,10 @@
         <option value="mountaineering">Mountaineering (mixed)</option>
         <option value="lodging">Lodging (mixed)</option><option value="counting">Counting (mixed)</option>
         <option value="dates">Dates (mixed)</option><option value="weather">Weather (mixed)</option>
-        <option value="feelings">Feelings (mixed)</option></optgroup></select></label>
+        <option value="feelings">Feelings (mixed)</option></optgroup>
+        <optgroup label="Tense (phrases)"><option value="tense:present">Present phrases</option>
+        <option value="tense:past">Past phrases</option><option value="tense:future">Future phrases</option>
+        <option value="tense:imperative">Imperative phrases</option></optgroup></select></label>
       <button id="btn-phrase-new">New session</button></div>
     <div class="review-instructions"><p id="phrase-instruction" class="review-prompt" role="status"></p></div>
     <p id="phrase-queue" class="muted queue-info"></p>
@@ -360,6 +363,17 @@
     1st / 2nd / 3rd person rows). Fill cells by drag/drop aided chips, text
     entry, or tap-to-speak. Each tense saves and submits separately;
     moving between tenses or verbs and back keeps your answers.</p>
+    <div class="row"><label>Tense focus
+        <select id="verb-tense-focus" aria-label="Tense focus">
+          <option value="all">All tenses (per verb)</option>
+          <option value="present">Present only</option>
+          <option value="past">Past (preterite + imperfect)</option>
+          <option value="future">Future only</option>
+          <option value="imperative">Imperative only</option>
+          <option value="conditional">Conditional only</option>
+          <option value="subjunctive">Subjunctive only</option>
+        </select></label>
+      <span class="muted">Focused: same tense across verbs. All: every tense per verb.</span></div>
     <article id="verb-activity" class="card">
       <div class="row">
         <button id="verb-prev" type="button">← Previous verb</button>
