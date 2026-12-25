@@ -68,6 +68,59 @@ double-tap same choice auto-submits; aided lists always 5; no auto
 listening/speaking without dice (headphones/privacy); offline-first —
 everything below must work in a tent.
 
+
+## Content patterns — another cross-cutting dimension (Mark, Dec 25)
+
+Orthogonal to recall/prompt/response/category: **what shape is the
+content set?** Two sub-axes, tag every item/set with both:
+
+1. **Closed vs open-ended lists.** Closed = finite, enumerable,
+   completable: alphabet, pronunciation (incl. written accents /
+   stress rules), counting (cardinal + ordinal), days of week, months,
+   verb persons, question words. Open = unbounded: vocab themes,
+   phrases, passages, idioms — there is always more.
+2. **Functional/mechanical vs open-ended use.** Functional =
+   formulaic production with a right answer computable from a rule or
+   clock/calendar: telling time of day, dates, counting/arithmetic,
+   weather reports, prices, directions/distance, conjugation.
+   Open-ended use = free expression: conversation, retelling, opinion,
+   feelings — many acceptable answers, scored by coverage/appropriateness.
+
+Implications:
+
+- **Completion/mastery semantics differ, show them differently.**
+  Closed sets get a real denominator: "23/27 letters", "12/12 months",
+  100% completable, mastery = every item mature in SRS. Open sets get
+  coverage, never a fake % of infinity: "214 phrases seen, 96 mature",
+  coverage vs a named target corpus if one exists. Progress UI, streaks
+  and gamification hooks must not treat the two alike.
+- **Sequencing.** Closed/functional sets are prerequisites and
+  early wins: alphabet+pronunciation/accents first (unlocks reading
+  aloud everything else), counting/days/months/time early (travel
+  utility from day one), then open themes interleaved. Mechanical
+  drills can be generated procedurally (random time, random price,
+  random date) — infinite reps from a closed rule, no authoring cost;
+  schedule them as warm-ups interleaved with open material, not as
+  SRS items to memorize.
+- **Content authoring.** Closed lists: author once, exhaustively,
+  regression-assert completeness (like OCR definitions 0-missing).
+  Functional: author generators + templates with slots (time, weather,
+  quantity), not fixed items. Open: author/harvest continuously,
+  corrections and real conversation feed it; categories/themes (§4)
+  mainly organize open content, while closed sets are their own
+  named sets regardless of theme.
+- **Scoring.** Closed/functional: exact answer exists — strict
+  scoring, speed can count. Open: partial credit / key-vocab coverage
+  (existing `scoreAttempt` + retell variant), accent-only errors
+  distinguished in pronunciation sets specifically.
+- **Phrases/Speech placement.** Phrases are open content with
+  functional pockets (time, weather, counting phrases are templates —
+  later slice: slot-fill variants of one phrase). Speech passages are
+  open; weather-report passages are the functional end. Tag phrase/
+  passage items `pattern: closed|open`, `use: functional|open` when
+  the data pass (build step 1) touches them; no UI change in the
+  Phrases first slice beyond the tag existing in the data model.
+
 ## New section A — Phrases (short common phrases + responses)
 
 Unit: a **phrase item** — situation prompt, Spanish phrase, English,
