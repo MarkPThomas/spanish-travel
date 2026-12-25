@@ -46,6 +46,9 @@ import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
 import { PHRASES, phrasesFor, phraseChoices, phrasesByTense } from "./phrases.js";
 import { normalizePractice, rollPractice, orderQueue, mixedCategoryPool, choicesFor } from "./practice.js";
 import { CLOSED_SETS, CLOSED_ITEMS, closedSet, completionText } from "./closed.js";
+import { emptyGame, ensureGame, recordStudy, skillsForMode, skillProficiency,
+  categoryStatus, PLANS, allPlans, makeCustomPlan, planProgress, recordGate,
+  dailyItems, recordDaily, notificationDue, dayKey, AWARDS } from "./gamify.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -763,6 +766,9 @@ $("#btn-reveal").addEventListener("click", async () => {
   profile = recordCardResult(profile, card, format, result.grade);
   profile = { ...profile, modeAnalytics: recordModeResult(
     profile.modeAnalytics, mode, result, points) };
+  awardStudy({ points: earned, score: result.score,
+    skills: skillsForMode(mode.delivery, mode.response),
+    category: card.category, source: "study" });
   await Promise.all([saveProgress(progress), saveProfile(profile)]);
   syncNextDifficultyControls();
   if (result.outcome === "correct" && mode.response === "choose")
@@ -1883,7 +1889,7 @@ function renderStats() {
         `${r.correct}✓ ${r.partial}◐ ${r.missed}✗ · ${r.earned}/${r.possible} pts`
         : "unused"}</span></div>`).join("");
   setText("#mode-advice", modeLessonAdvice(profile.modeAnalytics));
-  renderLessons();
+  renderLessons(); renderGame();
 }
 
 let calState = null, calItem = null;
@@ -2063,6 +2069,8 @@ function submitPhrase(){
   phraseDone=true;
   phraseScore=applyScore(phraseScore,r.score,phraseCurrent.difficulty+(recall==="generation"?1:0)+(response==="write"?1:0));
   progress[phraseCurrent.id]=review(progress[phraseCurrent.id],r.grade,Date.now(),1,{format:`phrase-${recall}-${response}`});
+  awardStudy({points:Math.round(r.score*(phraseCurrent.difficulty+1)*10)/10,score:r.score,
+    skills:skillsForMode("reading",response),category:phraseCurrent.category,source:"study"});
   saveProgress(progress); renderClosedSets();
   setText("#phrase-score",scoreText(phraseScore));
   setText("#phrase-result",r.outcome==="correct"?"✓ Correct":r.outcome==="partial"?"◐ Close":"✗ Not quite");
@@ -2154,3 +2162,149 @@ $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPh
       }).catch(() => {});
   }
 })();
+
+// ---- Gamification / personalization (gamify.js) ----
+let game = ensureGame(JSON.parse(localStorage.getItem("spanish-gamify-v1") || "null"));
+function saveGame(){ try{ localStorage.setItem("spanish-gamify-v1", JSON.stringify(game)); }catch{} }
+function toast(msg){ const t=$("#toast"); if(!t) return; t.textContent=msg; t.hidden=false;
+  clearTimeout(toast._t); toast._t=setTimeout(()=>{t.hidden=true;},5000); }
+function awardStudy(opts){ const r=recordStudy(game,opts); game=r.game; saveGame();
+  if(r.streakBonus) toast(`🔥 ${game.streak.current}-day streak +${r.streakBonus} pts`);
+  for(const a of r.newAwards) toast(`Award: ${a.label}`);
+  if(!$("#view-stats")?.hidden) renderGame(); }
+function renderGame(){
+  const el=$("#game-summary"); if(!el) return;
+  el.innerHTML=[["Points",game.points],["Day streak",game.streak.current],
+    ["Longest streak",game.streak.longest],["Awards",game.awards.length]]
+    .map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join("");
+  setText("#game-awards", game.awards.length ?
+    AWARDS.filter(a=>game.awards.includes(a.id)).map(a=>a.label).join(" · ") :
+    "No awards yet — study, keep a streak, pass a gate.");
+  setText("#daily-status", game.daily.date===dayKey()&&game.daily.done ?
+    `Done today: ${game.daily.score}%` : "Not done today.");
+  $("#skill-proficiency").innerHTML=skillProficiency(game).map(r=>`
+    <div class="domain"><span>${r.label}</span><span class="bar"><i style="width:${r.score}%"></i></span>
+    <span>${r.score} · ${r.band} · ${r.attempts} attempts · ${r.accuracy}% acc</span></div>`).join("");
+  const cats=categoryStatus(game);
+  $("#category-status").innerHTML=cats.length?cats.map(r=>`
+    <div class="domain"><span>${r.category}</span><span class="bar"><i style="width:${r.accuracy}%"></i></span>
+    <span>${r.accuracy}% · ${r.attempts} attempts</span></div>`).join("")
+    :`<p class="muted">No category data yet — drills feed this.</p>`;
+  $("#lesson-plans").innerHTML=allPlans(game).map(plan=>{
+    const pr=planProgress(game,plan);
+    return `<div class="lesson"><strong>${plan.title}</strong>${plan.custom?" (custom)":""}
+      <div class="meta">${pr.completed.length}/${plan.units.length} units passed${pr.complete?" · 🎓 complete":""}</div>
+      ${plan.units.map((u,i)=>`<div class="row"><span>${pr.completed.includes(i)?"✅":i===pr.unlocked?"▶️":"🔒"}
+        ${u.title} · ${u.skill} · ${u.categories.join(", ")}${pr.best[i]!=null?` · best ${pr.best[i]}%`:""}</span>
+        <button data-gate="${plan.id}:${i}" ${i>pr.unlocked?"disabled":""}>${pr.completed.includes(i)?"Repeat gate":"Take gate"}</button></div>`).join("")}
+      </div>`;}).join("");
+  document.querySelectorAll("[data-gate]").forEach(b=>b.addEventListener("click",()=>{
+    const [pid,i]=b.dataset.gate.split(":"); const plan=allPlans(game).find(p=>p.id===pid);
+    startQuiz({kind:"gate",plan,unitIndex:Number(i)}); }));
+  const cc=$("#custom-plan-cats");
+  if(cc&&!cc.children.length) cc.innerHTML=CATEGORIES.map(c=>
+    `<label><input type="checkbox" value="${c}"> ${c}</label>`).join("");
+  const n=game.notify;
+  if($("#notify-enabled")){ $("#notify-enabled").checked=!!n.enabled;
+    $("#notify-time").value=n.time||"08:00"; $("#notify-interval").value=String(n.intervalHours||24); }
+}
+// Quiz runner: daily challenge + lesson gates, skill-shaped items.
+let quiz=null;
+function quizPool(categories){
+  const cards=ALL_CARDS.filter(c=>!categories||categories.includes(c.category));
+  const ph=PHRASES.filter(p=>!categories||categories.some(c=>
+    p.category===c||(c==="mountaineering"&&p.category==="refugio")||(c==="lodging"&&p.category==="refugio")));
+  return [...cards.map(c=>({id:c.id,es:c.es,en:c.en,category:c.category})),
+          ...ph.map(p=>({id:p.id,es:p.es,en:p.en,category:p.category}))];
+}
+function startQuiz(ctx){
+  const unit=ctx.kind==="gate"?ctx.plan.units[ctx.unitIndex]:null;
+  const skill=unit?unit.skill:"reading";
+  const pool=quizPool(unit?unit.categories:null);
+  const items=ctx.kind==="daily"?dailyItems(pool,dayKey(),10)
+    :dailyItems(pool,`${ctx.plan.id}-${ctx.unitIndex}-${Date.now()}`,unit.gateItems||8);
+  quiz={...ctx,skill,items,idx:0,score:0,selected:null,answered:false,spoken:""};
+  $("#quiz").hidden=false; $("#quiz").scrollIntoView({block:"start"}); renderQuizItem();
+}
+function renderQuizItem(){
+  const item=quiz.items[quiz.idx]; quiz.answered=false; quiz.selected=null; quiz.spoken="";
+  setText("#quiz-progress",`${quiz.kind==="daily"?"Daily challenge":`${quiz.plan.title} gate`} · ${quiz.idx+1}/${quiz.items.length} · ${quiz.skill}`);
+  const skill=quiz.skill;
+  setText("#quiz-instruction", skill==="listening"?"Listen, then choose the meaning."
+    :skill==="writing"?"Write it in Spanish.":skill==="speaking"?"Say it in Spanish."
+    :"What does this mean?");
+  setText("#quiz-prompt", skill==="listening"?"🔊":(skill==="writing"||skill==="speaking")?item.en:item.es);
+  $("#btn-quiz-listen").hidden=skill!=="listening";
+  $("#btn-quiz-mic").hidden=skill!=="speaking";
+  const choose=skill==="reading"||skill==="listening";
+  $("#quiz-options").hidden=!choose; $("#quiz-attempt-wrap").hidden=choose;
+  if(!choose) $("#quiz-attempt").value="";
+  if(choose){ const pool=quizPool(null);
+    const opts=[item.en,...dailyItems(pool.filter(p=>p.en!==item.en),item.id,4).map(p=>p.en)]
+      .sort((a,b)=>a.length-b.length);
+    $("#quiz-options").innerHTML="";
+    for(const o of opts){ const b=document.createElement("button"); b.type="button"; b.textContent=o;
+      b.setAttribute("aria-pressed","false");
+      b.addEventListener("click",()=>{ quiz.selected=o;
+        $("#quiz-options").querySelectorAll("button").forEach(x=>
+          x.setAttribute("aria-pressed",String(x===b))); });
+      $("#quiz-options").append(b); } }
+  if(skill==="listening") speak(item.es,"es-ES",currentRate());
+  setText("#quiz-feedback",""); $("#btn-quiz-submit").hidden=false; $("#btn-quiz-next").hidden=true;
+}
+$("#btn-quiz-listen")?.addEventListener("click",()=>quiz&&speak(quiz.items[quiz.idx].es,"es-ES",currentRate()));
+$("#btn-quiz-mic")?.addEventListener("click",async()=>{ if(!quiz) return;
+  try{ quiz.spoken=await listenOnce("es-ES"); $("#quiz-attempt").value=quiz.spoken; }
+  catch{ toast("Mic unavailable — type what you said (self-check)."); } });
+$("#btn-quiz-submit")?.addEventListener("click",()=>{
+  if(!quiz||quiz.answered) return; const item=quiz.items[quiz.idx];
+  const choose=quiz.skill==="reading"||quiz.skill==="listening";
+  const attempt=choose?(quiz.selected||""):$("#quiz-attempt").value;
+  if(!attempt) return;
+  const r=scoreAttempt({targets:[choose?item.en:item.es],attempt,
+    response:choose?"choose":"write",recall:choose?"aided":"generation"});
+  quiz.answered=true; quiz.score+=r.score;
+  awardStudy({points:Math.round(r.score*5*10)/10,score:r.score,
+    skills:[quiz.skill],category:item.category,source:quiz.kind});
+  setText("#quiz-feedback",`${r.outcome==="correct"?"✅":r.outcome==="partial"?"◐":"✗"} ${item.es} — ${item.en}`);
+  $("#btn-quiz-submit").hidden=true; $("#btn-quiz-next").hidden=false;
+});
+$("#btn-quiz-next")?.addEventListener("click",()=>{
+  if(!quiz) return; quiz.idx+=1;
+  if(quiz.idx<quiz.items.length) return renderQuizItem();
+  const total=quiz.items.length, score=quiz.score;
+  if(quiz.kind==="daily"){ const r=recordDaily(game,score,total); game=r.game; saveGame();
+    toast(r.already?"Daily already done — no bonus.":`📅 Daily done +${r.bonus} pts`);
+    for(const a of r.newAwards) toast(`Award: ${a.label}`); }
+  else { const r=recordGate(game,quiz.plan,quiz.unitIndex,score,total); game=r.game; saveGame();
+    toast(`${r.message}${r.bonus?` +${r.bonus} pts`:""}`);
+    for(const a of r.newAwards) toast(`Award: ${a.label}`); }
+  $("#quiz").hidden=true; quiz=null; renderGame();
+});
+$("#btn-daily")?.addEventListener("click",()=>startQuiz({kind:"daily"}));
+$("#btn-custom-plan")?.addEventListener("click",()=>{
+  const cats=[...document.querySelectorAll("#custom-plan-cats input:checked")].map(i=>i.value);
+  const plan=makeCustomPlan($("#custom-plan-name").value,cats,$("#custom-plan-skill").value);
+  game.customPlans=[...(game.customPlans||[]),plan]; saveGame(); renderGame();
+  toast(`Plan created: ${plan.title}`); });
+// Notifications: PWA toast + Notification API while open/installed.
+async function notifyChallenge(){
+  toast("📅 Daily Spanish challenge is ready.");
+  try{ if("Notification" in window&&Notification.permission==="granted"){
+    const reg=await navigator.serviceWorker?.getRegistration();
+    if(reg?.showNotification) await reg.showNotification("Español de Montaña",
+      {body:"Daily challenge ready — 10 items, streak on the line."});
+    else new Notification("Español de Montaña",{body:"Daily challenge ready."}); } }catch{}
+  game.notify.lastNotified=Date.now(); saveGame();
+}
+function checkNotify(){ if(notificationDue(game.notify)&&
+  !(game.daily.date===dayKey()&&game.daily.done)) notifyChallenge(); }
+$("#btn-notify-permission")?.addEventListener("click",async()=>{
+  if(!("Notification" in window)){ setText("#notify-status","Notifications not supported in this browser; in-app toast still works."); return; }
+  const p=await Notification.requestPermission();
+  setText("#notify-status",p==="granted"?"Notifications enabled.":"Notification permission: "+p); });
+for(const id of ["#notify-enabled","#notify-time","#notify-interval"])
+  $(id)?.addEventListener("change",()=>{ game.notify={...game.notify,
+    enabled:$("#notify-enabled").checked,time:$("#notify-time").value,
+    intervalHours:Number($("#notify-interval").value)}; saveGame(); checkNotify(); });
+const notifyTimer=setInterval(checkNotify,60000); notifyTimer.unref?.(); checkNotify();

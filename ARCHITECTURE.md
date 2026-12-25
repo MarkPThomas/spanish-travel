@@ -362,10 +362,30 @@ somewhat closed lists. Both carry `tense`/`tenses[]` tags
 tense-focused session can mix conjugation cells, phrases, and later
 passage sentences — same orthogonal-tag rule as categories.
 
-## Gamification & personalization — placeholder
+## Gamification & personalization (Mark, Dec 25 — built v64, `gamify.js`)
 
-Coming in a later prompt from Mark. Not designed here. Hooks it will
-likely want, so don't paint over them: score/streak counters
-(`session-mode.js`), mode analytics, custom categories (§4 above),
-profile (`profile.js`). Nothing in steps 1–6 should hard-code reward
-logic into the prompt engine.
+- **Proficiency tracked per category and per skill separately**:
+  reading / writing / listening / speaking each assessed + challenged
+  on their own (`skillProficiency`, accuracy shrunk by evidence);
+  every drill feeds the skill(s) its delivery×response exercises
+  (`skillsForMode`); category status aggregates accuracy/attempts.
+- **Lesson plans**: common progressions (Foundations, Ecuador
+  climbing trip, Four-skills ladder) gradually raising proficiency,
+  units tagged by skill + categories; **custom plans** buildable
+  (name + categories + skill, e.g. "Ecuador, climbing trip").
+- **Testing gates**: each unit ends in a graded gate quiz shaped by
+  the unit's skill; **≥80% to advance**, else review + retry; repeat
+  any unit anytime; first pass 50 pts, repeat pass 10.
+- **Daily challenge**: deterministic 10-item mixed quiz (same all
+  day), bonus points, streak credit.
+- **Points** from ad hoc study (Review/Phrases earned points), daily
+  challenge, and gates; **streaks** tracked with daily bonus points
+  and awards (streak 3/7/14/30, points 100/500/1000, first gate,
+  first daily, plan complete). State in localStorage
+  `spanish-gamify-v1`, sync-ready shape.
+- **Notifications**: settings (on/off, time, interval). PWA/browser:
+  in-page toast + Notification API (service-worker `showNotification`)
+  while open/installed. **Native hook**: closed-app phone
+  notifications require the native shell's OS scheduler
+  (expo-notifications) reading the same `notify` settings — not
+  claimed in PWA UI copy.

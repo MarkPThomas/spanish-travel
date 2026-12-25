@@ -1,7 +1,7 @@
 // Phrases — short common phrases drilled as mini-dialogues (ARCHITECTURE.md §A).
 // Tuple: [category, situationEn, es, en, replyEs, replyEn, difficulty 1-4].
 // Ecuador usted forms where relevant. Pure module, no DOM/storage.
-export const PHRASE_CATEGORIES = ["travel","refugio","food","guide"];
+export const PHRASE_CATEGORIES = ["travel","refugio","food","guide","shopping","drinks","seafood","animals"];
 const RAW = [
   ["travel", "Ask someone to repeat slowly", "¿Puede repetirlo más despacio, por favor?", "Can you repeat that more slowly, please?", "Claro, con gusto.", "Of course, gladly.", 1],
   ["travel", "Ask where the bus to Quito leaves", "¿De dónde sale el bus a Quito?", "Where does the bus to Quito leave from?", "Sale de la terminal, andén tres.", "It leaves from the terminal, platform three.", 2],
@@ -63,11 +63,31 @@ const RAW = [
   ["guide", "Say you feel strong today", "Hoy me siento fuerte.", "I feel strong today.", "Excelente, aprovechemos el buen clima.", "Excellent, let's take advantage of the good weather.", 2],
   ["guide", "Ask how the other climber is", "¿Cómo está mi compañero?", "How is my partner?", "Bien, viene detrás de nosotros.", "Fine, he's behind us.", 2],
   ["guide", "Thank the guide for the day", "Gracias por guiarnos hoy.", "Thank you for guiding us today.", "Fue un placer, buen trabajo.", "It was a pleasure, good work.", 2],
+  ["shopping", "Ask how much it costs", "¿Cuánto cuesta esto?", "How much does this cost?", "Cinco dólares.", "Five dollars.", 1],
+  ["shopping", "Ask for a discount for cash", "¿Me hace un descuento si pago en efectivo?", "Can you give me a discount if I pay cash?", "Sí, le dejo en cuatro.", "Yes, I'll let it go for four.", 2],
+  ["shopping", "Say you are just looking", "Solo estoy mirando, gracias.", "I'm just looking, thanks.", "Claro, avíseme si necesita algo.", "Of course, let me know if you need anything.", 1],
+  ["shopping", "Ask if you can try it on", "¿Puedo probármelo?", "Can I try it on?", "Sí, el probador está al fondo.", "Yes, the fitting room is at the back.", 2],
+  ["shopping", "Ask for change", "¿Tiene cambio de veinte?", "Do you have change for twenty?", "Sí, aquí tiene.", "Yes, here you are.", 1],
+  ["drinks", "Order a cold beer", "Una cerveza bien fría, por favor.", "A nice cold beer, please.", "Enseguida se la traigo.", "I'll bring it right away.", 1],
+  ["drinks", "Ask what juices there are", "¿Qué jugos naturales tienen?", "What fresh juices do you have?", "De mora y maracuyá.", "Blackberry and passion fruit.", 1],
+  ["drinks", "Ask for hot tea", "Un té caliente, por favor.", "A hot tea, please.", "¿De coca o de manzanilla?", "Coca or chamomile?", 1],
+  ["drinks", "Toast to the summit", "¡Salud, por la cumbre!", "Cheers, to the summit!", "¡Salud!", "Cheers!", 1],
+  ["drinks", "Ask for another coffee", "¿Me sirve otro café, por favor?", "Can you pour me another coffee, please?", "Claro, con gusto.", "Of course, gladly.", 2],
+  ["seafood", "Ask if the fish is fresh", "¿El pescado es fresco de hoy?", "Is the fish fresh today?", "Sí, llegó esta mañana.", "Yes, it arrived this morning.", 2],
+  ["seafood", "Order shrimp ceviche", "Un ceviche de camarón, por favor.", "A shrimp ceviche, please.", "¿Picante o sin picante?", "Spicy or not spicy?", 1],
+  ["seafood", "Ask how the trout is prepared", "¿Cómo preparan la trucha?", "How do you prepare the trout?", "A la plancha, con papas.", "Grilled, with potatoes.", 2],
+  ["seafood", "Say no shellfish for you", "Sin mariscos para mí, por favor.", "No shellfish for me, please.", "Entendido.", "Understood.", 2],
+  ["seafood", "Ask what seafood they recommend", "¿Qué marisco me recomienda?", "What seafood do you recommend?", "Los camarones están excelentes.", "The shrimp are excellent.", 2],
+  ["animals", "Ask what that bird is", "¿Qué pájaro es ese?", "What bird is that?", "Es un cóndor andino.", "It's an Andean condor.", 2],
+  ["animals", "Say the dog follows you", "El perro nos sigue.", "The dog is following us.", "Es de la comunidad, no se preocupe.", "It belongs to the community, don't worry.", 2],
+  ["animals", "Ask if there are llamas nearby", "¿Hay llamas cerca de aquí?", "Are there llamas near here?", "Sí, pastan en el páramo.", "Yes, they graze on the páramo.", 2],
+  ["animals", "Ask if the horse is gentle", "¿El caballo es manso?", "Is the horse gentle?", "Sí, es muy tranquilo.", "Yes, it's very calm.", 2],
+  ["animals", "Say you saw a fox", "Vi un zorro en el camino.", "I saw a fox on the trail.", "¡Qué suerte!", "How lucky!", 1],
 ];
 // Orthogonal category tags (ARCHITECTURE.md §4): phrase categories map
 // onto deck themes so a category session mixes vocab+phrases+closed.
 export const PHRASE_CATEGORY_TAGS={travel:["travel"],refugio:["lodging","mountaineering"],
-  food:["food"],guide:["mountaineering","travel"]};
+  food:["food"],guide:["mountaineering","travel"],shopping:["shopping"],drinks:["drinks","food"],seafood:["seafood","food"],animals:["animals","fauna"]};
 export const PHRASES = RAW.map(([category,situation,es,en,replyEs,replyEn,difficulty],i)=>({
   id:`phrase-${category}-${i+1}`, category, categories:PHRASE_CATEGORY_TAGS[category],
   type:"phrase", situation, es, en, replyEs, replyEn, difficulty }));

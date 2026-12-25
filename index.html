@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v63</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v64</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -218,9 +218,9 @@
         <option value="">All phrases</option>
         <optgroup label="Phrase sets"><option value="set:travel">Travel phrases</option>
         <option value="set:refugio">Refugio phrases</option><option value="set:food">Food phrases</option>
-        <option value="set:guide">Guide phrases</option></optgroup>
+        <option value="set:guide">Guide phrases</option><option value="set:shopping">Shopping phrases</option><option value="set:drinks">Drinks phrases</option><option value="set:seafood">Seafood phrases</option><option value="set:animals">Animal phrases</option></optgroup>
         <optgroup label="Category — mixed types (vocab + phrases)">
-        <option value="travel">Travel (mixed)</option><option value="food">Food (mixed)</option>
+        <option value="travel">Travel (mixed)</option><option value="food">Food / eating (mixed)</option><option value="shopping">Shopping / transactions (mixed)</option><option value="drinks">Drinks (mixed)</option><option value="seafood">Seafood (mixed)</option><option value="animals">Animals (mixed)</option>
         <option value="mountaineering">Mountaineering (mixed)</option>
         <option value="lodging">Lodging (mixed)</option><option value="counting">Counting (mixed)</option>
         <option value="dates">Dates (mixed)</option><option value="weather">Weather (mixed)</option>
@@ -488,6 +488,51 @@
 
   <section id="view-stats" hidden>
     <div id="stats-grid" class="stats"></div>
+    <h2>Points, streak & awards</h2>
+    <div id="game-summary" class="stats"></div>
+    <p id="game-awards" class="muted" role="status"></p>
+    <h2>Daily challenge</h2>
+    <p class="muted">10 mixed items, same set all day. Bonus points + streak.</p>
+    <div class="row"><button id="btn-daily" class="primary">📅 Start today's challenge</button>
+    <span id="daily-status" class="muted" role="status"></span></div>
+    <h2>Skills — reading / writing / listening / speaking</h2>
+    <p class="muted">Assessed and challenged separately; every drill feeds the skill(s) its prompt→response exercises.</p>
+    <div id="skill-proficiency"></div>
+    <h2>Category status</h2>
+    <div id="category-status"></div>
+    <h2>Lesson plans</h2>
+    <p class="muted">Each unit ends in a graded gate: score 80%+ to advance, otherwise review and retry. Repeat any unit anytime.</p>
+    <div id="lesson-plans"></div>
+    <details class="session-settings"><summary>Build a custom lesson plan</summary>
+      <div class="row"><label>Name <input id="custom-plan-name" type="text" placeholder="Ecuador, climbing trip…"></label>
+      <label>Skill <select id="custom-plan-skill"><option value="reading">Reading</option>
+      <option value="writing">Writing</option><option value="listening">Listening</option>
+      <option value="speaking">Speaking</option></select></label></div>
+      <div id="custom-plan-cats" class="row"></div>
+      <div class="row"><button id="btn-custom-plan" class="primary">Create plan</button></div>
+    </details>
+    <article id="quiz" class="card" hidden>
+      <p id="quiz-progress" class="muted"></p>
+      <p id="quiz-instruction" class="review-prompt"></p>
+      <p id="quiz-prompt" class="es"></p>
+      <div class="row"><button id="btn-quiz-listen" hidden>🔊 Play it</button>
+      <button id="btn-quiz-mic" hidden>🎤 Say it</button></div>
+      <div id="quiz-options" class="row" hidden></div>
+      <label class="attempt" id="quiz-attempt-wrap" hidden><span>Your answer</span>
+        <input id="quiz-attempt" type="text" autocomplete="off" autocapitalize="off"></label>
+      <p id="quiz-feedback" role="status"></p>
+      <div class="row"><button id="btn-quiz-submit" class="primary">Submit answer</button>
+      <button id="btn-quiz-next" hidden>Next</button></div>
+    </article>
+    <h2>Challenge reminders</h2>
+    <p class="muted">In the browser/PWA you get a toast + notification while the app is open or installed. Phone notifications when the app is closed need the native app's OS scheduler.</p>
+    <div class="row"><label><input type="checkbox" id="notify-enabled"> Remind me</label>
+    <label>At <input type="time" id="notify-time" value="08:00"></label>
+    <label>Every <select id="notify-interval"><option value="24">day</option>
+    <option value="12">12 hours</option><option value="48">2 days</option>
+    <option value="168">week</option></select></label>
+    <button id="btn-notify-permission">Enable notifications</button></div>
+    <p id="notify-status" class="muted" role="status"></p>
     <h2>Proficiency by area</h2>
     <p class="muted">Reading+Writing decays with a ~45-day half-life;
     Hearing and Speaking ~30 days (same 35% retained-core floor). Drills
@@ -548,6 +593,7 @@
     <p id="backup-msg" role="status"></p>
   </section>
 </main>
+<div id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 <script type="module" src="sync-ui.js"></script></body>
 </html>

@@ -756,7 +756,7 @@ const COMMON_GROUPS = [
     carrera=race / career; campeonato=championship; victoria=victory;
     derrota=defeat; premio=prize; medalla=medal; copa=cup / trophy;
     musica=music; cancion=song; pelicula=movie; teatro=theater;
-    arte=art; cultura=culture; tradicion=tradition; costumbre=custom;
+    arte=art; cultura=culture; tradicion=tradition; tradicional=traditional; vacuno=beef; italiano=Italian; napolitana=Neapolitan; jugoso=juicy; maicena=cornstarch; costumbre=custom;
     idioma=language; palabra=word; frase=sentence / phrase;
     nombre=name; apellido=last name; direccion=address / direction;
     numero=number; cantidad=amount / quantity; total=total;

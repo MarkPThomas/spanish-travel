@@ -21,12 +21,12 @@ test("topical sets: 30-card bases (+ verb supplements), in CATEGORIES", () => {
     animals: 60, sports: 33, architecture: 31, mountaineering: 71,
     body: 44, bones: 36, vehicles: 37, directions: 38, geometry: 41,
     units: 45, nature: 51, manmade: 49, feelings: 62, flora: 59, fauna: 63,
-    food: 36 };
+    food: 68 };
   for (const cat of [...TOPICS, "food"]) {
     assert.equal(byCat(cat).length, sizes[cat], `${cat} size`);
     assert.ok(CATEGORIES.includes(cat), `${cat} in CATEGORIES (Browse filter)`);
   }
-  assert.equal(DECK.length, 1322);
+  assert.equal(DECK.length, 1426);
 });
 
 // Dec 17, 2026 audit: every general category carries common nouns AND
@@ -160,7 +160,7 @@ test("weather rides along on climb/hike lessons; SW bumped for the deck", () => 
   assert.ok(ACTIVITY_CATEGORIES.climb.includes("weather"));
   assert.ok(ACTIVITY_CATEGORIES.hike.includes("weather"));
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /spanish-app-v63/);
+  assert.match(sw, /spanish-app-v64/);
 });
 
 test("animals/sports/architecture/mountaineering cover their cores", () => {
@@ -277,7 +277,7 @@ test("cussing/idioms are proficiency domains with calibrator coverage", () => {
     const items = CALIBRATOR_BANK.filter((i) => i.domain === cat);
     assert.deepEqual(items.map((i) => i.difficulty).sort(), [1, 2, 3, 4]);
   }
-  assert.equal(CALIBRATOR_LENGTH, 35);
+  assert.equal(CALIBRATOR_LENGTH, 38);
 });
 
 // Dec 17, 2026 adjective audit: every general category carries common

@@ -38,7 +38,7 @@ export { AREAS, AREA_LABELS };
 /** @type {string[]} */
 export const DOMAINS = [
   "travel", "mountain", "medical", "altitude", "transport", "lodging",
-  "food", "colors", "counting", "weather", "dates",
+  "food", "shopping", "drinks", "seafood", "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
   "nature", "manmade", "feelings", "flora", "fauna", "slang", "cussing", "idioms", "grammar", "listening", "speaking",
@@ -372,15 +372,28 @@ export const CALIBRATOR_BANK = [
   item("speaking", 2, "speak", "Say aloud: I need help, please", "necesito ayuda por favor"),
   item("speaking", 3, "speak", "Say aloud: my head hurts, I need to go down", "me duele la cabeza necesito bajar"),
   item("speaking", 4, "speak", "Say aloud: tomorrow we are going to climb the mountain", "manana vamos a subir la montana"),
+  item("shopping", 1, "type", "Say in Spanish: how much does this cost?", "cuanto cuesta esto"),
+  item("shopping", 2, "type", "Say in Spanish: I pay in cash", "pago en efectivo"),
+  item("shopping", 3, "type", "Say in Spanish: can I try it on?", "puedo probarmelo"),
+  item("shopping", 4, "type", "Say in Spanish: discount if I pay cash?", "descuento si pago en efectivo"),
+  item("drinks", 1, "type", "Say in Spanish: a cold beer", "una cerveza fria"),
+  item("drinks", 2, "type", "Say in Spanish: still water, please", "agua sin gas por favor"),
+  item("drinks", 3, "type", "Say in Spanish: what fresh juices do you have?", "que jugos naturales tienen"),
+  item("drinks", 4, "type", "Say in Spanish: another coffee, please", "otro cafe por favor"),
+  item("seafood", 1, "type", "Say in Spanish: shrimp ceviche", "ceviche de camaron"),
+  item("seafood", 2, "type", "Say in Spanish: is the fish fresh?", "el pescado es fresco"),
+  item("seafood", 3, "type", "Say in Spanish: grilled trout", "trucha a la plancha"),
+  item("seafood", 4, "type", "Say in Spanish: no shellfish for me", "sin mariscos para mi"),
 ];
-export const CALIBRATOR_LENGTH = 35;
+export const CALIBRATOR_LENGTH = 38;
 /** @type {string[]} */
 const VISIT_ORDER = ["grammar", "listening", "speaking",
   "travel", "mountain", "medical", "altitude", "transport", "lodging", "food",
   "colors", "counting", "weather", "dates",
   "animals", "sports", "architecture", "mountaineering",
   "body", "bones", "vehicles", "directions", "geometry", "units",
-  "nature", "manmade", "feelings", "flora", "fauna", "slang", "cussing", "idioms"];
+  "nature", "manmade", "feelings", "flora", "fauna", "shopping", "drinks", "seafood",
+  "slang", "cussing", "idioms"];
 
 /** @returns {CalibratorState} */
 export function startCalibrator() {

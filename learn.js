@@ -114,7 +114,10 @@ function pickDiverse(cards, limit, roundRobin = false) {
   if (limit <= 0) return [];
   if (roundRobin) {
     const byCat = new Map();
-    for (const c of cards) byCat.set(c.category, [...(byCat.get(c.category) || []), c]);
+    // Grammar first: conjugation drills (incl. vos) must surface in a
+    // session even as the deck grows past one round-robin round.
+    for (const c of [...cards].sort((a,b)=>["grammar","slang"].includes(b.category)-["grammar","slang"].includes(a.category)))
+      byCat.set(c.category, [...(byCat.get(c.category) || []), c]);
     const picked = [];
     while (picked.length < limit && byCat.size) {
       for (const [cat, list] of byCat) {
