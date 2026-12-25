@@ -7,10 +7,10 @@
 // (v41-v55) revalidated ~25 assets / 665KB on every load with no
 // timeout, which on plane Wi-Fi stalled blank and looked broken
 // (Dec 18 2026).
-const CACHE = "spanish-app-v59";
+const CACHE = "spanish-app-v60";
 const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
-  "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "ocr.js", "session-mode.js", "verb-activity.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
+  "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "ocr.js", "session-mode.js", "verb-activity.js", "phrases.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
 // Screenshot shared into the installed PWA (manifest share_target).
 const SHARE_CACHE = "spanish-shared-v1";
 // Pending OCR screenshot (ocr.js): preserved across updates so an

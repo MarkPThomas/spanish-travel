@@ -43,6 +43,7 @@ import { speak, listenOnce, recognitionAvailable,
   ttsAvailable, rateLabel } from "./speech.js";
 import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
   from "./modality.js";
+import { PHRASES, phrasesFor, phraseChoices } from "./phrases.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -116,7 +117,7 @@ function showView(view) {
   if (pendingSwReload && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "match", "browse", "grammar", "read", "stats"])
+  for (const v of ["review", "phrases", "match", "browse", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
   if (view === "read") warmReadOcr();
@@ -1954,6 +1955,87 @@ $("#file-import").addEventListener("change", async (e) => {
   // word and choices, so the session starts no matter what.
   const safe = (fn) => { try { fn(); } catch { /* secondary UI only */ } };
   safe(syncRateControls); safe(syncDialectControls); safe(syncSessionModeControls); safe(setNet);
+
+// Phrases tab (v60 first slice): reading prompt, aided choose-5 /
+// generative write, mini-dialogue reply in feedback, SRS + score.
+let phraseQueue=[], phraseCurrent=null, phraseMode={recall:"aided",response:"choose"};
+let phraseDice={recall:false,response:false}, phraseScore=emptyScore();
+let phraseSelected=null, phraseLastTap=null, phraseDone=false;
+function phraseEffectiveMode(){
+  let {recall,response}=phraseMode;
+  if(phraseDice.recall) recall=Math.random()<0.5?"generation":"aided";
+  if(phraseDice.response) response=recall==="generation"?"write":(Math.random()<0.5?"choose":"write");
+  if(recall==="generation") response="write";
+  return {recall,response};
+}
+function startPhraseSession(){
+  phraseScore=emptyScore();
+  const cat=$("#phrase-category")?.value||"";
+  const now=Date.now();
+  phraseQueue=[...phrasesFor(cat)].sort((a,b)=>
+    ((progress[a.id]?.due??0)-(progress[b.id]?.due??0))||Math.random()-0.5).slice(0,10);
+  nextPhrase();
+}
+function nextPhrase(){
+  phraseCurrent=phraseQueue.shift()||null; phraseSelected=null; phraseLastTap=null; phraseDone=false;
+  const fb=$("#phrase-feedback"); if(fb) fb.hidden=true;
+  $("#btn-phrase-submit").hidden=!phraseCurrent; $("#btn-phrase-next").hidden=true;
+  setText("#phrase-score",scoreText(phraseScore));
+  if(!phraseCurrent){ setText("#phrase-instruction","Session done — start a new one."); setText("#phrase-prompt","✅"); $("#phrase-options").hidden=true; $("#phrase-attempt-wrap").hidden=true; setText("#phrase-queue",""); return; }
+  phraseCurrent={...phraseCurrent, mode:phraseEffectiveMode()};
+  const {recall,response}=phraseCurrent.mode;
+  setText("#phrase-queue",`${phraseQueue.length+1} phrases left · ${phraseCurrent.category}`);
+  setText("#phrase-badge",`${phraseCurrent.category} · difficulty ${phraseCurrent.difficulty}/4`);
+  setText("#phrase-instruction", recall==="aided"
+    ? (response==="choose"?"What does this phrase mean?":"Write this phrase in Spanish.")
+    : `Say it in Spanish: ${phraseCurrent.situation}`);
+  setText("#phrase-prompt", recall==="aided"?phraseCurrent.es:phraseCurrent.en);
+  const opts=$("#phrase-options"); opts.innerHTML="";
+  opts.hidden=response!=="choose"; $("#phrase-attempt-wrap").hidden=response!=="write";
+  if(response==="write") $("#phrase-attempt").value="";
+  if(response==="choose") for(const o of phraseChoices(phraseCurrent)){
+    const b=document.createElement("button"); b.type="button"; b.textContent=o; b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",()=>{ const now=Date.now();
+      if(isDoubleTap(phraseLastTap,o,now)){phraseSelected=o; submitPhrase(); return;}
+      phraseLastTap={option:o,at:now}; phraseSelected=o;
+      opts.querySelectorAll("button").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b));});});
+    (opts.append?opts.append(b):opts.appendChild?.(b));
+  }
+}
+function submitPhrase(){
+  if(!phraseCurrent||phraseDone) return;
+  const {recall,response}=phraseCurrent.mode;
+  const attempt=response==="choose"?(phraseSelected||""):$("#phrase-attempt").value;
+  if(!attempt) return;
+  const targets=response==="choose"?[phraseCurrent.en]:[phraseCurrent.es];
+  const r=scoreAttempt({targets,attempt,response,recall});
+  phraseDone=true;
+  phraseScore=applyScore(phraseScore,r.score,phraseCurrent.difficulty+(recall==="generation"?1:0)+(response==="write"?1:0));
+  progress[phraseCurrent.id]=review(progress[phraseCurrent.id],r.grade,Date.now(),1,{format:`phrase-${recall}-${response}`});
+  saveProgress(progress);
+  setText("#phrase-score",scoreText(phraseScore));
+  setText("#phrase-result",r.outcome==="correct"?"✓ Correct":r.outcome==="partial"?"◐ Close":"✗ Not quite");
+  setText("#phrase-answer",`${phraseCurrent.es} — ${phraseCurrent.en}`);
+  setText("#phrase-reply",`Likely reply: “${phraseCurrent.replyEs}” (${phraseCurrent.replyEn})`);
+  $("#phrase-feedback").hidden=false;
+  $("#btn-phrase-submit").hidden=true; $("#btn-phrase-next").hidden=false;
+}
+document.querySelectorAll("[data-phrase-mode]").forEach(b=>b.addEventListener("click",()=>{
+  phraseMode[b.dataset.phraseMode]=b.dataset.value;
+  if(phraseMode.recall==="generation") phraseMode.response="write";
+  document.querySelectorAll("[data-phrase-mode]").forEach(x=>
+    x.setAttribute("aria-pressed",String(phraseMode[x.dataset.phraseMode]===x.dataset.value)));
+  if(phraseCurrent&&!phraseDone){phraseQueue.unshift(phraseCurrent); nextPhrase();}
+}));
+document.querySelectorAll("[data-phrase-dice]").forEach(b=>b.addEventListener("click",()=>{
+  const k=b.dataset.phraseDice; phraseDice[k]=!phraseDice[k]; b.setAttribute("aria-pressed",String(phraseDice[k]));}));
+$("#btn-phrase-submit")?.addEventListener("click",submitPhrase);
+$("#btn-phrase-next")?.addEventListener("click",nextPhrase);
+$("#btn-phrase-new")?.addEventListener("click",startPhraseSession);
+$("#phrase-category")?.addEventListener("change",startPhraseSession);
+$("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPhrase();});
+
+  startPhraseSession();
   startSession();
   safe(renderBrowse); safe(renderGrammar); safe(renderPassage);
   safe(renderVerbActivity);
@@ -1969,7 +2051,7 @@ $("#file-import").addEventListener("change", async (e) => {
       renderReadOutput();
     }
     const view = sessionStorage.getItem("spanish-active-view");
-    if (["review", "match", "browse", "grammar", "read", "stats"]
+    if (["review", "phrases", "match", "browse", "grammar", "read", "stats"]
       .includes(view)) showView(view);
   });
   recoverPendingOcr().catch(() => {});

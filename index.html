@@ -12,9 +12,10 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v59</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v60</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
+    <button data-view="phrases" class="tab">Phrases</button>
     <button data-view="match" class="tab">Match</button>
     <button data-view="browse" class="tab">Browse</button>
     <button data-view="grammar" class="tab">Grammar</button>
@@ -195,6 +196,49 @@
       will you actually say out loud today? Feeling fluent ≠ being fluent —
       the mixed, effortful reps are the ones that stick.</p>
       <p id="session-score-summary" class="muted"></p>
+    </div>
+  </section>
+
+  <section id="view-phrases" hidden>
+    <div class="row"><label>Category
+      <select id="phrase-category" aria-label="Phrase category">
+        <option value="">All phrases</option><option value="travel">Travel</option>
+        <option value="refugio">Refugio</option><option value="food">Food</option>
+        <option value="guide">Guide</option></select></label>
+      <button id="btn-phrase-new">New session</button></div>
+    <div class="review-instructions"><p id="phrase-instruction" class="review-prompt" role="status"></p></div>
+    <p id="phrase-queue" class="muted queue-info"></p>
+    <article class="card review-card" aria-label="Phrase drill">
+      <p id="phrase-score" class="session-score" role="status"></p>
+      <p id="phrase-prompt" class="es">Loading…</p>
+      <p><span id="phrase-badge" class="badge"></span></p>
+      <div id="phrase-options" class="row" hidden></div>
+      <label class="attempt" id="phrase-attempt-wrap" hidden><span>Your Spanish</span>
+        <input id="phrase-attempt" type="text" autocomplete="off" autocapitalize="off"></label>
+      <div id="phrase-feedback" hidden>
+        <p id="phrase-result" role="status"></p>
+        <p id="phrase-answer" class="en"></p>
+        <p class="note" id="phrase-reply"></p>
+      </div>
+      <div class="review-actions">
+        <button id="btn-phrase-submit" class="primary">Submit answer</button>
+        <button id="btn-phrase-next" class="primary" hidden>Next phrase</button>
+      </div>
+    </article>
+    <div class="session-modes" aria-label="Phrase mode">
+      <div class="mode-group" role="group" aria-label="Delivery"><span>Delivery</span>
+        <button type="button" class="dice-toggle" disabled aria-label="Delivery fixed to reading in this slice">🎲</button>
+        <div class="mode-options"><button type="button" aria-pressed="true" disabled>Reading</button></div></div>
+      <div class="mode-group" role="group" aria-label="Recall"><span>Recall</span>
+        <button type="button" class="dice-toggle" data-phrase-dice="recall" aria-pressed="false" aria-label="Randomize recall per phrase">🎲</button>
+        <div class="mode-options">
+          <button type="button" data-phrase-mode="recall" data-value="aided" aria-pressed="true">Aided</button>
+          <button type="button" data-phrase-mode="recall" data-value="generation" aria-pressed="false">Generation</button></div></div>
+      <div class="mode-group" role="group" aria-label="Response"><span>Response</span>
+        <button type="button" class="dice-toggle" data-phrase-dice="response" aria-pressed="false" aria-label="Randomize response per phrase">🎲</button>
+        <div class="mode-options">
+          <button type="button" data-phrase-mode="response" data-value="choose" aria-pressed="true">Choose</button>
+          <button type="button" data-phrase-mode="response" data-value="write" aria-pressed="false">Write</button></div></div>
     </div>
   </section>
 
