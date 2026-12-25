@@ -16,5 +16,5 @@ test("completion % mature/total",()=>{
 test("UI wiring closed sets, SW v72",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
-  assert.match(html,/id="closed-sets"/); assert.match(html,/v72</);
-  assert.match(sw,/spanish-app-v72/); assert.match(sw,/"closed\.js"/);});
+  assert.match(html,/id="closed-sets"/); assert.match(html,/v73</);
+  assert.match(sw,/spanish-app-v73/); assert.match(sw,/"closed\.js"/);});

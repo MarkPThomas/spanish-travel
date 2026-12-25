@@ -426,3 +426,17 @@ vacío, entraña, bife de chorizo, ojo de bife; chimichurri, brasas).
 Each: 24 vocab + 5 phrases, proficiency domain + calibrator items,
 graph node level 2 (cocktails←drinks, ceviche←seafood, asado←food).
 Note: *sapo* = toad — not the BBQ word.
+
+## Dictionary mesh (Mark, Dec 25 — built v73, `mesh.js`)
+
+Explore through words: **51 curated word families** with root +
+etymology (moj-: mojar→mojado, humedad→húmedo→humedecer, secar→seco→
+sequía; trabajar→trabajo/trabajador; viajar→viaje/viajero; escalar→
+escalador/escalada…) plus **morphological derivation over the deck**
+(-mente adverbs, -ción/-miento nouns, -dor agents, participles→
+adjectives, -oso/-dad/-eza/-ble/-ero). 1,567 nodes, 296 connected.
+Mesh tab: search or 🎲 random family, tap to walk **↑ derived from /
+↓ derives / ↔ siblings**, breadcrumb + back, definitions/POS/example,
+🔊, and **Drill this family** (choose-5 from family). Family members
+not yet in deck are nodes too — the mesh is a dictionary layer above
+the deck, and a harvest list for future cards.

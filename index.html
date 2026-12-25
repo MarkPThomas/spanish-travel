@@ -12,12 +12,13 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v72</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v73</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
     <button data-view="match" class="tab">Match</button>
     <button data-view="browse" class="tab">Browse</button>
+    <button data-view="mesh" class="tab">Mesh</button>
     <button data-view="grammar" class="tab">Grammar</button>
     <button data-view="read" class="tab">Read</button>
     <button data-view="stats" class="tab">Profile</button>
@@ -354,6 +355,18 @@
     </div>
     <p id="browse-count" class="muted"></p>
     <ul id="deck-list"></ul>
+  </section>
+
+  <section id="view-mesh" hidden>
+    <h2>Dictionary mesh — word families</h2>
+    <p class="muted">Tap a word to walk its family: derived from ↑, derives ↓, siblings ↔. Verbs become nouns/adjectives/agents and back.</p>
+    <div class="row"><input id="mesh-search" type="search" placeholder="Search a word… e.g. mojado" aria-label="Search word families">
+    <button id="mesh-random" type="button">🎲 Random family</button>
+    <button id="mesh-back" type="button">← Back</button></div>
+    <div id="mesh-results" class="variant-chips"></div>
+    <p id="mesh-breadcrumb" class="muted"></p>
+    <article id="mesh-detail" class="card"></article>
+    <div id="mesh-drill"></div>
   </section>
 
   <section id="view-grammar" hidden>

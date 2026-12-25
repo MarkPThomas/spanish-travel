@@ -15,9 +15,9 @@ test("UI wiring: Phrases tab, mode rows, SW v72 precache",()=>{
   const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   assert.match(html,/data-view="phrases"/); assert.match(html,/id="view-phrases"/);
-  assert.match(html,/data-phrase-mode="recall"/); assert.match(html,/v72</);
+  assert.match(html,/data-phrase-mode="recall"/); assert.match(html,/v73</);
   assert.ok(html.indexOf('id="phrase-instruction"')<html.indexOf('id="phrase-prompt"'));
   assert.ok(html.indexOf('id="phrase-prompt"')<html.indexOf('data-phrase-mode'));
   assert.match(app,/scoreAttempt\(\{targets,attempt,response,recall\}\)/);
   assert.match(app,/progress\[phraseCurrent\.id\]=review/);
-  assert.match(sw,/spanish-app-v72/); assert.match(sw,/"phrases\.js"/);});
+  assert.match(sw,/spanish-app-v73/); assert.match(sw,/"phrases\.js"/);});

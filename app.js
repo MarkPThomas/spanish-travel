@@ -49,6 +49,7 @@ import { CLOSED_SETS, CLOSED_ITEMS, closedSet, completionText } from "./closed.j
 import { emptyGame, ensureGame, recordStudy, skillsForMode, skillProficiency,
   categoryStatus, PLANS, allPlans, makeCustomPlan, planProgress, recordGate,
   dailyItems, recordDaily, notificationDue, dayKey, AWARDS } from "./gamify.js";
+import { buildMesh, neighbors, familyOf, searchMesh, meshStats, norm as meshNorm } from "./mesh.js";
 import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
   recordRetest, RETEST_LABELS } from "./graph.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
@@ -124,7 +125,7 @@ function showView(view) {
   if (pendingSwReload && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "phrases", "match", "browse", "grammar", "read", "stats"])
+  for (const v of ["review", "phrases", "match", "browse", "mesh", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
   if (view === "read") warmReadOcr();
@@ -865,6 +866,69 @@ function renderBrowse() {
 $("#search").addEventListener("input", renderBrowse);
 filter.addEventListener("change", renderBrowse);
 $("#browse-country").addEventListener("change", renderBrowse);
+
+// Dictionary mesh explorer (v73): walk word families up/down/sideways.
+const MESH = buildMesh(DECK);
+let meshTrail = [];
+const escMesh = (t) => String(t ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+function meshChip(key, relation) {
+  const n = MESH.get(key); if (!n) return "";
+  return `<button type="button" class="chip mesh-word" data-mesh="${key}"><strong lang="es">${escMesh(n.es)}</strong> <span class="mesh-rel">${escMesh(n.pos)} · ${escMesh(n.en)}${relation ? " · " + escMesh(relation) : ""}</span></button>`;
+}
+function renderMesh(key) {
+  if (!$("#mesh-detail")) return;
+  const nb = neighbors(MESH, key); if (!nb) return;
+  const n = nb.node, fam = familyOf(MESH, key);
+  $("#mesh-breadcrumb").textContent = meshTrail.map(k => MESH.get(k)?.es).filter(Boolean).join(" → ");
+  const group = (title, edges) => edges.length
+    ? `<h3>${title}</h3><div class="variant-chips">${edges.map(e => meshChip(e.key, e.relation)).join("")}</div>` : "";
+  $("#mesh-detail").innerHTML = `
+    <p class="en" lang="es">${escMesh(n.es)} <button type="button" id="mesh-say" aria-label="Listen">🔊</button></p>
+    <p>${escMesh(n.en)} · <em>${escMesh(n.pos)}</em>${n.category ? " · " + escMesh(n.category) : ""}${n.inDeck ? "" : " · family word"}</p>
+    ${n.etymology ? `<p class="muted">Root <strong>${escMesh(n.root)}</strong> — ${escMesh(n.etymology)}</p>` : ""}
+    ${n.example ? `<p lang="es">${escMesh(n.example)}</p>` : ""}
+    ${group("↑ Derived from", nb.parents)}
+    ${group("↓ Derives", nb.children)}
+    ${group("↔ Family / siblings", nb.siblings)}
+    <p class="muted">Family size ${fam.length} · mesh ${meshStats(MESH).connected} connected words</p>
+    <button type="button" id="mesh-drill-btn" class="primary">Drill this family</button>`;
+  $("#mesh-say")?.addEventListener("click", () => speak(n.es, ttsLocale({ focusCountry: settings.dialect.focusCountry }), currentRate()));
+  $("#mesh-drill-btn")?.addEventListener("click", () => meshDrill(fam));
+  document.querySelectorAll("[data-mesh]").forEach(b =>
+    b.addEventListener("click", () => { meshTrail.push(b.dataset.mesh); renderMesh(b.dataset.mesh); }));
+}
+function meshDrill(fam) {
+  const pool = fam.length >= 2 ? fam : [...MESH.values()].filter(x => x.inDeck).slice(0, 20);
+  const target = pool[Math.floor(Math.random() * pool.length)];
+  const others = [...MESH.values()].filter(x => x.key !== target.key)
+    .sort(() => Math.random() - .5).slice(0, 4);
+  const choices = [target, ...others].sort(() => Math.random() - .5);
+  $("#mesh-drill").innerHTML = `<article class="card"><p>Which means “${escMesh(target.en)}”?</p>
+    <div class="options">${choices.map(c =>
+      `<button type="button" data-drill="${c.key}" lang="es">${escMesh(c.es)}</button>`).join("")}</div>
+    <p id="mesh-drill-feedback" role="status"></p></article>`;
+  document.querySelectorAll("[data-drill]").forEach(b => b.addEventListener("click", () => {
+    const ok = b.dataset.drill === target.key;
+    $("#mesh-drill-feedback").textContent = ok ? `✓ ${target.es} — ${target.en}` : `✗ ${target.es} — ${target.en}`;
+    if (ok) setTimeout(() => meshDrill(fam), 900);
+  }));
+}
+$("#mesh-search")?.addEventListener("input", (e) => {
+  const hits = searchMesh(MESH, e.target.value, 24);
+  $("#mesh-results").innerHTML = hits.map(n => meshChip(n.key, "")).join("");
+  document.querySelectorAll("#mesh-results [data-mesh]").forEach(b =>
+    b.addEventListener("click", () => { meshTrail = [b.dataset.mesh]; renderMesh(b.dataset.mesh); }));
+});
+$("#mesh-random")?.addEventListener("click", () => {
+  const connected = [...MESH.values()].filter(n => n.root);
+  const n = connected[Math.floor(Math.random() * connected.length)];
+  meshTrail = [n.key]; renderMesh(n.key);
+});
+$("#mesh-back")?.addEventListener("click", () => {
+  if (meshTrail.length > 1) { meshTrail.pop(); renderMesh(meshTrail[meshTrail.length - 1]); }
+});
+renderMesh(meshNorm("mojado")); meshTrail = [meshNorm("mojado")];
+
 
 // Match — index-card strips, Spanish onto English. Drag with mouse or
 // finger, or tap a Spanish strip then tap its translation (also the
@@ -2112,7 +2176,7 @@ $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPh
       renderReadOutput();
     }
     const view = sessionStorage.getItem("spanish-active-view");
-    if (["review", "phrases", "match", "browse", "grammar", "read", "stats"]
+    if (["review", "phrases", "match", "browse", "mesh", "grammar", "read", "stats"]
       .includes(view)) showView(view);
   });
   recoverPendingOcr().catch(() => {});

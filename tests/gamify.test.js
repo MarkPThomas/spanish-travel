@@ -44,5 +44,5 @@ test("UI wiring v72",()=>{
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   for(const id of ["game-summary","btn-daily","skill-proficiency","lesson-plans",
     "custom-plan-name","notify-enabled","toast"]) assert.match(html,new RegExp(`id="${id}"`));
-  assert.match(html,/v72</); assert.match(app,/recordGate/); assert.match(app,/Notification/);
-  assert.match(sw,/spanish-app-v72/); assert.match(sw,/"gamify\.js"/);});
+  assert.match(html,/v73</); assert.match(app,/recordGate/); assert.match(app,/Notification/);
+  assert.match(sw,/spanish-app-v73/); assert.match(sw,/"gamify\.js"/);});

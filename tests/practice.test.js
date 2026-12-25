@@ -23,5 +23,5 @@ test("UI wiring practice rows both tabs, SW v72",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   assert.equal((html.match(/data-practice=/g)||[]).length,6);
-  assert.match(html,/mixed types/); assert.match(sw,/spanish-app-v72/);
+  assert.match(html,/mixed types/); assert.match(sw,/spanish-app-v73/);
   assert.match(sw,/"practice\.js"/);});
