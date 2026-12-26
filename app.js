@@ -2723,9 +2723,12 @@ async function personaReply(text, { mic = false, choice = null } = {}) {
     }
     personaState.busy = true; setText("#persona-status", "🌐 Asking remote AI…");
     try {
+      const token = localStorage.getItem("spanish-ai-token") || "";
       const res = await fetch(endpoint, { method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(remoteRequest({ ...cfg,
+          provider: localStorage.getItem("spanish-ai-provider") || "anthropic",
           history: personaState.history, message: reply })) });
       const parsed = parseRemoteReply(await res.json());
       if (!parsed) throw new Error("bad reply");
@@ -2788,6 +2791,10 @@ function initPersonas() {
   fill("#persona-country", COUNTRIES, "EC");
   const ep = $("#ai-endpoint");
   if (ep) ep.value = localStorage.getItem("spanish-ai-endpoint") || "";
+  const tk = $("#ai-token");
+  if (tk) tk.value = localStorage.getItem("spanish-ai-token") || "";
+  const pv = $("#ai-provider");
+  if (pv) pv.value = localStorage.getItem("spanish-ai-provider") || "anthropic";
   for (const sel of ["#persona-select", "#personality-select", "#persona-country"])
     $(sel)?.addEventListener("change", startPersonaTrack);
   $("#ai-embedded")?.addEventListener("click", () => {
@@ -2802,8 +2809,27 @@ function initPersonas() {
     if (v && !validRemoteEndpoint(v)) {
       setText("#persona-status", "Endpoint must be https:// with no embedded credentials."); return; }
     try { v ? localStorage.setItem("spanish-ai-endpoint", v)
-            : localStorage.removeItem("spanish-ai-endpoint"); } catch {}
-    setText("#persona-status", v ? "Endpoint saved on this device." : "Endpoint cleared.");
+            : localStorage.removeItem("spanish-ai-endpoint");
+      const t = $("#ai-token").value.trim();
+      t ? localStorage.setItem("spanish-ai-token", t)
+        : localStorage.removeItem("spanish-ai-token");
+      localStorage.setItem("spanish-ai-provider", $("#ai-provider").value);
+    } catch {}
+    setText("#persona-status", v ? "Backend saved on this device." : "Backend cleared.");
+  });
+  $("#btn-ai-test")?.addEventListener("click", async () => {
+    const v = $("#ai-endpoint").value.trim();
+    if (!validRemoteEndpoint(v)) {
+      setText("#persona-status", "Save an https:// backend URL first."); return; }
+    setText("#persona-status", "Testing backend…");
+    try {
+      const res = await fetch(v, { method: "GET" });
+      const d = await res.json();
+      const prov = $("#ai-provider").value;
+      setText("#persona-status", d.ok
+        ? `✅ Backend up · ${prov} ${d.providers?.[prov] ? "key configured" : "key NOT configured on server"}`
+        : `⚠️ Backend answered ${res.status} — check deploy (BACKEND.md).`);
+    } catch { setText("#persona-status", "⚠️ Backend unreachable — check URL/deploy/CORS."); }
   });
   $("#btn-persona-send")?.addEventListener("click", () =>
     personaReply($("#persona-input").value));

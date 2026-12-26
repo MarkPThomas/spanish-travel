@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v76</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v77</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -455,13 +455,22 @@
       <button type="button" id="ai-remote" aria-pressed="false">🌐 Remote AI</button>
       <span id="ai-mode-note" class="muted"></span>
     </div>
-    <details class="session-settings"><summary>Remote endpoint (optional)</summary>
-      <div class="row"><label>HTTPS endpoint
-        <input id="ai-endpoint" type="url" placeholder="https://your-backend.example/chat" size="36"></label>
-      <button id="btn-ai-save-endpoint" type="button">Save endpoint</button></div>
-      <p class="muted">POSTs {persona, personality, country, history, message};
-      expects {reply, replyEn, correction, score}. Your backend holds the
-      model API key — never paste a key here.</p>
+    <details class="session-settings"><summary>Remote backend (optional)</summary>
+      <div class="row"><label>Provider
+        <select id="ai-provider" aria-label="AI provider">
+          <option value="anthropic">Claude (Anthropic)</option>
+          <option value="openai">Codex / OpenAI</option>
+        </select></label>
+      <label>Backend URL
+        <input id="ai-endpoint" type="url" placeholder="https://&lt;project&gt;.supabase.co/functions/v1/persona-chat" size="36"></label></div>
+      <div class="row"><label>App token
+        <input id="ai-token" type="password" autocomplete="off" placeholder="APP_TOKEN you set on the server" size="24"></label>
+      <button id="btn-ai-save-endpoint" type="button">Save backend</button>
+      <button id="btn-ai-test" type="button">Test connection</button></div>
+      <p class="muted">POSTs {provider, persona, personality, country, history, message};
+      expects {reply, replyEn, correction, score}. Model API keys live only
+      as server secrets (see BACKEND.md) — never paste a Claude/OpenAI key
+      here. The app token is just an abuse gate for your backend.</p>
     </details>
     <article class="card" aria-label="Conversation">
       <p id="persona-track" class="muted" role="status"></p>

@@ -1,0 +1,6 @@
+project_id = "spanish-travel"
+
+[functions.persona-chat]
+# Own APP_TOKEN check in-function; Supabase JWT verification off so the
+# static PWA (no Supabase auth session) can call it. See BACKEND.md.
+verify_jwt = false

@@ -506,3 +506,11 @@ user's backend holds it (same rule as sync/AI lessons). Endpoint
 must be https with no embedded credentials; unreachable/invalid
 remote falls back to embedded with an honest status line, never a
 fake "AI" claim for scripted replies.
+
+**Backend (v77, deploy-ready, `BACKEND.md`):** Supabase Edge Function
+`supabase/functions/persona-chat/` proxies Claude (Anthropic) and
+Codex/OpenAI; keys are Supabase secrets only (`ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`), plus `APP_TOKEN` abuse gate, per-IP rate limit, CORS
+to the Pages origin, health GET for Test connection. App settings:
+provider choice, backend URL, app token. Mark deploys with his own
+API accounts — subscriptions are not API keys; no key in repo/chat/PWA.

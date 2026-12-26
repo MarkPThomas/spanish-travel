@@ -358,9 +358,10 @@ export function validRemoteEndpoint(url) {
     return u.protocol === "https:" && !u.username && !u.password; }
   catch { return false; }
 }
-export function remoteRequest({ personaId, personality, country, history = [], message }) {
+export function remoteRequest({ personaId, personality, country, history = [], message, provider = "anthropic" }) {
   const p = personaById(personaId), c = countryById(country);
-  return { persona: p.id, personaLabel: p.label, personality,
+  return { provider: ["anthropic","openai"].includes(provider) ? provider : "anthropic",
+    persona: p.id, personaLabel: p.label, personality,
     country: c.id, locale: c.locale, addressForm: c.address,
     system: `You are a ${p.label} in ${c.label.replace(/^\S+\s/, "")}, ` +
       `${personalityById(personality).label.toLowerCase()} register ` +

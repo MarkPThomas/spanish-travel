@@ -1,0 +1,59 @@
+# Remote AI backend — deploy guide
+
+Serverless proxy (`supabase/functions/persona-chat/`) so Talk personas can
+use a real model. **Model API keys live only as Supabase secrets** — never
+in this repo, the PWA, or chat. The app sends an app token (abuse gate)
+plus `{provider, persona, personality, country, history, message}` and
+gets `{reply, replyEn, correction, score}`.
+
+Note: a Claude or ChatGPT/Codex *subscription* is not API access. You need
+API keys from the Anthropic Console (console.anthropic.com) and/or the
+OpenAI platform (platform.openai.com), billed per use.
+
+## Secrets (names only — set values yourself)
+
+| Secret | Purpose |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude key (server only) |
+| `OPENAI_API_KEY` | OpenAI/Codex key (server only) |
+| `APP_TOKEN` | Random string you invent; paste same value into app Settings → App token |
+| `DEFAULT_PROVIDER` | Optional: `anthropic` (default) or `openai` |
+| `ANTHROPIC_MODEL` | Optional model override (default `claude-sonnet-4-5`) |
+| `OPENAI_MODEL` | Optional model override (default `gpt-4o-mini`) |
+| `ALLOWED_ORIGIN` | Optional CORS origin (default `https://markpthomas.github.io`) |
+| `RATE_LIMIT_PER_MIN` | Optional per-IP cap (default 30) |
+
+## Deploy (Supabase CLI)
+
+```sh
+supabase login
+supabase link --project-ref <your-project-ref>
+supabase secrets set ANTHROPIC_API_KEY=... OPENAI_API_KEY=... APP_TOKEN=<random>
+supabase functions deploy persona-chat --no-verify-jwt
+```
+
+`--no-verify-jwt` because the static PWA has no Supabase auth session; the
+function does its own `APP_TOKEN` check, rate limiting, and CORS.
+`supabase/config.toml` already sets `verify_jwt = false`.
+
+Endpoint: `https://<project-ref>.supabase.co/functions/v1/persona-chat`
+
+## Wire the app
+
+Talk tab → Remote backend: pick provider (Claude / Codex-OpenAI), paste the
+endpoint URL + your `APP_TOKEN`, Save backend, then **Test connection**
+(GET health check; reports whether that provider's key is configured,
+without exposing it). Switch to 🌐 Remote AI and chat. Unreachable or
+unconfigured backend falls back to the embedded offline engine.
+
+## Check by hand
+
+```sh
+curl https://<project-ref>.supabase.co/functions/v1/persona-chat
+curl -X POST https://<project-ref>.supabase.co/functions/v1/persona-chat \
+  -H "Authorization: Bearer <APP_TOKEN>" -H "Content-Type: application/json" \
+  -d '{"provider":"anthropic","persona":"climber","personality":"formal","country":"EC","history":[],"message":"¿A qué hora salimos?"}'
+```
+
+Rotate `APP_TOKEN` (and update the app) if it leaks; it only gates this
+proxy. Model keys never leave Supabase.
