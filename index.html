@@ -12,13 +12,14 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v74</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v75</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
     <button data-view="match" class="tab">Match</button>
     <button data-view="browse" class="tab">Browse</button>
     <button data-view="mesh" class="tab">Mesh</button>
+    <button data-view="songs" class="tab">Songs</button>
     <button data-view="grammar" class="tab">Grammar</button>
     <button data-view="read" class="tab">Read</button>
     <button data-view="stats" class="tab">Profile</button>
@@ -383,6 +384,55 @@
     <article id="catmesh-detail" class="card"></article>
     <div id="catmesh-drill"></div>
     </div>
+  </section>
+
+  <section id="view-songs" hidden>
+    <h2>Song lyrics &amp; karaoke 🎤</h2>
+    <p class="muted">Traditional songs with a bouncing ball over each word.
+    Sing along with the vocal track, or turn vocals off and carry it
+    yourself — headphones on, mic on, and get scored on the words you
+    actually sing.</p>
+    <div class="row"><label>Song
+      <select id="song-select" aria-label="Song"></select></label>
+      <span id="song-origin" class="badge"></span></div>
+    <p class="muted">Look up lyrics: <span id="song-lookup"></span></p>
+    <div class="row" role="group" aria-label="Karaoke mode">
+      <button type="button" id="song-vocals" aria-pressed="true">🎙️ With vocals</button>
+      <button type="button" id="song-novocals" aria-pressed="false">🎤 Karaoke (no vocals)</button>
+      <button type="button" id="song-highlight" aria-pressed="true">⚽ Bouncing ball</button>
+      <button type="button" id="song-hide" aria-pressed="false">🙈 Hide lyrics (test)</button>
+      <button type="button" id="song-translation" aria-pressed="false">EN translation</button>
+    </div>
+    <article class="card" aria-label="Lyrics">
+      <div id="song-lyrics" class="song-lyrics" lang="es"></div>
+      <p id="song-progress" class="muted" role="status"></p>
+      <div class="row">
+        <button id="btn-song-play" class="primary" type="button">▶ Play</button>
+        <button id="btn-song-restart" type="button">↺ Restart</button>
+        <button id="btn-song-mic" type="button">🎤 Mic: sing &amp; score</button>
+      </div>
+      <p id="song-heard" class="muted" role="status"></p>
+      <p id="song-score" role="status"></p>
+      <label class="attempt">No mic? Type what you sang
+        <textarea id="song-typed" rows="2" lang="es" placeholder="Escribe lo que cantaste…"></textarea></label>
+      <div class="row"><button id="btn-song-score-typed" type="button">Score what I typed</button></div>
+    </article>
+    <details class="session-settings"><summary>Your own song — submit an MP3 + lyrics</summary>
+      <div class="row"><label>Title <input id="custom-song-title" type="text" placeholder="My song"></label>
+      <label class="button">🎵 Load MP3 / audio file
+        <input id="custom-song-audio" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden></label></div>
+      <label class="attempt">Lyrics (one line per row)
+        <textarea id="custom-song-lyrics" rows="6" lang="es" placeholder="Primera línea…&#10;Segunda línea…"></textarea></label>
+      <audio id="custom-song-player" controls hidden></audio>
+      <p class="muted">Tap-sync: press play on your audio, then tap
+      <strong>Tap line</strong> as each line starts. Save, then it plays
+      above with the bouncing ball. Audio stays on this device.</p>
+      <div class="row">
+        <button id="btn-song-tap" type="button">👆 Tap line</button>
+        <button id="btn-song-save-custom" class="primary" type="button">Save my song</button>
+        <span id="song-tap-status" class="muted" role="status"></span>
+      </div>
+    </details>
   </section>
 
   <section id="view-grammar" hidden>

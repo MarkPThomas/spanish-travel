@@ -54,6 +54,9 @@ import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
   recordRetest, RETEST_LABELS, nodeById, nodeStatus, categoryNeighbors,
   categoryItems, searchCategories, randomCategory, categoryMeshStats }
   from "./graph.js";
+import { SONGS, timedLines, songDuration, positionAtTime, wordsOf,
+  scoreKaraoke, karaokePoints, parseLyrics, applyTapSync, validSong,
+  lyricLookupLinks } from "./songs.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -127,7 +130,7 @@ function showView(view) {
   if (pendingSwReload && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "phrases", "match", "browse", "mesh", "grammar", "read", "stats"])
+  for (const v of ["review", "phrases", "match", "browse", "mesh", "songs", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
   if (view === "read") warmReadOcr();
@@ -2262,7 +2265,7 @@ $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPh
       renderReadOutput();
     }
     const view = sessionStorage.getItem("spanish-active-view");
-    if (["review", "phrases", "match", "browse", "mesh", "grammar", "read", "stats"]
+    if (["review", "phrases", "match", "browse", "mesh", "songs", "grammar", "read", "stats"]
       .includes(view)) showView(view);
   });
   recoverPendingOcr().catch(() => {});
@@ -2484,3 +2487,167 @@ for(const id of ["#notify-enabled","#notify-time","#notify-interval"])
     enabled:$("#notify-enabled").checked,time:$("#notify-time").value,
     intervalHours:Number($("#notify-interval").value)}; saveGame(); checkNotify(); });
 const notifyTimer=setInterval(checkNotify,60000); notifyTimer.unref?.(); checkNotify();
+
+// ---- Songs / karaoke (songs.js) ----
+// Bouncing ball / section highlight synced to a clock: TTS vocal track
+// (line by line) + generated backing tones, or no vocals (karaoke
+// testing). Own audio file plays through <audio> with tap-sync timings.
+// Mic = continuous SpeechRecognition, scored on lyric words produced.
+const customSongs = () => { try {
+  return JSON.parse(localStorage.getItem("spanish-custom-songs") || "[]").filter(validSong);
+} catch { return []; } };
+let songState = { song: SONGS[0], vocals: true, ball: true, hide: false,
+  translation: false, playing: false, t: 0, timer: null, lastLine: -1,
+  lastWordKey: "", audioCtx: null, mic: null, heard: "", scored: false,
+  ownAudioUrl: null, taps: [] };
+function allSongs(){ return [...SONGS, ...customSongs()]; }
+function renderSongOptions(){
+  const sel=$("#song-select"); if(!sel) return;
+  sel.innerHTML=allSongs().map(s=>`<option value="${esc(s.id)}">${esc(s.title)}${s.custom?" (mine)":""}</option>`).join("");
+  sel.value=songState.song.id;
+}
+function renderSongLookup(){
+  const el=$("#song-lookup"); if(!el) return;
+  el.innerHTML=lyricLookupLinks(songState.song.title)
+    .map(l=>`<a href="${l.url}" target="_blank" rel="noopener">${l.site}</a>`).join(" · ");
+}
+function renderLyrics(){
+  const box=$("#song-lyrics"); if(!box) return;
+  setText("#song-origin", songState.song.origin||"");
+  renderSongLookup();
+  if(songState.hide){ box.innerHTML=`<p class="muted">🙈 Lyrics hidden — sing from memory. The ball still keeps time.</p>`; return; }
+  const pos=positionAtTime(songState.song, songState.t);
+  box.innerHTML=timedLines(songState.song).map((l,i)=>{
+    const words=wordsOf(l).map((w,j)=>{
+      const active=i===pos.line&&j===pos.word;
+      const ball=active&&songState.ball?`<span class="ball">⚽</span>`:"";
+      return `<span class="song-word${active?" active":""}">${ball}${esc(w)}</span>`;
+    }).join(" ");
+    const en=songState.translation&&l.en?`<span class="song-en">${esc(l.en)}</span>`:"";
+    return `<div class="song-line${i===pos.line?" active":i<pos.line?" done":""}">${words}${en}</div>`;
+  }).join("");
+  setText("#song-progress",`${songState.song.title} · ${Math.min(songState.t,songDuration(songState.song)).toFixed(0)}s / ${songDuration(songState.song).toFixed(0)}s${songState.vocals?" · with vocals":" · karaoke, no vocals"}`);
+}
+function backingTone(wordIndex){
+  try{
+    songState.audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();
+    const ctx=songState.audioCtx, scale=[261.63,293.66,329.63,392,440,523.25];
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.frequency.value=scale[wordIndex%scale.length]; o.type="sine";
+    g.gain.setValueAtTime(0.06,ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.35);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.4);
+  }catch{}
+}
+function songTick(step=0.1){
+  const player=$("#custom-song-player");
+  if(songState.song.custom&&songState.ownAudioUrl&&player&&!player.paused)
+    songState.t=player.currentTime;
+  else songState.t+=step;
+  const pos=positionAtTime(songState.song,songState.t);
+  const lines=timedLines(songState.song);
+  if(pos.line!==songState.lastLine){
+    songState.lastLine=pos.line;
+    if(songState.playing&&songState.vocals&&!songState.song.custom&&lines[pos.line])
+      speak(lines[pos.line].es,"es-ES",0.9);
+  }
+  const key=`${pos.line}:${pos.word}`;
+  if(songState.playing&&key!==songState.lastWordKey){
+    songState.lastWordKey=key;
+    if(!songState.song.custom) backingTone(Math.max(0,pos.word)+Math.max(0,pos.line)*2);
+  }
+  renderLyrics();
+  if(pos.done||songState.t>=songDuration(songState.song)) stopSong(true);
+}
+function playSong(){
+  if(songState.playing) return pauseSong();
+  songState.playing=true; songState.scored=false;
+  setText("#btn-song-play","⏸ Pause");
+  const player=$("#custom-song-player");
+  if(songState.song.custom&&songState.ownAudioUrl&&player){ player.currentTime=songState.t; player.play().catch(()=>{}); }
+  songState.timer=setInterval(()=>songTick(0.1),100);
+}
+function pauseSong(){
+  songState.playing=false; clearInterval(songState.timer);
+  setText("#btn-song-play","▶ Play");
+  $("#custom-song-player")?.pause();
+  try{ window.speechSynthesis?.cancel(); }catch{}
+}
+function stopSong(finished=false){
+  pauseSong();
+  if(finished){ setText("#song-progress",`✅ ${songState.song.title} finished — sing it again or score your take.`);
+    if(songState.mic) stopMicAndScore(); }
+}
+function scoreTake(transcript){
+  const r=scoreKaraoke(songState.song,transcript);
+  const pts=karaokePoints(songState.song,r.score,{vocals:songState.vocals});
+  awardStudy({points:pts,score:r.score,
+    skills:songState.vocals?["listening","speaking"]:["speaking"],
+    category:songState.song.category||"entertainment",source:"karaoke"});
+  setText("#song-score",`🎤 ${Math.round(r.score*100)}% — ${r.hits}/${r.total} lyric words (+${pts} pts${songState.vocals?"":", no-vocal bonus"})${r.missed.length?` · missed: ${r.missed.join(", ")}`:""}`);
+  songState.scored=true; return r;
+}
+function stopMicAndScore(){
+  try{ songState.mic?.stop(); }catch{} songState.mic=null;
+  setText("#btn-song-mic","🎤 Mic: sing & score");
+  if(songState.heard.trim()) scoreTake(songState.heard);
+}
+$("#song-select")?.addEventListener("change",e=>{
+  stopSong(); songState.song=allSongs().find(s=>s.id===e.target.value)||SONGS[0];
+  songState.t=0; songState.lastLine=-1; songState.heard=""; setText("#song-score",""); renderLyrics(); });
+for(const [id,fn] of [["#song-vocals",()=>songState.vocals=true],
+    ["#song-novocals",()=>songState.vocals=false]]){
+  $(id)?.addEventListener("click",()=>{ fn();
+    $("#song-vocals").setAttribute("aria-pressed",String(songState.vocals));
+    $("#song-novocals").setAttribute("aria-pressed",String(!songState.vocals));
+    renderLyrics(); }); }
+$("#song-highlight")?.addEventListener("click",e=>{ songState.ball=!songState.ball;
+  e.currentTarget.textContent=songState.ball?"⚽ Bouncing ball":"▦ Section highlight";
+  e.currentTarget.setAttribute("aria-pressed",String(songState.ball)); renderLyrics(); });
+$("#song-hide")?.addEventListener("click",e=>{ songState.hide=!songState.hide;
+  e.currentTarget.setAttribute("aria-pressed",String(songState.hide)); renderLyrics(); });
+$("#song-translation")?.addEventListener("click",e=>{ songState.translation=!songState.translation;
+  e.currentTarget.setAttribute("aria-pressed",String(songState.translation)); renderLyrics(); });
+$("#btn-song-play")?.addEventListener("click",playSong);
+$("#btn-song-restart")?.addEventListener("click",()=>{ stopSong();
+  songState.t=0; songState.lastLine=-1; songState.lastWordKey=""; renderLyrics(); playSong(); });
+$("#btn-song-mic")?.addEventListener("click",()=>{
+  if(songState.mic) return stopMicAndScore();
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){ toast("Mic recognition unavailable here — type what you sang below."); return; }
+  const rec=new R(); rec.lang="es-ES"; rec.continuous=true; rec.interimResults=true;
+  songState.heard="";
+  rec.onresult=e=>{ let final="",interim="";
+    for(const res of e.results){ if(res.isFinal) final+=res[0].transcript+" "; else interim+=res[0].transcript; }
+    songState.heard=final+interim;
+    setText("#song-heard",`🎧 Heard: ${songState.heard}`); };
+  rec.onerror=()=>{ toast("Mic stopped — score what was heard or type it."); stopMicAndScore(); };
+  songState.mic=rec; setText("#btn-song-mic","⏹ Stop mic & score");
+  try{ rec.start(); }catch{ songState.mic=null; }
+  if(!songState.playing) playSong();
+});
+$("#btn-song-score-typed")?.addEventListener("click",()=>{
+  const v=$("#song-typed").value.trim(); if(v) scoreTake(v); });
+// Own audio + lyrics, tap-sync.
+$("#custom-song-audio")?.addEventListener("change",e=>{
+  const f=e.target.files?.[0]; if(!f) return;
+  if(songState.ownAudioUrl) URL.revokeObjectURL(songState.ownAudioUrl);
+  songState.ownAudioUrl=URL.createObjectURL(f);
+  const player=$("#custom-song-player"); player.src=songState.ownAudioUrl; player.hidden=false;
+  if(!$("#custom-song-title").value) $("#custom-song-title").value=f.name.replace(/\.[^.]+$/,"");
+  setText("#song-tap-status","Audio loaded — play it and tap each line start."); });
+$("#btn-song-tap")?.addEventListener("click",()=>{
+  const player=$("#custom-song-player");
+  const t=player&&!player.hidden?player.currentTime:songState.t;
+  songState.taps.push(Math.round(t*10)/10);
+  setText("#song-tap-status",`Tapped ${songState.taps.length} line(s), last at ${t.toFixed(1)}s.`); });
+$("#btn-song-save-custom")?.addEventListener("click",()=>{
+  const parsed=parseLyrics($("#custom-song-lyrics").value,$("#custom-song-title").value);
+  if(!validSong(parsed)){ toast("Paste lyrics first — one line per row."); return; }
+  const song=applyTapSync(parsed,songState.taps);
+  const saved=[...customSongs().filter(s=>s.title!==song.title),song];
+  try{ localStorage.setItem("spanish-custom-songs",JSON.stringify(saved)); }catch{}
+  songState.song=song; songState.t=0; songState.lastLine=-1; songState.taps=[];
+  renderSongOptions(); renderLyrics();
+  toast(`Saved “${song.title}” — press Play for the bouncing ball. Look lyrics up via Genius/Musixmatch/Letras links above.`); });
+renderSongOptions(); renderLyrics();

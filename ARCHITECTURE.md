@@ -456,3 +456,24 @@ Items in category = vocab + phrases via orthogonal tags, sample listed.
 **Drill this category** choose-5 feeding proficiency/points;
 **Build plan from here** = prerequisite-chain gated plan. Search,
 🎲 random category, breadcrumb + back — mirroring the word mesh.
+
+## Song lyrics & karaoke (Mark, Dec 26 — built v75, `songs.js`)
+
+Songs tab: **bouncing ball** over the current word (or section
+highlight), synced to a timing clock; line timings explicit, word
+timings proportional to word length. Built-in library is
+**traditional/public-domain only** (Los pollitos, Arroz con leche,
+De colores, Cielito lindo 1882, La cucaracha, Guantanamera/Martí,
+Las mañanitas, A la rorró) with EN translation toggle — no licensed
+audio or copyrighted lyrics ship. **With vocals** = device TTS vocal
+track line-by-line + generated WebAudio backing tones; **karaoke (no
+vocals)** = backing only, user carries it (headphones + mic).
+**Karaoke testing**: continuous SpeechRecognition scored on lyric
+words actually produced (recall + precision, missed words listed),
+hide-lyrics mode, typed fallback; points via gamify (listening +
+speaking with vocals, speaking + 1.5× bonus without).
+**Own song**: submit an MP3/audio file (e.g. when no free online version is available) + paste lyrics, **tap-sync** line starts
+while it plays, saved locally (audio stays on device, object URL per
+session). **Lyric lookup links out** to Genius / Musixmatch / Letras
+search for the selected song (approved Dec 26) — lyrics are looked up
+there, not copied in.

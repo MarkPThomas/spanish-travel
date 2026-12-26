@@ -253,3 +253,18 @@ nav{flex-wrap:wrap}
 
 .mesh-word{cursor:pointer;background:var(--surface,#1f2937);color:inherit}
 .mesh-rel{opacity:.75;font-size:.85em}
+
+/* Songs/karaoke: bouncing ball over current word, section highlight alt. */
+nav{flex-wrap:wrap}
+.song-lyrics{text-align:left;font-size:1.35rem;line-height:2.1}
+.song-line{padding:2px 8px;border-radius:10px;opacity:.55}
+.song-line.active{opacity:1;background:#e7efe9}
+.song-line.done{opacity:.8}
+.song-word{position:relative;display:inline-block;padding:0 2px;border-radius:6px}
+.song-word.active{background:var(--accent);color:#fff;font-weight:700}
+.song-word .ball{position:absolute;left:50%;top:-1.15em;transform:translateX(-50%);
+ font-size:.8em;animation:ball-bounce .45s ease-in-out infinite alternate;pointer-events:none}
+@keyframes ball-bounce{from{top:-1.35em}to{top:-.95em}}
+.song-en{display:block;font-size:.85rem;color:var(--muted);line-height:1.3}
+@media (prefers-color-scheme:dark){.song-line.active{background:#243028}}
+#song-score{font-weight:700}
