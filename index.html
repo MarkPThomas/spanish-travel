@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v73</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v74</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -358,7 +358,12 @@
   </section>
 
   <section id="view-mesh" hidden>
-    <h2>Dictionary mesh — word families</h2>
+    <h2>Mesh — walk words &amp; categories</h2>
+    <div class="row" role="group" aria-label="Mesh type">
+      <button id="mesh-mode-words" type="button" aria-pressed="true">Words</button>
+      <button id="mesh-mode-categories" type="button" aria-pressed="false">Categories</button>
+    </div>
+    <div id="mesh-words">
     <p class="muted">Tap a word to walk its family: derived from ↑, derives ↓, siblings ↔. Verbs become nouns/adjectives/agents and back.</p>
     <div class="row"><input id="mesh-search" type="search" placeholder="Search a word… e.g. mojado" aria-label="Search word families">
     <button id="mesh-random" type="button">🎲 Random family</button>
@@ -367,6 +372,17 @@
     <p id="mesh-breadcrumb" class="muted"></p>
     <article id="mesh-detail" class="card"></article>
     <div id="mesh-drill"></div>
+    </div>
+    <div id="mesh-categories" hidden>
+    <p class="muted">Tap a category to walk it: parent ↑, subcategories ↓, prerequisites, unlocks and related ↔.</p>
+    <div class="row"><input id="catmesh-search" type="search" placeholder="Search a category… e.g. glaciers" aria-label="Search categories">
+    <button id="catmesh-random" type="button">🎲 Random category</button>
+    <button id="catmesh-back" type="button">← Back</button></div>
+    <div id="catmesh-results" class="variant-chips"></div>
+    <p id="catmesh-breadcrumb" class="muted"></p>
+    <article id="catmesh-detail" class="card"></article>
+    <div id="catmesh-drill"></div>
+    </div>
   </section>
 
   <section id="view-grammar" hidden>

@@ -51,7 +51,9 @@ import { emptyGame, ensureGame, recordStudy, skillsForMode, skillProficiency,
   dailyItems, recordDaily, notificationDue, dayKey, AWARDS } from "./gamify.js";
 import { buildMesh, neighbors, familyOf, searchMesh, meshStats, norm as meshNorm } from "./mesh.js";
 import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
-  recordRetest, RETEST_LABELS } from "./graph.js";
+  recordRetest, RETEST_LABELS, nodeById, nodeStatus, categoryNeighbors,
+  categoryItems, searchCategories, randomCategory, categoryMeshStats }
+  from "./graph.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -928,6 +930,90 @@ $("#mesh-back")?.addEventListener("click", () => {
   if (meshTrail.length > 1) { meshTrail.pop(); renderMesh(meshTrail[meshTrail.length - 1]); }
 });
 renderMesh(meshNorm("mojado")); meshTrail = [meshNorm("mojado")];
+
+// Category mesh walk (v74): parent/child/prerequisites/unlocks/related,
+// items + proficiency/completion, drill or build plan from any node.
+let catTrail = ["alpinism"];
+function catChip(node, why = "") {
+  const st = nodeStatus(game, node);
+  const icon = { locked: "🔒", suggested: "💡", unlocked: "▶️", complete: "✅" }[st.state];
+  return `<button type="button" class="chip mesh-word" data-catmesh="${node.id}">${icon} <strong>${escMesh(node.label)}</strong> <span class="mesh-rel">level ${node.level}${st.attempts ? ` · ${st.accuracy}%` : ""}${why ? " · " + escMesh(why) : ""}</span></button>`;
+}
+function renderCatMesh(id) {
+  if (!$("#catmesh-detail")) return;
+  const nb = categoryNeighbors(id); if (!nb) return;
+  const { node } = nb, st = nodeStatus(game, node);
+  const items = categoryItems(node, DECK, PHRASES);
+  $("#catmesh-breadcrumb").textContent =
+    catTrail.map((x) => nodeById(x)?.label).filter(Boolean).join(" → ");
+  const group = (title, nodes, why) => nodes.length
+    ? `<h3>${title}</h3><div class="variant-chips">${nodes.map((x) => catChip(x, why ? why(x) : "")).join("")}</div>` : "";
+  const sample = [...items.vocab.slice(0, 8), ...items.phrases.slice(0, 4)];
+  $("#catmesh-detail").innerHTML = `
+    <p class="en">${escMesh(node.label)}</p>
+    <p>Level ${node.level} · ${st.state} · ${st.accuracy}% · ${st.attempts} attempts${st.completedAt ? ` · completed ${new Date(st.completedAt).toLocaleDateString()}` : ""}${st.retest ? ` · re-test ${RETEST_LABELS[st.retest.stage]}${st.retestDue ? " — DUE" : ` due ${new Date(st.retest.dueAt).toLocaleDateString()}`}` : ""}</p>
+    <p class="muted">${items.total} items (${items.vocab.length} vocab + ${items.phrases.length} phrases) · tags: ${node.categories.join(", ")} · ${categoryMeshStats(DECK, PHRASES).nodes} categories in mesh</p>
+    ${group("↑ Parent category", nb.parent ? [nb.parent] : [])}
+    ${nb.ancestors.length > 1 ? `<p class="muted">Ancestors: ${nb.ancestors.map((x) => escMesh(x.label)).join(" ↑ ")}</p>` : ""}
+    ${group("↓ Subcategories", nb.children)}
+    ${group("Prerequisites (hard)", nb.prerequisites)}
+    ${group("Suggested first", nb.suggested)}
+    ${group("Unlocks", nb.unlocks)}
+    ${group("Suggested for", nb.suggestedFor)}
+    ${nb.related.length ? `<h3>↔ Related</h3><div class="variant-chips">${nb.related.map((r) => catChip(r.node, r.why.join(", "))).join("")}</div>` : ""}
+    <h3>Items in this category</h3>
+    <ul>${sample.map((c) => `<li><span lang="es">${escMesh(c.es)}</span> — ${escMesh(c.en)}</li>`).join("")}</ul>
+    <div class="row"><button type="button" id="catmesh-drill-btn" class="primary">Drill this category</button>
+    <button type="button" id="catmesh-plan-btn">Build plan from here</button></div>`;
+  document.querySelectorAll("[data-catmesh]").forEach((b) =>
+    b.addEventListener("click", () => { catTrail.push(b.dataset.catmesh); renderCatMesh(b.dataset.catmesh); }));
+  $("#catmesh-drill-btn")?.addEventListener("click", () => catMeshDrill(node, items));
+  $("#catmesh-plan-btn")?.addEventListener("click", () => {
+    const plan = planForGoal(node.id);
+    game.customPlans = [...(game.customPlans || []), plan]; saveGame();
+    toast(`Plan created: ${plan.title} (${plan.units.length} units, prerequisites first) — see Profile`);
+  });
+}
+function catMeshDrill(node, items) {
+  const pool = [...items.vocab, ...items.phrases];
+  if (pool.length < 2) return;
+  const target = pool[Math.floor(Math.random() * pool.length)];
+  const others = [...DECK, ...PHRASES].filter((c) => c.en !== target.en)
+    .sort(() => Math.random() - .5).slice(0, 4);
+  const choices = [target, ...others].sort(() => Math.random() - .5);
+  $("#catmesh-drill").innerHTML = `<article class="card"><p>Which means “${escMesh(target.en)}”?</p>
+    <div class="options">${choices.map((c) =>
+      `<button type="button" data-catdrill="${escMesh(c.en)}" lang="es">${escMesh(c.es)}</button>`).join("")}</div>
+    <p id="catmesh-drill-feedback" role="status"></p></article>`;
+  document.querySelectorAll("[data-catdrill]").forEach((b) => b.addEventListener("click", () => {
+    const ok = b.dataset.catdrill === target.en;
+    awardStudy({ points: ok ? 5 : 0, score: ok ? 1 : 0, skills: ["reading"],
+      category: target.category, source: "category-mesh" });
+    $("#catmesh-drill-feedback").textContent =
+      `${ok ? "✓" : "✗"} ${target.es} — ${target.en}`;
+    if (ok) setTimeout(() => { renderCatMesh(node.id); catMeshDrill(node, items); }, 900);
+  }));
+}
+function setMeshMode(categories) {
+  $("#mesh-words").hidden = categories; $("#mesh-categories").hidden = !categories;
+  $("#mesh-mode-words").setAttribute("aria-pressed", String(!categories));
+  $("#mesh-mode-categories").setAttribute("aria-pressed", String(categories));
+  if (categories) renderCatMesh(catTrail[catTrail.length - 1]);
+}
+$("#mesh-mode-words")?.addEventListener("click", () => setMeshMode(false));
+$("#mesh-mode-categories")?.addEventListener("click", () => setMeshMode(true));
+$("#catmesh-search")?.addEventListener("input", (e) => {
+  const hits = searchCategories(e.target.value);
+  $("#catmesh-results").innerHTML = hits.map((x) => catChip(x)).join("");
+  document.querySelectorAll("#catmesh-results [data-catmesh]").forEach((b) =>
+    b.addEventListener("click", () => { catTrail = [b.dataset.catmesh]; renderCatMesh(b.dataset.catmesh); }));
+});
+$("#catmesh-random")?.addEventListener("click", () => {
+  const n = randomCategory(); catTrail = [n.id]; renderCatMesh(n.id);
+});
+$("#catmesh-back")?.addEventListener("click", () => {
+  if (catTrail.length > 1) { catTrail.pop(); renderCatMesh(catTrail[catTrail.length - 1]); }
+});
 
 
 // Match — index-card strips, Spanish onto English. Drag with mouse or

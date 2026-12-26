@@ -440,3 +440,19 @@ Mesh tab: search or 🎲 random family, tap to walk **↑ derived from /
 🔊, and **Drill this family** (choose-5 from family). Family members
 not yet in deck are nodes too — the mesh is a dictionary layer above
 the deck, and a harvest list for future cards.
+
+## Category mesh (Mark, Dec 25 — built v74, `graph.js`)
+
+Same walk as the dictionary mesh, over the 55 category-graph nodes:
+Mesh tab **Words | Categories** toggle. Parent = true subcategory
+(30 mapped: ceviche→seafood→food, cocktails→drinks, birds→animals,
+cars→transportation…), distinct from prerequisites (alpinism requires
+travel/weather/mountain; its parent is mountain). Node view: level,
+state (🔒/💡/▶️/✅), proficiency %, attempts, completion date, re-test
+stage/due; ↑ parent + ancestors, ↓ subcategories, prerequisites,
+suggested first, unlocks, suggested for, ↔ related (shared deck tags /
+shared prerequisites / same parent, same-level fallback, with why).
+Items in category = vocab + phrases via orthogonal tags, sample listed.
+**Drill this category** choose-5 feeding proficiency/points;
+**Build plan from here** = prerequisite-chain gated plan. Search,
+🎲 random category, breadcrumb + back — mirroring the word mesh.

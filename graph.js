@@ -168,3 +168,87 @@ export function recordRetest(game, nodeId, score, total, now = Date.now()) {
   return { game: g, passed, pct: Math.round(pct * 100), stage,
     nextLabel: RETEST_LABELS[stage], refresher };
 }
+
+// ---- Category mesh walk (v74): same up/down/sideways exploration as
+// the dictionary mesh, over category nodes. Parent = true subcategory
+// (cocktails under drinks), distinct from prerequisites (alpinism
+// requires travel/weather/mountain — none is its parent).
+export const CATEGORY_PARENTS = {
+  seafood: "food", cocktails: "drinks", ceviche: "seafood", asado: "food",
+  fruits: "food", vegetables: "food", drinks: "food",
+  lodging: "travel", tourism: "travel", urban: "travel",
+  "sea-animals": "animals", "land-animals": "animals",
+  birds: "animals", insects: "animals",
+  buildings: "architecture", water: "geography",
+  vehicles: "transportation", cars: "transportation", boats: "transportation",
+  bicycles: "transportation", motorcycles: "transportation",
+  "snow-ice": "mountain", glaciers: "mountain", clouds: "weather",
+  alpinism: "mountain", "altitude-medicine": "alpinism",
+  "rock-climbing": "mountain", dancing: "entertainment",
+  currency: "shopping", business: "shopping",
+};
+export const categoryParent = (id) => CATEGORY_PARENTS[id] || null;
+export const categoryChildren = (id) =>
+  GRAPH_NODES.filter((x) => CATEGORY_PARENTS[x.id] === id);
+/** Ancestor chain, nearest parent first (cycle-safe). */
+export function categoryAncestors(id) {
+  const out = [], seen = new Set([id]); let cur = CATEGORY_PARENTS[id];
+  while (cur && !seen.has(cur)) { seen.add(cur); out.push(nodeById(cur));
+    cur = CATEGORY_PARENTS[cur]; }
+  return out.filter(Boolean);
+}
+/** Related = sideways: shared deck-category tags, shared prerequisites,
+ *  or same parent (siblings), scored by overlap. Excludes nodes already
+ *  shown as parent/child/prerequisite/suggested/unlocks. */
+export function categoryNeighbors(id) {
+  const node = nodeById(id); if (!node) return null;
+  const parent = categoryParent(id) ? nodeById(categoryParent(id)) : null;
+  const children = categoryChildren(id);
+  const prerequisites = node.requires.map(nodeById).filter(Boolean);
+  const suggested = node.suggests.map(nodeById).filter(Boolean);
+  const unlocks = GRAPH_NODES.filter((x) => x.requires.includes(id));
+  const suggestedFor = GRAPH_NODES.filter((x) => x.suggests.includes(id));
+  const shown = new Set([id, parent?.id, ...children.map((x) => x.id),
+    ...prerequisites.map((x) => x.id), ...suggested.map((x) => x.id),
+    ...unlocks.map((x) => x.id), ...suggestedFor.map((x) => x.id)]);
+  const related = GRAPH_NODES.filter((x) => !shown.has(x.id)).map((x) => {
+    const sharedTags = x.categories.filter((c) => node.categories.includes(c));
+    const sharedReq = x.requires.filter((r) => node.requires.includes(r));
+    const sibling = parent && CATEGORY_PARENTS[x.id] === parent.id;
+    const score = sharedTags.length * 3 + sharedReq.length + (sibling ? 2 : 0);
+    const why = [...sharedTags.map((c) => `shares ${c}`),
+      ...(sibling ? [`also under ${parent.label}`] : []),
+      ...sharedReq.map((r) => `also needs ${nodeById(r)?.label || r}`)];
+    return { node: x, score, why };
+  }).filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score || a.node.level - b.node.level)
+    .slice(0, 10);
+  if (!related.length) related.push(...GRAPH_NODES
+    .filter((x) => !shown.has(x.id) && x.level === node.level).slice(0, 6)
+    .map((x) => ({ node: x, score: 0, why: [`same level ${node.level}`] })));
+  return { node, parent, ancestors: categoryAncestors(id), children,
+    prerequisites, suggested, unlocks, suggestedFor, related };
+}
+/** Items in a category node: vocab cards + phrases (orthogonal tags). */
+export function categoryItems(node, deck = [], phrases = []) {
+  const cats = new Set(node.categories);
+  const vocab = deck.filter((c) => cats.has(c.category));
+  const ph = phrases.filter((p) => cats.has(p.category) ||
+    (p.categories || []).some((c) => cats.has(c)));
+  return { vocab, phrases: ph, total: vocab.length + ph.length };
+}
+export function searchCategories(q, limit = 24) {
+  const s = String(q || "").toLowerCase().trim(); if (!s) return [];
+  return GRAPH_NODES.filter((x) => x.id.includes(s) ||
+    x.label.toLowerCase().includes(s) ||
+    x.categories.some((c) => c.includes(s))).slice(0, limit);
+}
+export const randomCategory = (rng = Math.random) =>
+  GRAPH_NODES[Math.floor(rng() * GRAPH_NODES.length)];
+export function categoryMeshStats(deck = [], phrases = []) {
+  return { nodes: GRAPH_NODES.length,
+    withParent: Object.keys(CATEGORY_PARENTS).length,
+    roots: GRAPH_NODES.filter((x) => !CATEGORY_PARENTS[x.id]).length,
+    items: GRAPH_NODES.reduce((sum, x) =>
+      sum + categoryItems(x, deck, phrases).total, 0) };
+}
