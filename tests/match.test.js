@@ -74,12 +74,12 @@ test("UI wiring: Match tab, drag + tap-tap strips, SW v17 precaches match.js", (
   assert.match(html, /id="match-category"/);
   assert.match(html, /id="btn-match-new"/);
   assert.match(app, /from "\.\/match\.js"/);
-  assert.match(app, /"review", "phrases", "match", "browse"/);
+  assert.match(app, /"review", "phrases", "match", "games", "browse"/);
   assert.match(app, /pointerdown/); // drag the strip
   assert.match(app, /elementFromPoint/); // drop target
   assert.match(app, /matchState\.selected/); // tap-tap path
   assert.match(css, /\.strip\{/);
   assert.match(css, /touch-action:none/);
-  assert.match(sw, /spanish-app-v79/);
+  assert.match(sw, /spanish-app-v80/);
   assert.match(sw, /"match\.js"/);
 });

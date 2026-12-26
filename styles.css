@@ -283,3 +283,18 @@ nav{flex-wrap:wrap}
  background:linear-gradient(90deg,#2563eb,#0891b2,#16a34a,#eab308,#dc2626)}
 #graph-detail{text-align:left;margin-top:8px}
 #graph-detail .en{text-align:center}
+
+/* Games (v80): crossword grid, fill rounds, handwriting canvas. */
+.crossword-grid{display:grid;gap:2px;overflow-x:auto;padding:8px 0;justify-content:start}
+.crossword-cell{position:relative;width:34px;height:34px}
+.crossword-cell input{width:34px;height:34px;box-sizing:border-box;text-align:center;
+ font-size:1.05rem;font-weight:700;text-transform:uppercase;padding:0}
+.crossword-cell .cw-num{position:absolute;top:0;left:2px;font-size:.55rem;color:var(--muted);pointer-events:none;z-index:1}
+.crossword-cell.cw-ok input{background:#dcfce7}
+.crossword-cell.cw-bad input{background:#fee2e2}
+.crossword-clues{display:grid;grid-template-columns:1fr 1fr;gap:1rem;text-align:left}
+.crossword-clues ol{padding-left:1.4rem}
+#hand-canvas{width:100%;max-width:640px;height:220px;background:#fff;border:2px dashed var(--line);
+ border-radius:12px;touch-action:none;cursor:crosshair}
+@media (max-width:640px){.crossword-clues{grid-template-columns:1fr}
+ .crossword-cell,.crossword-cell input{width:30px;height:30px}}

@@ -14,7 +14,7 @@ import { IG_AUTHORS, IG_POSTS, analyzePassage, tooltipAbove }
   from "./read.js";
 import { ocrImage, imageFromTransfer, takeSharedScreenshot, warmOcrEngine,
   ocrEngineReady, savePendingOcr, loadPendingOcr, clearPendingOcr,
-  ocrResumeDecision } from "./ocr.js";
+  ocrResumeDecision, ocrProgressText } from "./ocr.js";
 import { filterByCountry, COUNTRY_LABELS } from "./regional.js";
 import { normalizeDialectSettings, presentationFor, addressGuidance,
   dialectSummary, ttsLocale, FOCUS_LABELS } from "./dialect.js";
@@ -65,6 +65,7 @@ import { PERSONAS, PERSONALITIES, COUNTRIES, personaById, countryById,
   advanceTrack, personaPoints, templateTurn, validRemoteEndpoint,
   remoteRequest, parseRemoteReply } from "./personas.js";
 import { BANDS, BAND_INFO, bandPool, levelTestItems, recordCefrResult, estimateBand, categoryBand } from "./cefr.js";
+import { crosswordPool, generateCrossword, checkCrossword, crosswordPoints, buildFillGame, fillGamePoints, answerFillBlank as answerFillGame, nextFillBlank as nextFillGame, gradeHandwriting, handwritingPoints, handwritingPrompt, inkStats } from "./games.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -138,7 +139,7 @@ function showView(view) {
   if (pendingSwReload && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "phrases", "match", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"])
+  for (const v of ["review", "phrases", "match", "games", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
   if (view === "read") warmReadOcr();
@@ -2471,7 +2472,7 @@ $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPh
       renderReadOutput();
     }
     const view = sessionStorage.getItem("spanish-active-view");
-    if (["review", "phrases", "match", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"]
+    if (["review", "phrases", "match", "games", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"]
       .includes(view)) showView(view);
   });
   recoverPendingOcr().catch(() => {});
@@ -3063,3 +3064,250 @@ function initPersonas() {
   renderAiMode(); startPersonaTrack();
 }
 initPersonas();
+
+// ---- Games (v80): crossword, fill-in-blanks, handwriting ----
+// Crossword/fill feed reading (+writing hard); handwriting feeds writing.
+// Recognition reuses ocr.js on the stylus canvas or a paper photo.
+const gamesState = { mode: "crossword", puzzle: null, awarded: false,
+  fill: null, fillMode: "easy", hand: null, strokes: [], drawing: null,
+  handAwarded: false };
+const gamesFilters = () => ({ category: $("#games-category")?.value || "",
+  band: $("#games-band")?.value || "", difficultyOf: lexicalDifficulty });
+function setGameMode(mode) {
+  gamesState.mode = mode;
+  for (const m of ["crossword", "fill", "hand"]) {
+    const el = $(`#game-${m}`); if (el) el.hidden = m !== mode;
+    $(`#game-mode-${m}`)?.setAttribute("aria-pressed", String(m === mode));
+  }
+  if (mode === "crossword" && !gamesState.puzzle) newCrossword();
+  if (mode === "fill" && !gamesState.fill) newFillGame();
+  if (mode === "hand" && !gamesState.hand) newHandPrompt();
+}
+function newCrossword() {
+  const f = gamesFilters();
+  gamesState.puzzle = generateCrossword(crosswordPool(ALL_CARDS, f), { size: 10 });
+  gamesState.awarded = false;
+  const grid = $("#crossword-grid"); if (!grid) return;
+  if (!gamesState.puzzle) {
+    grid.innerHTML = "";
+    setText("#crossword-status", "Not enough crossing words for that filter — widen category/CEFR.");
+    $("#crossword-across").innerHTML = ""; $("#crossword-down").innerHTML = "";
+    return;
+  }
+  const pz = gamesState.puzzle; const nums = {};
+  for (const e of pz.entries) nums[`${e.row},${e.col}`] = e.n;
+  if (grid.style) grid.style.gridTemplateColumns = `repeat(${pz.width}, 34px)`;
+  let html = "";
+  for (let r = 0; r < pz.height; r++) for (let c = 0; c < pz.width; c++) {
+    const k = `${r},${c}`;
+    html += pz.cells[k]
+      ? `<span class="crossword-cell" data-cell="${k}">${nums[k] ? `<span class="cw-num">${nums[k]}</span>` : ""}<input maxlength="1" data-cw="${k}" aria-label="Crossword row ${r + 1} column ${c + 1}" autocomplete="off" autocapitalize="characters"></span>`
+      : `<span class="crossword-cell"></span>`;
+  }
+  grid.innerHTML = html;
+  const clue = (e) => `<li value="${e.n}">${e.en} <span class="muted">(${e.word.length} · ${e.category} · ${e.band})</span></li>`;
+  $("#crossword-across").innerHTML = pz.entries.filter((e) => e.dir === "across").map(clue).join("");
+  $("#crossword-down").innerHTML = pz.entries.filter((e) => e.dir === "down").map(clue).join("");
+  setText("#crossword-status", `${pz.entries.length} words${f.category ? ` · ${f.category}` : ""}${f.band ? ` · up to ${f.band}` : ""} — accents optional, Ñ counts.`);
+  grid.querySelectorAll?.("[data-cw]").forEach((input) => {
+    input.addEventListener("input", () => {
+      input.value = input.value.toUpperCase().slice(-1);
+      if (!input.value) return;
+      const [r, c] = input.dataset.cw.split(",").map(Number);
+      const next = grid.querySelector(`[data-cw="${r},${c + 1}"]`) ||
+        grid.querySelector(`[data-cw="${r + 1},${c}"]`);
+      next?.focus();
+    });
+  });
+}
+const cellOk = (pz, k, v) => !!v && checkCrossword(pz, { [k]: v }).correct === 1;
+function checkCrosswordUi() {
+  const pz = gamesState.puzzle; if (!pz) return;
+  const fills = {};
+  document.querySelectorAll("[data-cw]").forEach((i) => { if (i.value) fills[i.dataset.cw] = i.value; });
+  const check = checkCrossword(pz, fills);
+  document.querySelectorAll("[data-cw]").forEach((i) => {
+    const cell = i.closest?.(".crossword-cell");
+    cell?.classList.toggle("cw-ok", cellOk(pz, i.dataset.cw, i.value));
+    cell?.classList.toggle("cw-bad", !!i.value && !cellOk(pz, i.dataset.cw, i.value));
+  });
+  let pts = 0;
+  if ((check.complete || check.pct >= 80) && !gamesState.awarded) {
+    gamesState.awarded = true;
+    pts = crosswordPoints(check, pz.entries.length);
+    awardStudy({ points: pts, score: check.pct / 100, skills: ["reading", "writing"],
+      category: gamesFilters().category || null, source: "crossword" });
+  }
+  setText("#crossword-status", `${check.correct}/${check.total} letters (${check.pct}%)` +
+    (check.complete ? ` ✅ Complete!${pts ? ` +${pts} pts` : ""}` :
+      check.pct >= 80 ? ` — nearly there${pts ? ` +${pts} pts` : ""}` : ""));
+}
+function newFillGame() {
+  gamesState.fill = buildFillGame(ALL_CARDS,
+    { ...gamesFilters(), mode: gamesState.fillMode, size: 8 });
+  renderFillGame();
+}
+function renderFillGame() {
+  const st = gamesState.fill; if (!st) return;
+  const q = st.questions[st.index];
+  setText("#fill-game-score", st.questions.length
+    ? `${st.correct}/${st.questions.length} correct · ${st.index + 1}/${st.questions.length}` : "");
+  if (!q) { setText("#fill-game-prompt", "No fill-in questions for that filter — widen it.");
+    $("#fill-game-options").innerHTML = ""; return; }
+  setText("#fill-game-prompt", q.prompt);
+  setText("#fill-game-meta", `${q.category} · missing: “${q.en}”`);
+  setText("#fill-game-feedback", "");
+  $("#btn-fill-game-next").hidden = true;
+  $("#fill-game-write-row").hidden = st.mode !== "hard";
+  const ans = $("#fill-game-answer"); if (ans) ans.value = "";
+  $("#fill-game-options").innerHTML = st.mode === "easy"
+    ? q.options.map((o) => `<button type="button" data-fill-opt="${o.replace(/"/g, "&quot;")}" lang="es">${o}</button>`).join("") : "";
+  document.querySelectorAll("[data-fill-opt]").forEach((b) =>
+    b.addEventListener("click", () => answerFillUi(b.dataset.fillOpt)));
+}
+function answerFillUi(response) {
+  const st = gamesState.fill; if (!st || st.locked) return;
+  const r = answerFillGame(st, response); if (!r.question) return;
+  const pts = fillGamePoints(r.correct, st.mode);
+  awardStudy({ points: pts, score: r.correct ? 1 : 0,
+    skills: st.mode === "hard" ? ["reading", "writing"] : ["reading"],
+    category: r.question.category, source: "fill-game" });
+  setText("#fill-game-feedback", r.correct
+    ? `✅ ${r.question.sentence} +${pts} pts`
+    : `❌ ${r.question.sentence} (answer: ${r.question.answer})`);
+  setText("#fill-game-score", `${st.correct}/${st.questions.length} correct · ${st.answered} answered`);
+  $("#btn-fill-game-next").hidden = false;
+  setText("#btn-fill-game-next", r.done ? "Finish" : "Next");
+}
+function newHandPrompt() {
+  gamesState.hand = handwritingPrompt(ALL_CARDS, gamesFilters());
+  gamesState.handAwarded = false; gamesState.strokes = [];
+  clearHandCanvas();
+  setText("#hand-prompt-en", gamesState.hand?.en || "—");
+  setText("#hand-prompt-meta", gamesState.hand
+    ? `(${gamesState.hand.category} · ${gamesState.hand.band})` : "");
+  setText("#hand-feedback", "");
+}
+function handCtx() {
+  const cv = $("#hand-canvas");
+  return cv?.getContext ? cv.getContext("2d") : null;
+}
+function clearHandCanvas() {
+  const cv = $("#hand-canvas"), ctx = handCtx();
+  if (cv && ctx) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); }
+  gamesState.strokes = [];
+  setText("#hand-ink", "Stylus, finger, or mouse — big clear letters work best.");
+}
+function gradeHandUi(recognized, source) {
+  const hand = gamesState.hand; if (!hand) return;
+  const grade = gradeHandwriting(hand.es, recognized);
+  let pts = 0;
+  if (!gamesState.handAwarded && grade.score >= 0.5) {
+    gamesState.handAwarded = true; pts = handwritingPoints(grade);
+    awardStudy({ points: pts, score: grade.score, skills: ["writing"],
+      category: hand.category, source });
+  }
+  setText("#hand-feedback",
+    `OCR read: “${recognized || "(nothing)"}” · target: ${hand.es} · ` +
+    `${Math.round(grade.score * 100)}% match` +
+    (grade.exact ? ` ✅${pts ? ` +${pts} pts` : ""}` :
+      grade.score >= 0.8 ? ` — close!${pts ? ` +${pts} pts` : ""}` :
+      " — try bigger, clearer letters, or reveal and copy it."));
+}
+async function recognizeHandCanvas() {
+  const cv = $("#hand-canvas"); if (!cv) return;
+  if (!inkStats(gamesState.strokes).hasInk) {
+    setText("#hand-feedback", "Write the word on the canvas first."); return; }
+  setText("#hand-feedback", "Recognizing… (first OCR use downloads the engine)");
+  try {
+    const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+    const text = await ocrImage(blob, { onProgress: (m) =>
+      setText("#hand-feedback", `Recognizing… ${ocrProgressText(m)}`) });
+    gradeHandUi(text, "handwriting");
+  } catch { setText("#hand-feedback",
+    "OCR couldn't read that — write bigger, or use the paper-photo fallback."); }
+}
+function initGames() {
+  try {
+    const sel = $("#games-category");
+    if (sel && (sel.children?.length ?? 0) <= 1)
+      sel.innerHTML = `<option value="">All categories</option>` +
+        CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join("");
+    for (const m of ["crossword", "fill", "hand"])
+      $(`#game-mode-${m}`)?.addEventListener("click", () => setGameMode(m));
+    const refilter = () => { gamesState.puzzle = null; gamesState.fill = null;
+      gamesState.hand = null; setGameMode(gamesState.mode); };
+    $("#games-category")?.addEventListener("change", refilter);
+    $("#games-band")?.addEventListener("change", refilter);
+    $("#btn-crossword-new")?.addEventListener("click", newCrossword);
+    $("#btn-crossword-check")?.addEventListener("click", checkCrosswordUi);
+    $("#btn-crossword-reveal")?.addEventListener("click", () => {
+      const pz = gamesState.puzzle; if (!pz) return;
+      const empty = [...document.querySelectorAll("[data-cw]")]
+        .find((i) => !cellOk(pz, i.dataset.cw, i.value));
+      if (empty) { empty.value = pz.cells[empty.dataset.cw]; empty.focus(); }
+    });
+    for (const m of ["easy", "hard"])
+      $(`#fill-game-${m}`)?.addEventListener("click", () => {
+        gamesState.fillMode = m;
+        $("#fill-game-easy")?.setAttribute("aria-pressed", String(m === "easy"));
+        $("#fill-game-hard")?.setAttribute("aria-pressed", String(m === "hard"));
+        newFillGame(); });
+    $("#btn-fill-game-new")?.addEventListener("click", newFillGame);
+    $("#btn-fill-game-submit")?.addEventListener("click", () =>
+      answerFillUi($("#fill-game-answer").value));
+    $("#btn-fill-game-next")?.addEventListener("click", () => {
+      const st = gamesState.fill;
+      if (st.index >= st.questions.length - 1) {
+        setText("#fill-game-feedback", `🏁 Round done: ${st.correct}/${st.questions.length} correct.`);
+        $("#btn-fill-game-next").hidden = true; return; }
+      nextFillGame(st); renderFillGame(); });
+    $("#btn-hand-new")?.addEventListener("click", newHandPrompt);
+    $("#btn-hand-clear")?.addEventListener("click", clearHandCanvas);
+    $("#btn-hand-hear")?.addEventListener("click", () => {
+      if (gamesState.hand) speak(gamesState.hand.es, "es-ES", 0.85); });
+    $("#btn-hand-reveal")?.addEventListener("click", () => {
+      if (gamesState.hand) setText("#hand-feedback",
+        `Answer: ${gamesState.hand.es} — ${gamesState.hand.example}`); });
+    $("#btn-hand-recognize")?.addEventListener("click", recognizeHandCanvas);
+    $("#hand-photo")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0]; if (!file) return;
+      setText("#hand-feedback", "Reading your paper photo (OCR)…");
+      try {
+        const text = await ocrImage(file, { onProgress: (m) =>
+          setText("#hand-feedback", `Reading photo… ${ocrProgressText(m)}`) });
+        gradeHandUi(text, "handwriting-paper");
+      } catch { setText("#hand-feedback",
+        "OCR couldn't read that photo — good light, fill the frame, retry."); }
+      e.target.value = "";
+    });
+    const cv = $("#hand-canvas");
+    if (cv?.addEventListener) {
+      const pos = (e) => { const r = cv.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * cv.width / r.width,
+          y: (e.clientY - r.top) * cv.height / r.height,
+          pressure: e.pressure || 0 }; };
+      cv.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); cv.setPointerCapture?.(e.pointerId);
+        gamesState.drawing = [pos(e)]; gamesState.strokes.push(gamesState.drawing);
+        setText("#hand-ink", `${e.pointerType || "pointer"}${e.pressure ? ` · pressure ${e.pressure.toFixed(2)}` : ""} — writing…`);
+      });
+      cv.addEventListener("pointermove", (e) => {
+        if (!gamesState.drawing) return;
+        const p = pos(e), prev = gamesState.drawing.at(-1);
+        gamesState.drawing.push(p);
+        const ctx = handCtx(); if (!ctx) return;
+        ctx.strokeStyle = "#111"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.lineWidth = 2 + (p.pressure || 0.5) * 5; // stylus pressure
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      });
+      const end = () => { gamesState.drawing = null;
+        setText("#hand-ink", inkStats(gamesState.strokes).hasInk
+          ? `${gamesState.strokes.length} stroke(s) — tap Recognize.` : "Keep writing…"); };
+      cv.addEventListener("pointerup", end);
+      cv.addEventListener("pointercancel", end);
+    }
+    newCrossword();
+  } catch { /* games are secondary; never block session start */ }
+}
+initGames();

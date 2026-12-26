@@ -12,11 +12,12 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v79</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v80</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
     <button data-view="match" class="tab">Match</button>
+    <button data-view="games" class="tab">Games</button>
     <button data-view="browse" class="tab">Browse</button>
     <button data-view="mesh" class="tab">Mesh</button>
     <button data-view="songs" class="tab">Songs</button>
@@ -339,6 +340,77 @@
         <button id="btn-fill-next" hidden>Next</button>
       </div>
       <p id="fill-feedback" role="status"></p>
+    </div>
+  </section>
+
+  <section id="view-games" hidden>
+    <h2>Games 🎲</h2>
+    <p class="muted">Crosswords generated from the deck, fill-in-the-blanks
+    rounds, and handwriting — stylus on the tablet, or write on paper and
+    submit a photo for OCR. Points + proficiency feed your profile.</p>
+    <div class="row">
+      <label>Category <select id="games-category" aria-label="Games category">
+        <option value="">All categories</option></select></label>
+      <label>CEFR up to <select id="games-band" aria-label="CEFR band">
+        <option value="">Any level</option><option>A1</option><option>A2</option>
+        <option>B1</option><option>B2</option><option>C1</option><option>C2</option>
+      </select></label>
+    </div>
+    <div class="row" role="group" aria-label="Game type">
+      <button type="button" id="game-mode-crossword" aria-pressed="true">🧩 Crossword</button>
+      <button type="button" id="game-mode-fill" aria-pressed="false">✏️ Fill in the blanks</button>
+      <button type="button" id="game-mode-hand" aria-pressed="false">✍️ Handwriting</button>
+    </div>
+    <div id="game-crossword">
+      <div class="row"><button id="btn-crossword-new" class="primary" type="button">New crossword</button>
+      <button id="btn-crossword-check" type="button">Check</button>
+      <button id="btn-crossword-reveal" type="button">Reveal a letter</button>
+      <span id="crossword-status" role="status"></span></div>
+      <div id="crossword-grid" class="crossword-grid" aria-label="Crossword grid"></div>
+      <div class="crossword-clues">
+        <div><h3>Across</h3><ol id="crossword-across"></ol></div>
+        <div><h3>Down</h3><ol id="crossword-down"></ol></div>
+      </div>
+    </div>
+    <div id="game-fill" hidden>
+      <div class="row" role="group" aria-label="Fill mode">
+        <button type="button" id="fill-game-easy" aria-pressed="true">Easy — choose 5</button>
+        <button type="button" id="fill-game-hard" aria-pressed="false">Hard — write it</button>
+        <button id="btn-fill-game-new" class="primary" type="button">New round</button>
+        <span id="fill-game-score" role="status"></span></div>
+      <article class="card">
+        <p id="fill-game-prompt" lang="es"></p>
+        <p id="fill-game-meta" class="muted"></p>
+        <div id="fill-game-options" class="fill-options" role="group" aria-label="Answer choices"></div>
+        <div class="row" id="fill-game-write-row" hidden>
+          <input id="fill-game-answer" type="text" autocomplete="off" autocapitalize="none"
+            placeholder="Write the missing word…" aria-label="Write the missing Spanish word">
+          <button id="btn-fill-game-submit" class="primary" type="button">Submit</button>
+        </div>
+        <p id="fill-game-feedback" role="status"></p>
+        <button id="btn-fill-game-next" type="button" hidden>Next</button>
+      </article>
+    </div>
+    <div id="game-hand" hidden>
+      <article class="card">
+        <p>Write in Spanish: <strong id="hand-prompt-en"></strong>
+        <span id="hand-prompt-meta" class="muted"></span>
+        <button id="btn-hand-hear" type="button" aria-label="Hear it in Spanish">🔊</button>
+        <button id="btn-hand-new" type="button">New word</button></p>
+        <canvas id="hand-canvas" width="640" height="220"
+          aria-label="Handwriting canvas — write with stylus, finger, or mouse"></canvas>
+        <p id="hand-ink" class="muted" role="status">Stylus, finger, or mouse — big clear letters work best.</p>
+        <div class="row">
+          <button id="btn-hand-clear" type="button">Clear</button>
+          <button id="btn-hand-recognize" class="primary" type="button">Recognize my writing</button>
+          <button id="btn-hand-reveal" type="button">Reveal answer</button>
+        </div>
+        <p class="muted">No stylus? Write it on paper and submit a photo —
+        OCR reads it back:</p>
+        <div class="row"><label class="button">📷 Paper photo (OCR)
+          <input id="hand-photo" type="file" accept="image/*" capture="environment" hidden></label></div>
+        <p id="hand-feedback" role="status"></p>
+      </article>
     </div>
   </section>
 

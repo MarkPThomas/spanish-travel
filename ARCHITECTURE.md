@@ -550,3 +550,21 @@ badge 🏅 + points (50×band index first pass, 10 repeat), repeat
 anytime. **Honest limit, stated in UI**: in-app bands/badges are a
 study guide aligned to CEFR/DELE/SIELE, not official certification —
 only DELE/SIELE exams confer credentials.
+
+## Games: crossword, fill-in-blanks, handwriting (Mark, Dec 26 — built v80, `games.js`)
+
+Games tab, category + CEFR-band (up to) filters shared across games.
+**Crossword**: generated from deck single words (article stripped,
+accents folded, Ñ distinct), greedy best-crossing placement, English
+clues with length/category/band, check with per-cell marking, reveal a
+letter, points at ≥80%/complete (+25 completion), reading+writing
+proficiency. **Fill in the blanks**: game rounds reusing
+`fillblank.js` (easy = aided choose-5, hard = write it), 5/10 pts,
+reading (+writing hard). **Handwriting**: prompt word (hear it 🔊),
+tablet stylus/finger/mouse canvas with pointer pressure line width;
+recognition attempt reuses `ocr.js` on the canvas image; fallback =
+write on paper, submit photo (`capture="environment"`), same OCR.
+Grading accent-tolerant similarity (Ñ distinct), best token window so
+page OCR works, partial credit 5/10/15 pts, writing proficiency.
+Honest limit: OCR engines are trained on print, so handwriting needs
+big clear letters; reveal-and-copy is the repair path.
