@@ -37,14 +37,14 @@ test("category mesh: items, search, random, stats", () => {
   for (const n of GRAPH_NODES)
     assert.ok(categoryItems(n, DECK, PHRASES).total > 0, n.id);
 });
-test("category mesh UI wiring v83", () => {
+test("category mesh UI wiring v84", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   for (const id of ["mesh-mode-categories", "catmesh-search", "catmesh-random",
     "catmesh-back", "catmesh-breadcrumb", "catmesh-detail", "catmesh-drill"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v83</); assert.match(sw, /spanish-app-v83/);
+  assert.match(html, /v84</); assert.match(sw, /spanish-app-v84/);
   assert.match(app, /renderCatMesh/); assert.match(app, /categoryNeighbors/);
   assert.match(app, /Drill this category/); assert.match(app, /Build plan from here/);
 });

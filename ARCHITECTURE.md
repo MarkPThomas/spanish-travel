@@ -683,3 +683,45 @@ separate from logic. Violations, worst first:
 v83 delta (behavior unchanged): `domain.js` + tests, mesh/practice
 delegation, precache. Next slices in order: (a) drill pools consume
 units, (b) app.js tab extraction, (c) read.js data split.
+
+## Offline / online, PWA / native division (Mark, Dec 26 — built v84, `packs.js`)
+
+Quality-code division of what lives where, and modular downloads:
+
+| Layer | Where | Offline? | Eviction |
+|---|---|---|---|
+| Core shell + seed deck (~1.2 MB JS/HTML/CSS) | SW precache `spanish-app-vNN` | always, cache-first | replaced atomically per version; never user-removable (a half-shell is a broken app) |
+| **Offline packs** (capabilities / lesson plans / categories / word sets) | Cache Storage `spanish-packs-v1` | explicit download = guarantee | user only, per pack, in Profile → Offline packs |
+| OCR engine + Spanish traineddata (several MB) | `spanish-ocr-v1` | after capability-pack download / first online use | user only |
+| Temporary offline (recent same-origin GETs) | `spanish-runtime-v1`, stale-while-revalidate, capped 60 entries, trimmed | best-effort | SW trims; user can clear anytime; never masquerades as shell |
+| Progress / SRS / profile / ingested words | IndexedDB + localStorage, local-first | always | never by cache management; export backup first |
+| Remote AI personas, leaderboard, ingest sync, lyric lookup | backend / external sites | **online-only**, honest fallback to embedded/offline | n/a |
+
+**Pack manager** (Profile): catalog built from live data — capability
+bundles (OCR, Read, Talk-embedded, Songs, Games, Mesh, Grammar),
+lesson-plan packs (plan + its categories' cards/phrases), per-category
+packs (cards + phrases, measured JSON size), word sets (closed sets,
+my ingested words). Download stores assets/payload in the pack cache
+and records bytes/date; Remove frees exactly that. Installed state is
+**verified against Cache Storage** on render — if the browser evicted
+under storage pressure, the pack stops claiming offline coverage.
+Storage UI shows `navigator.storage.estimate()` usage/quota,
+persistent-storage request (installed PWA helps), and per-cache
+entries/bytes. Removing packs/runtime never touches progress.
+
+**PWA vs native**: PWA is the product (installable, instant updates,
+SW packs above). Native shell (Expo, `NATIVE.md`) only where browser
+can't reach: closed-app notifications, offline speech recognition,
+background pack download/sync, stylus pressure fidelity. The pack
+catalog/state logic (`packs.js`) is pure with injected
+caches/fetch/estimate adapters — native implements the same port over
+expo-file-system/SQLite, catalog and ids unchanged. Speech/TTS/STT,
+storage, notify and sync are likewise adapter ports; domain/practice/
+progress cores are shared.
+
+**Cache extent rules**: shell = versioned + atomic; packs = explicit +
+persistent + user-evicted; runtime = capped + disposable; progress =
+local-first + never cache-evicted. Next code-split step when seed
+content outgrows the shell: move `deck.js`/`read.js` data behind the
+category/capability pack payloads (already the stored shape) and lazy-
+load, so first install shrinks and packs become the only copy.

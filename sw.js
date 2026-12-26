@@ -7,10 +7,10 @@
 // (v41-v55) revalidated ~25 assets / 665KB on every load with no
 // timeout, which on plane Wi-Fi stalled blank and looked broken
 // (Dec 18 2026).
-const CACHE = "spanish-app-v83";
+const CACHE = "spanish-app-v84";
 const ASSETS = ["./", "index.html", "app.js", "srs.js", "deck.js", "store.js", "sync.js", "sync-ui.js",
   "speech.js", "modality.js", "learn.js", "regional.js", "grammar.js",
-  "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "ocr.js", "session-mode.js", "verb-activity.js", "phrases.js", "practice.js", "closed.js", "gamify.js", "graph.js", "mesh.js", "meshviz.js", "songs.js", "personas.js", "cefr.js", "games.js", "home.js", "ingest.js", "domain.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
+  "profile.js", "itinerary.js", "dialect.js", "passage.js", "match.js", "opposites.js", "fillblank.js", "read.js", "ocr.js", "session-mode.js", "verb-activity.js", "phrases.js", "practice.js", "closed.js", "gamify.js", "graph.js", "mesh.js", "meshviz.js", "songs.js", "personas.js", "cefr.js", "games.js", "home.js", "ingest.js", "domain.js", "packs.js", "styles.css", "manifest.webmanifest", "icons/icon.svg"];
 // Screenshot shared into the installed PWA (manifest share_target).
 const SHARE_CACHE = "spanish-shared-v1";
 // Pending OCR screenshot (ocr.js): preserved across updates so an
@@ -24,6 +24,19 @@ const SHARE_KEY = "shared-screenshot";
 // live in the versioned shell cache) wiped the downloaded OCR engine.
 const OCR_CACHE = "spanish-ocr-v1";
 const OCR_HOSTS = ["cdn.jsdelivr.net", "tessdata.projectnaptha.com"];
+// Downloaded offline packs (packs.js): user-chosen, persistent across
+// app updates, removed only per-pack in the pack manager.
+const PACK_CACHE = "spanish-packs-v1";
+// Temporary-offline runtime cache: same-origin GET misses land here
+// stale-while-revalidate, capped so it can never grow unbounded or
+// crowd out packs/progress. Safe to clear anytime (pack manager).
+const RUNTIME_CACHE = "spanish-runtime-v1";
+const RUNTIME_CAP = 60;
+async function trimRuntime(cache) {
+  const keys = await cache.keys();
+  for (const k of keys.slice(0, Math.max(0, keys.length - RUNTIME_CAP)))
+    await cache.delete(k);
+}
 const isOcrAsset = (url) => OCR_HOSTS.includes(url.hostname) &&
   /tesseract|traineddata/.test(url.pathname);
 
@@ -35,7 +48,8 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
     .then((keys) => Promise.all(keys
-      .filter((k) => k !== CACHE && k !== SHARE_CACHE && k !== OCR_CACHE && k !== OCR_JOB_CACHE)
+      .filter((k) => k !== CACHE && k !== SHARE_CACHE && k !== OCR_CACHE && k !== OCR_JOB_CACHE &&
+      k !== PACK_CACHE && k !== RUNTIME_CACHE)
       .map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
@@ -84,18 +98,27 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // Cache-first within this version's precache (ignoreSearch so
-  // /?preview=1&v=NN navigations hit the precached index). A miss
-  // (first install, unprecached file) goes to network and is stored.
-  e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      return fetch(e.request).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => caches.match("index.html"));
-    })
-  );
+  // /?preview=1&v=NN navigations hit the precached index). Downloaded
+  // packs are cache-first too. A miss goes stale-while-revalidate via
+  // the capped runtime cache (temporary offline), never the shell
+  // cache, so runtime entries can't masquerade as precached shell.
+  e.respondWith((async () => {
+    const shell = await caches.open(CACHE);
+    const hit = await shell.match(e.request, { ignoreSearch: true });
+    if (hit) return hit;
+    const packs = await caches.open(PACK_CACHE);
+    const packHit = await packs.match(e.request, { ignoreSearch: true });
+    if (packHit) return packHit;
+    const runtime = await caches.open(RUNTIME_CACHE);
+    const stale = await runtime.match(e.request);
+    const network = fetch(e.request).then(async (res) => {
+      if (res.ok) {
+        await runtime.put(e.request, res.clone()).catch(() => {});
+        await trimRuntime(runtime).catch(() => {});
+      }
+      return res;
+    });
+    if (stale) { e.waitUntil(network.catch(() => {})); return stale; }
+    return network.catch(() => shell.match("index.html"));
+  })());
 });

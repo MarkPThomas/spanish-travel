@@ -10,11 +10,11 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 // arrive via SW install + controllerchange reload.
 test("SW serves shell cache-first, updates via lifecycle, SW v72", () => {
   const sw = read("sw.js"), app = read("app.js"), html = read("index.html");
-  assert.match(sw, /spanish-app-v83/);
-  assert.match(html, /id="app-version">v83</);
+  assert.match(sw, /spanish-app-v84/);
+  assert.match(html, /id="app-version">v84</);
   // Cache lookup precedes network in the same-origin fetch handler.
   const handler = sw.slice(sw.indexOf("Cache-first within"));
-  assert.ok(handler.indexOf("caches.match") < handler.indexOf("fetch(e.request)"));
+  assert.ok(handler.indexOf("shell.match") < handler.indexOf("fetch(e.request)"));
   assert.match(handler, /ignoreSearch: true/);
   assert.doesNotMatch(sw, /fetch\(e\.request, \{ cache: "no-cache" \}\)/);
   // Update path intact: uncached SW check + reload on takeover.

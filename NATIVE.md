@@ -98,3 +98,11 @@ around the same core — UI rewrite only, progress migrates via export bundle.
 
 Deck/grammar authoring, lesson-plan tuning, calibrator review,
 quick fixes mid-trip (no app-store review, instant deploy), desktop use.
+
+## Offline packs (v84)
+
+Pack catalog/state/download logic is `packs.js` (pure, injected
+caches/fetch adapters). Native implements the same port over
+expo-file-system/SQLite; pack ids, catalog shape and removal semantics
+unchanged. Background download of packs is a native-shell trigger;
+PWA downloads are explicit, in-app, per pack.

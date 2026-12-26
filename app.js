@@ -74,6 +74,10 @@ import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
   submitVerbTense, verbTenseProgress, TENSE_FOCUS, tensesForFocus } from "./verb-activity.js";
 
+import { PACKS_KEY, PACK_KIND_LABELS, RUNTIME_CACHE, buildCatalog,
+  normalizePackState, recordInstalled, recordRemoved, installedBytes,
+  installPack, removePack, verifyInstalled, cacheUsage, formatBytes,
+  storageSummary } from "./packs.js";
 import { INGEST_KEY, emptyLibrary, normalizeLibrary, candidatesFromText,
   ingestInto, drillableCards, pendingCards, applySyncAck, validSyncUrl }
   from "./ingest.js";
@@ -2304,6 +2308,147 @@ function renderIgPosts() {
 }
 igAuthorSelect.addEventListener("change", renderIgPosts);
 
+
+// Offline packs & storage (packs.js): modular downloads for
+// capabilities / lessons / categories / word sets. Core shell stays
+// precached by sw.js; packs are explicit, removable offline slices.
+let packState = (() => { try {
+  return normalizePackState(JSON.parse(localStorage.getItem(PACKS_KEY) || "null"));
+} catch { return normalizePackState(null); } })();
+const savePackState = () => { try {
+  localStorage.setItem(PACKS_KEY, JSON.stringify(packState)); } catch {} };
+function packCatalog() {
+  const categories = CATEGORIES.map((id) => {
+    const cards = DECK.filter((c) => c.category === id);
+    const phrases = PHRASES.filter((p) =>
+      p.category === id || (p.categories || []).includes(id));
+    return { id, label: id, items: cards.length + phrases.length,
+      payload: { cards, phrases } };
+  }).filter((c) => c.items > 0);
+  return buildCatalog({ categories, plans: allPlans(game),
+    closedSets: CLOSED_SETS, ingested: ingestLib.cards,
+    capabilities: [
+      { id: "capability-ocr", title: "Photo OCR engine + Spanish data",
+        detail: "Screenshot/handwriting OCR offline (several MB, one-time)",
+        assets: [], payloadKey: "capability:ocr", bytes: 6 * 1024 * 1024 },
+      { id: "capability-read", title: "Read / passage analysis",
+        detail: "Lexicon, morphology, diagramming", assets: ["read.js", "passage.js"], bytes: 152000 },
+      { id: "capability-talk", title: "Talk personas (embedded)",
+        detail: "Offline dialogue tracks; remote AI stays online",
+        assets: ["personas.js", "phrases.js"], bytes: 61000 },
+      { id: "capability-songs", title: "Songs & karaoke (built-in)",
+        detail: "Traditional songs; your MP3s stay on device", assets: ["songs.js"], bytes: 11000 },
+      { id: "capability-games", title: "Games",
+        detail: "Crossword, fill-blanks, handwriting", assets: ["games.js", "fillblank.js"], bytes: 17000 },
+      { id: "capability-mesh", title: "Dictionary & category mesh",
+        detail: "Word families, category walk, heat graph", assets: ["mesh.js", "meshviz.js", "graph.js"], bytes: 50000 },
+      { id: "capability-grammar", title: "Grammar & verb matrix",
+        detail: "Conjugation activity + tables", assets: ["grammar.js", "verb-activity.js"], bytes: 38000 },
+    ] });
+}
+function packPayload(pack) {
+  const [kind, id] = [pack.payloadKey.split(":")[0],
+    pack.payloadKey.slice(pack.payloadKey.indexOf(":") + 1)];
+  if (kind === "category") return {
+    cards: DECK.filter((c) => c.category === id),
+    phrases: PHRASES.filter((p) => p.category === id ||
+      (p.categories || []).includes(id)) };
+  if (kind === "lesson") {
+    const plan = allPlans(game).find((p) => p.id === id);
+    const cats = [...new Set((plan?.units || []).flatMap((u) => u.categories || []))];
+    return { plan, categories: cats.map((c) => ({ id: c,
+      cards: DECK.filter((x) => x.category === c),
+      phrases: PHRASES.filter((p) => p.category === c ||
+        (p.categories || []).includes(c)) })) };
+  }
+  if (kind === "closed") return CLOSED_SETS.find((s) => s.id === id) || null;
+  if (pack.payloadKey === "ingested") return ingestLib.cards;
+  if (pack.payloadKey === "capability:ocr") return { ocr: "engine warmed" };
+  return null;
+}
+async function renderPacks() {
+  const list = $("#packs-list"); if (!list) return;
+  const packs = packCatalog();
+  if ("caches" in window)
+    packState = await verifyInstalled(packs, packState, { caches })
+      .catch(() => packState);
+  savePackState();
+  const kind = $("#pack-kind-filter")?.value || "";
+  const shown = packs.filter((p) => !kind || p.kind === kind);
+  setText("#packs-summary",
+    `${Object.keys(packState.installed).length} downloaded · ` +
+    `${formatBytes(installedBytes(packState))} in packs`);
+  list.innerHTML = shown.map((p) => {
+    const rec = packState.installed[p.id];
+    return `<div class="row"><span><span class="badge">${PACK_KIND_LABELS[p.kind]}</span>
+      <strong>${esc(p.title)}</strong> <span class="muted">${esc(p.detail)} ·
+      ~${formatBytes(p.bytes)}</span></span>
+      ${rec ? `<span>✅ offline · ${formatBytes(rec.bytes)}
+        <button data-pack-remove="${esc(p.id)}">Remove</button></span>`
+        : `<button data-pack-install="${esc(p.id)}">⬇ Download</button>`}
+      </div>`;
+  }).join("") || `<p class="muted">No packs in this group.</p>`;
+  list.querySelectorAll("[data-pack-install]").forEach((b) =>
+    b.addEventListener("click", () => downloadPack(b.dataset.packInstall)));
+  list.querySelectorAll("[data-pack-remove]").forEach((b) =>
+    b.addEventListener("click", () => deletePack(b.dataset.packRemove)));
+  // Storage estimate + per-cache usage (actual, from Cache Storage).
+  try {
+    const est = await navigator.storage?.estimate?.();
+    const persisted = await navigator.storage?.persisted?.();
+    setText("#storage-summary", storageSummary(
+      { usage: est?.usage, quota: est?.quota, persisted }).text +
+      (navigator.onLine ? " · online" : " · offline"));
+  } catch { setText("#storage-summary", "Storage estimate unavailable."); }
+  if ("caches" in window) {
+    const rows = await cacheUsage({ caches }).catch(() => []);
+    $("#cache-usage").innerHTML = rows.map((r) =>
+      `<div class="row"><span>${esc(r.name)}</span><span class="muted">` +
+      `${r.entries} entries · ${formatBytes(r.bytes)}</span></div>`).join("");
+  }
+}
+async function downloadPack(id) {
+  const pack = packCatalog().find((p) => p.id === id); if (!pack) return;
+  if (!("caches" in window)) {
+    setText("#packs-status", "Cache Storage unavailable in this browser."); return; }
+  setText("#packs-status", `Downloading ${pack.title}…`);
+  try {
+    if (pack.id === "capability-ocr") await warmOcrEngine();
+    const bytes = await installPack(pack,
+      { caches, fetchFn: (u) => fetch(u), payloadFor: packPayload });
+    packState = recordInstalled(packState, pack, bytes); savePackState();
+    setText("#packs-status",
+      `✅ ${pack.title} available offline (${formatBytes(bytes)}).`);
+  } catch (e) {
+    setText("#packs-status",
+      `Download failed (${e.message}) — needs a connection; nothing half-installed is claimed.`);
+  }
+  renderPacks();
+}
+async function deletePack(id) {
+  const pack = packCatalog().find((p) => p.id === id); if (!pack) return;
+  if ("caches" in window) await removePack(pack, { caches }).catch(() => {});
+  if (pack.id === "capability-ocr" && "caches" in window)
+    await caches.delete("spanish-ocr-v1").catch(() => {});
+  packState = recordRemoved(packState, id); savePackState();
+  setText("#packs-status", `Removed ${pack.title}; progress untouched.`);
+  renderPacks();
+}
+$("#pack-kind-filter")?.addEventListener("change", renderPacks);
+$("#btn-storage-persist")?.addEventListener("click", async () => {
+  const ok = await navigator.storage?.persist?.().catch(() => false);
+  setText("#packs-status", ok
+    ? "Persistent storage granted — browser won't evict offline data."
+    : "Persistent storage not granted (browser decides; installing the PWA helps).");
+  renderPacks();
+});
+$("#btn-runtime-clear")?.addEventListener("click", async () => {
+  if ("caches" in window) await caches.delete(RUNTIME_CACHE).catch(() => {});
+  setText("#packs-status",
+    "Temporary-offline cache cleared; packs and progress untouched.");
+  renderPacks();
+});
+
 // Profile: stats, decayed domain levels, calibrator, trip lessons, backup
 function renderStats() {
   const s = stats(ALL_CARDS, progress);
@@ -2337,7 +2482,7 @@ function renderStats() {
         `${r.correct}✓ ${r.partial}◐ ${r.missed}✗ · ${r.earned}/${r.possible} pts`
         : "unused"}</span></div>`).join("");
   setText("#mode-advice", modeLessonAdvice(profile.modeAnalytics));
-  renderLessons(); renderGame();
+  renderLessons(); renderGame(); renderPacks();
 }
 
 let calState = null, calItem = null;
