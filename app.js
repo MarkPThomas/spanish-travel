@@ -35,7 +35,7 @@ import { normalizeSessionMode, normalizeRandomize, rollSessionMode,
   difficultyDragPending,
   snapDifficultyPending, normalizeWordDifficultyTarget,
   formatForSessionMode, scoreAttempt, emptyScore, applyScore, scoreText,
-  recordModeResult, modeAnalyticsSummary, modeLessonAdvice,
+  recordModeResult, modeAnalyticsSummary, modeLessonAdvice, lexicalDifficulty,
   SESSION_MODE_LABELS } from "./session-mode.js";
 import { loadProgress, saveProgress, loadProfile, saveProfile,
   loadSettings, saveSettings, exportJSON, importBackup } from "./store.js";
@@ -64,6 +64,7 @@ import { PERSONAS, PERSONALITIES, COUNTRIES, personaById, countryById,
   styledLine, scoreReply, feedbackFor, startTrack, currentNode,
   advanceTrack, personaPoints, templateTurn, validRemoteEndpoint,
   remoteRequest, parseRemoteReply } from "./personas.js";
+import { BANDS, BAND_INFO, bandPool, levelTestItems, recordCefrResult, estimateBand, categoryBand } from "./cefr.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -2545,6 +2546,12 @@ function renderGame(){
   $("#skill-proficiency").innerHTML=skillProficiency(game).map(r=>`
     <div class="domain"><span>${r.label}</span><span class="bar"><i style="width:${r.score}%"></i></span>
     <span>${r.score} · ${r.band} · ${r.attempts} attempts · ${r.accuracy}% acc</span></div>`).join("");
+  { const cefr=game.cefr||{best:{},badges:[]};
+    const est=skillProficiency(game).map(r=>`${r.label} ~${estimateBand(r.score,r.attempts)}`).join(" · ");
+    $("#cefr-levels").innerHTML=`<p class="muted">Estimated from drills: ${est}</p>`+BANDS.map(b=>{
+      const info=BAND_INFO[b], best=cefr.best?.[b];
+      return `<div class="row"><span>${cefr.badges?.includes(b)?"🏅":"▫️"} <strong>${b}</strong> ${info.name} · ${info.dele} · ${info.siele} · ${info.vocab} · ${info.grammar}<br><span class="muted">R: ${info.canDo.reading} · W: ${info.canDo.writing} · L: ${info.canDo.listening} · S: ${info.canDo.speaking}${best?` · best test ${best.pct}% ${new Date(best.at).toLocaleDateString()}`:""}</span></span><button data-cefr="${b}">Take ${b} test</button></div>`;}).join("");
+    document.querySelectorAll("[data-cefr]").forEach(btn=>btn.addEventListener("click",()=>startQuiz({kind:"cefr",band:btn.dataset.cefr}))); }
   const cats=categoryStatus(game);
   $("#category-status").innerHTML=cats.length?cats.map(r=>`
     <div class="domain"><span>${r.category}</span><span class="bar"><i style="width:${r.accuracy}%"></i></span>
@@ -2600,16 +2607,17 @@ function startQuiz(ctx){
   const unit=ctx.kind==="gate"?ctx.plan.units[ctx.unitIndex]:null;
   const skill=unit?unit.skill:"reading";
   const pool=quizPool(unit?unit.categories:ctx.kind==="node"?ctx.node.categories:null);
-  const items=ctx.kind==="daily"?dailyItems(pool,dayKey(),10)
+  const items=ctx.kind==="cefr"?levelTestItems(bandPool(quizPool(null),ctx.band,(it)=>lexicalDifficulty(it)),ctx.band,Date.now()%997)
+    :ctx.kind==="daily"?dailyItems(pool,dayKey(),10)
     :ctx.kind==="node"?dailyItems(pool,`${ctx.node.id}-${Date.now()}`,10)
     :dailyItems(pool,`${ctx.plan.id}-${ctx.unitIndex}-${Date.now()}`,unit.gateItems||8);
-  quiz={...ctx,skill,items,idx:0,score:0,selected:null,answered:false,spoken:""};
+  quiz={...ctx,skill,items,idx:0,score:0,selected:null,answered:false,spoken:"",results:[]};
   $("#quiz").hidden=false; $("#quiz").scrollIntoView({block:"start"}); renderQuizItem();
 }
 function renderQuizItem(){
   const item=quiz.items[quiz.idx]; quiz.answered=false; quiz.selected=null; quiz.spoken="";
-  setText("#quiz-progress",`${quiz.kind==="daily"?"Daily challenge":quiz.kind==="node"?`${quiz.node.label} test`:`${quiz.plan.title} gate`} · ${quiz.idx+1}/${quiz.items.length} · ${quiz.skill}`);
-  const skill=quiz.skill;
+  const skill=item.skill||quiz.skill;
+  setText("#quiz-progress",`${quiz.kind==="daily"?"Daily challenge":quiz.kind==="cefr"?`CEFR ${quiz.band} level test`:quiz.kind==="node"?`${quiz.node.label} test`:`${quiz.plan.title} gate`} · ${quiz.idx+1}/${quiz.items.length} · ${skill}`);
   setText("#quiz-instruction", skill==="listening"?"Listen, then choose the meaning."
     :skill==="writing"?"Write it in Spanish.":skill==="speaking"?"Say it in Spanish."
     :"What does this mean?");
@@ -2638,14 +2646,14 @@ $("#btn-quiz-mic")?.addEventListener("click",async()=>{ if(!quiz) return;
   catch{ toast("Mic unavailable — type what you said (self-check)."); } });
 $("#btn-quiz-submit")?.addEventListener("click",()=>{
   if(!quiz||quiz.answered) return; const item=quiz.items[quiz.idx];
-  const choose=quiz.skill==="reading"||quiz.skill==="listening";
+  const skill=item.skill||quiz.skill; const choose=skill==="reading"||skill==="listening";
   const attempt=choose?(quiz.selected||""):$("#quiz-attempt").value;
   if(!attempt) return;
   const r=scoreAttempt({targets:[choose?item.en:item.es],attempt,
     response:choose?"choose":"write",recall:choose?"aided":"generation"});
-  quiz.answered=true; quiz.score+=r.score;
+  quiz.answered=true; quiz.score+=r.score; quiz.results.push({skill,score:r.score});
   awardStudy({points:Math.round(r.score*5*10)/10,score:r.score,
-    skills:[quiz.skill],category:item.category,source:quiz.kind});
+    skills:[skill],category:item.category,source:quiz.kind});
   setText("#quiz-feedback",`${r.outcome==="correct"?"✅":r.outcome==="partial"?"◐":"✗"} ${item.es} — ${item.en}`);
   $("#btn-quiz-submit").hidden=true; $("#btn-quiz-next").hidden=false;
 });
@@ -2653,7 +2661,12 @@ $("#btn-quiz-next")?.addEventListener("click",()=>{
   if(!quiz) return; quiz.idx+=1;
   if(quiz.idx<quiz.items.length) return renderQuizItem();
   const total=quiz.items.length, score=quiz.score;
-  if(quiz.kind==="daily"){ const r=recordDaily(game,score,total); game=r.game; saveGame();
+  if(quiz.kind==="cefr"){ const r=recordCefrResult(game,quiz.band,quiz.results); game=r.game;
+    if(r.bonus) awardStudy({points:r.bonus,score:r.result.pct/100,skills:[],source:"cefr"});
+    saveGame();
+    toast(r.result.passed?`🏅 CEFR ${quiz.band} test ${r.result.pct}% — badge earned${r.bonus?` +${r.bonus} pts`:""} (study guide, not official certification).`
+      :`CEFR ${quiz.band} test ${r.result.pct}% — need 80% overall, 50%+ per skill. Review and retry.`); }
+  else if(quiz.kind==="daily"){ const r=recordDaily(game,score,total); game=r.game; saveGame();
     toast(r.already?"Daily already done — no bonus.":`📅 Daily done +${r.bonus} pts`);
     for(const a of r.newAwards) toast(`Award: ${a.label}`); }
   else if(quiz.kind==="node"){ const r=recordRetest(game,quiz.node.id,score,total); game=r.game;

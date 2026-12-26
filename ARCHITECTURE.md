@@ -529,3 +529,24 @@ definition/etymology, personal stats (last tested, accuracy,
 reviews/lapses, stage, interval, due/overdue), neighbours, drill
 neighbours or walk in the Words/Categories mesh. Deterministic
 layouts, all local/offline, `meshviz.js` precached.
+
+## CEFR / DELE / SIELE proficiency (Mark, Dec 26 — built v79, `cefr.js`)
+
+Yes — official framework exists and now guides the app. **CEFR**
+(Council of Europe) A1–C2 is the common scale with can-do descriptors
+per skill (reading/writing/listening/speaking). **DELE** (Instituto
+Cervantes) certifies each level A1–C2 as a separate exam. **SIELE**
+(Instituto Cervantes + universities) reports A1–C1, per skill.
+Profile tab shows all six bands: name, DELE/SIELE equivalent, vocab
+target, grammar scope, can-do per skill, best in-app test + date,
+badge state, and estimated band per skill from drill proficiency.
+Deck mapping: every category tagged a typical CEFR band
+(`CATEGORY_BAND`: travel/counting/food A1 … business/stem/glaciers B2,
+slang/idioms C1); item band = intrinsic lexical difficulty × category
+band, idiom/slang difficulty-4 = C2 nuance. **Level tests**: 12 items
+at the band, 3 per skill (reading choose / listening choose / writing
+type / speaking mic-or-type), pass = ≥80% overall + ≥50% each skill,
+badge 🏅 + points (50×band index first pass, 10 repeat), repeat
+anytime. **Honest limit, stated in UI**: in-app bands/badges are a
+study guide aligned to CEFR/DELE/SIELE, not official certification —
+only DELE/SIELE exams confer credentials.

@@ -37,7 +37,7 @@ test("validation + provider payloads (Claude + OpenAI), no keys in payload", () 
     "https://markpthomas.github.io")["Access-Control-Allow-Origin"],
     "https://markpthomas.github.io");
 });
-test("app contract: provider choice, backend URL, token, test connection v78", () => {
+test("app contract: provider choice, backend URL, token, test connection v79", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -45,7 +45,7 @@ test("app contract: provider choice, backend URL, token, test connection v78", (
   const doc = readFileSync(new URL("../BACKEND.md", import.meta.url), "utf8");
   for (const id of ["ai-provider", "ai-endpoint", "ai-token", "btn-ai-test"])
     assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /v78</); assert.match(sw, /spanish-app-v78/);
+  assert.match(html, /v79</); assert.match(sw, /spanish-app-v79/);
   assert.match(app, /spanish-ai-provider/); assert.match(app, /btn-ai-test/);
   assert.match(fn, /ANTHROPIC_API_KEY/); assert.match(fn, /OPENAI_API_KEY/);
   assert.match(fn, /APP_TOKEN/); assert.match(doc, /supabase functions deploy persona-chat/);
