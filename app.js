@@ -69,12 +69,17 @@ import { activityLog, historyByDay, historyBySource, awardsCollection,
   sortLeaderboard, sourceLabel } from "./home.js";
 import { BANDS, BAND_INFO, bandPool, levelTestItems, recordCefrResult, estimateBand, categoryBand } from "./cefr.js";
 import { crosswordPool, generateCrossword, checkCrossword, crosswordPoints, buildFillGame, fillGamePoints, answerFillBlank as answerFillGame, nextFillBlank as nextFillGame, gradeHandwriting, handwritingPoints, handwritingPrompt, inkStats } from "./games.js";
-import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
+import { VERB_PERSONS, VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
   submitVerbTense, verbTenseProgress, TENSE_FOCUS, tensesForFocus } from "./verb-activity.js";
 
 import { weeklyQuest, knownWords, difficultWords, explainAnswer } from "./competitive.js";
+import { CONTRAST_SETS, buildContrastRound, answerContrast, nextContrast,
+  contrastScore, contrastPoints, conjugationSteps, handsFreeQueue,
+  handsFreeScript, handsFreeMinutes, INPUT_KINDS, addInputMinutes,
+  inputSummary, statusForSegment, statusCounts, WORD_STATUS_LABELS,
+  formatTime, timedMatchResult, updateBestTime } from "./gaps.js";
 import { PACKS_KEY, PACK_KIND_LABELS, RUNTIME_CACHE, buildCatalog,
   normalizePackState, recordInstalled, recordRemoved, installedBytes,
   installPack, removePack, verifyInstalled, cacheUsage, formatBytes,
@@ -1334,7 +1339,7 @@ function advanceFillBlank() {
 }
 const matchMode = () => $("#match-mode").value;
 function newMatchRound() {
-  clearFillBlankAdvance();
+  clearFillBlankAdvance(); startMatchTimer();
   const mode = matchMode(), size = Number($("#match-size").value);
   const fillMode = mode === "fill-easy" || mode === "fill-hard";
   $("#match-category-label").hidden = mode !== "translation" && !fillMode;
@@ -1527,6 +1532,7 @@ function renderMatch() {
   const done = $("#match-done");
   const finished = matchState.matched.size === matchState.round.pairs.length;
   done.hidden = !finished;
+  if (finished) finishMatchTimer();
   if (finished)
     done.textContent = matchState.mistakes === 0
       ? "✅ Perfect round — every pair matched first try. New round?"
@@ -2013,11 +2019,16 @@ let readSelected = null;
 function renderReadOutput() {
   const out = $("#read-output");
   out.innerHTML = readSegments.map((seg, i) => seg.token
-    ? `<button type="button" class="read-token token-${seg.token.kind}` +
+    ? `<button type="button" class="read-token token-${seg.token.kind} status-${statusForSegment(seg, progress)}` +
       `${i === readSelected ? " selected" : ""}" data-read-token="${i}"` +
       ` aria-haspopup="dialog" aria-expanded="${i === readSelected}">` +
       `${esc(seg.text)}</button>`
     : esc(seg.text)).join("");
+  const counts = statusCounts(readSegments, progress);
+  const el = $("#read-status-counts");
+  if (el) el.textContent = readSegments.some((x) => x.token)
+    ? "— " + counts.map((n, i) => `${WORD_STATUS_LABELS[i]} ${n}`).join(" · ")
+    : "";
 }
 function analyzeReadText() {
   const text = $("#read-text").value.trim();
@@ -3781,3 +3792,192 @@ addEventListener("online", () => { if (syncConfigured(userDbState.config))
 document.addEventListener?.("visibilitychange", () => {
   if (document.hidden) queuePersonalChanges().catch(() => {}); });
 queuePersonalChanges().catch(() => {});
+
+// ---- v87 competitive gaps: contrast, steps, hands-free, input, timed ----
+// Contrast quizzes (Grammar tab)
+let contrastState = null;
+function renderContrast() {
+  const box = $("#contrast-box"); if (!box || !contrastState) return;
+  $("#contrast-rule").textContent = contrastState.rule;
+  $("#contrast-score").textContent = contrastScore(contrastState);
+  const q = contrastState.questions[contrastState.index];
+  if (!q) {
+    box.innerHTML = `<p>✅ Quiz done: ${contrastScore(contrastState)}` +
+      ` (+${contrastPoints(contrastState)} pts). New quiz?</p>`;
+    return;
+  }
+  box.innerHTML = `<p lang="es"><strong>${esc(q.prompt)}</strong></p>` +
+    `<p class="muted">${esc(q.en)}</p><div class="contrast-options">` +
+    q.options.map((o) => `<button type="button" data-contrast="${esc(o)}"` +
+      `${contrastState.locked ? " disabled" : ""}>${esc(o)}</button>`).join("") +
+    `</div><p id="contrast-feedback" role="status"></p>`;
+  box.querySelectorAll("[data-contrast]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const { correct, question } = answerContrast(contrastState, b.dataset.contrast);
+      renderContrast();
+      const fb = $("#contrast-feedback");
+      if (fb) fb.innerHTML = `${correct ? "✅" : "❌"} ` +
+        `<strong>${esc(question.prompt.replace("___", question.answer))}</strong> — ${esc(question.why)} ` +
+        `<button type="button" id="btn-contrast-next">Next</button>`;
+      $("#btn-contrast-next")?.addEventListener("click", () => {
+        nextContrast(contrastState);
+        if (!contrastState.questions[contrastState.index])
+          awardStudy({ points: contrastPoints(contrastState),
+            score: contrastState.correct / contrastState.questions.length,
+            skills: ["reading"], source: "contrast",
+            label: `Contrast ${contrastState.label}` });
+        renderContrast();
+      });
+    }));
+}
+function newContrast() {
+  contrastState = buildContrastRound($("#contrast-set")?.value || "ser-estar");
+  renderContrast();
+}
+try {
+  const sel = $("#contrast-set");
+  if (sel) { sel.innerHTML = CONTRAST_SETS.map((s) =>
+    `<option value="${s.id}">${s.label}</option>`).join("");
+    sel.addEventListener("change", newContrast); }
+  $("#btn-contrast-new")?.addEventListener("click", newContrast);
+  newContrast();
+} catch {}
+// Conjugation steps explorer
+function renderSteps() {
+  const box = $("#steps-box"); if (!box) return;
+  const verb = $("#steps-verb")?.value || "hablar";
+  const tense = $("#steps-tense")?.value || "present";
+  const person = $("#steps-person")?.value || "yo";
+  const r = conjugationSteps(verb, tense, person);
+  box.innerHTML = r.form
+    ? `<table class="steps-table">${r.steps.map((st) =>
+        `<tr><th>${esc(st.label)}</th><td><strong>${esc(st.value)}</strong></td>` +
+        `<td class="muted">${esc(st.note)}</td></tr>`).join("")}</table>` +
+      `<button type="button" id="btn-steps-say">🔊 ${esc(r.form)}</button>`
+    : `<p class="muted">No ${esc(tense)} form for ${esc(person)}.</p>`;
+  $("#btn-steps-say")?.addEventListener("click", () =>
+    speak(r.form, ttsLocale(settings.dialect), currentRate()));
+}
+try {
+  const vs = $("#steps-verb");
+  if (vs) vs.innerHTML = verbPoolList.map((v) =>
+    `<option value="${esc(v.es)}">${esc(v.es)} — ${esc(v.en)}</option>`).join("");
+  const ts = $("#steps-tense");
+  if (ts) ts.innerHTML = VERB_TENSES.map((t) =>
+    `<option value="${t}">${VERB_TENSE_LABELS[t]}</option>`).join("");
+  const ps = $("#steps-person");
+  if (ps) ps.innerHTML = VERB_PERSONS.map((p) =>
+    `<option value="${p}">${VERB_PERSON_LABELS[p]}</option>`).join("");
+  for (const id of ["#steps-verb", "#steps-tense", "#steps-person"])
+    $(id)?.addEventListener("change", renderSteps);
+  renderSteps();
+} catch {}
+// Input-hours tracker (Home)
+const INPUT_KEY = "spanish-input-hours-v1";
+let inputLog = { entries: [] };
+try { inputLog = JSON.parse(localStorage.getItem(INPUT_KEY) || "null") || inputLog; } catch {}
+function saveInputLog() {
+  try { localStorage.setItem(INPUT_KEY, JSON.stringify(inputLog)); } catch {}
+}
+function renderInputHours() {
+  const el = $("#input-hours"); if (!el) return;
+  const s = inputSummary(inputLog);
+  el.innerHTML = `<p><strong>${s.totalHours} h</strong> total input · ` +
+    `level ${s.level} · ${s.weekMinutes} min this week` +
+    (s.nextLevelHours ? ` · ${s.hoursToNext} h to ${s.nextLevelHours} h level` : " · top level") +
+    (Object.keys(s.byKind).length
+      ? `<br><span class="muted">${Object.entries(s.byKind)
+          .map(([k, m]) => `${k} ${Math.round(m / 6) / 10}h`).join(" · ")}</span>` : "") +
+    `</p>`;
+}
+$("#btn-input-add")?.addEventListener("click", () => {
+  inputLog = addInputMinutes(inputLog, {
+    kind: $("#input-kind")?.value, minutes: $("#input-minutes")?.value });
+  saveInputLog(); renderInputHours();
+  toast("📥 Input logged");
+});
+try { renderInputHours(); } catch {}
+// Hands-free audio lesson (Home): graduated recall, auto-advance.
+let handsFree = null;
+function stopHandsFree(done = false) {
+  if (handsFree?.timer) clearTimeout(handsFree.timer);
+  handsFree = null;
+  try { window.speechSynthesis?.cancel(); } catch {}
+  const stop = $("#btn-handsfree-stop"); if (stop) stop.hidden = true;
+  const st = $("#handsfree-status");
+  if (st && !done) st.textContent = "";
+}
+function handsFreeStep() {
+  if (!handsFree) return;
+  const item = handsFree.queue[handsFree.i];
+  const st = $("#handsfree-status");
+  if (!item) {
+    const mins = handsFreeMinutes(handsFree.queue);
+    inputLog = addInputMinutes(inputLog, { kind: "hands-free", minutes: mins });
+    saveInputLog(); renderInputHours();
+    awardStudy({ points: handsFree.queue.length * 3, score: 1,
+      skills: ["listening", "speaking"], source: "hands-free",
+      label: "Hands-free audio lesson" });
+    if (st) st.textContent = `✅ Done — ${handsFree.queue.length} items, ~${mins} min input logged.`;
+    stopHandsFree(true);
+    return;
+  }
+  const script = handsFreeScript(item);
+  const step = script[handsFree.step];
+  if (st) st.textContent = `🎧 ${handsFree.i + 1}/${handsFree.queue.length} · ${step.phase}`;
+  speak(step.say, step.lang === "es" ? ttsLocale(settings.dialect) : "en-US",
+    currentRate());
+  handsFree.timer = setTimeout(() => {
+    if (!handsFree) return;
+    handsFree.step += 1;
+    if (handsFree.step >= script.length) { handsFree.step = 0; handsFree.i += 1; }
+    handsFreeStep();
+  }, step.pauseMs + Math.min(4000, step.say.length * 90));
+}
+$("#btn-handsfree")?.addEventListener("click", () => {
+  stopHandsFree();
+  const pool = shuffledPoolForHandsFree();
+  handsFree = { queue: handsFreeQueue(pool, { size: 10 }), i: 0, step: 0, timer: null };
+  const stop = $("#btn-handsfree-stop"); if (stop) stop.hidden = false;
+  handsFreeStep();
+});
+function shuffledPoolForHandsFree() {
+  const due = DECK.filter((c) => progress[c.id]?.reviews);
+  const pool = due.length >= 10 ? due : DECK;
+  return [...pool].sort(() => Math.random() - 0.5);
+}
+$("#btn-handsfree-stop")?.addEventListener("click", () => stopHandsFree());
+// Timed Match (Quizlet-style): timer, best time per pair count, points.
+let matchTimer = { startedAt: null, interval: null, awarded: false };
+function startMatchTimer() {
+  clearInterval(matchTimer.interval);
+  matchTimer = { startedAt: null, interval: null, awarded: false };
+  const el = $("#match-timer"); if (el) el.textContent = "";
+  if (!$("#match-timed")?.checked) return;
+  matchTimer.startedAt = Date.now();
+  matchTimer.interval = setInterval(() => {
+    const t = $("#match-timer");
+    if (t && matchTimer.startedAt)
+      t.textContent = `⏱️ ${formatTime(Date.now() - matchTimer.startedAt)}`;
+  }, 500);
+}
+function finishMatchTimer() {
+  if (!matchTimer.startedAt || matchTimer.awarded || !matchState) return;
+  matchTimer.awarded = true;
+  clearInterval(matchTimer.interval);
+  const result = timedMatchResult({ pairs: matchState.round.pairs.length,
+    mistakes: matchState.mistakes,
+    elapsedMs: Date.now() - matchTimer.startedAt });
+  let best = {};
+  try { best = JSON.parse(localStorage.getItem("spanish-match-best-v1") || "{}"); } catch {}
+  const upd = updateBestTime(best, result);
+  try { localStorage.setItem("spanish-match-best-v1", JSON.stringify(upd.best)); } catch {}
+  const el = $("#match-timer");
+  if (el) el.textContent = `⏱️ ${result.time} · +${result.points} pts` +
+    (upd.isBest ? " · 🏆 best time!" : "");
+  awardStudy({ points: result.points,
+    score: Math.max(0, 1 - result.mistakes / Math.max(1, result.pairs)),
+    skills: ["reading"], source: "timed-match",
+    label: `Timed Match ${result.time}` });
+}
+$("#match-timed")?.addEventListener("change", newMatchRound);

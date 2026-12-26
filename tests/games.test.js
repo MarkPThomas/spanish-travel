@@ -57,15 +57,15 @@ test("handwriting grade: OCR text, paper page, Ñ distinct, partial", () => {
   assert.equal(inkStats([Array.from({ length: 10 },
     (_, i) => ({ x: i * 5, y: i, pressure: 0.7 }))]).hasInk, true); });
 
-test("UI wiring v86: Games tab, canvas stylus, paper OCR", () => {
+test("UI wiring v87: Games tab, canvas stylus, paper OCR", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /data-view="games"/); assert.match(html, /id="view-games"/);
   assert.match(html, /id="crossword-grid"/); assert.match(html, /id="hand-canvas"/);
   assert.match(html, /id="hand-photo"[^>]*capture="environment"/);
-  assert.match(html, /v86</);
+  assert.match(html, /v87</);
   assert.match(app, /generateCrossword/); assert.match(app, /pointerdown/);
   assert.match(app, /gradeHandUi\(text, "handwriting-paper"\)/);
   assert.match(app, /source: "crossword"/); assert.match(app, /source: "fill-game"/);
-  assert.match(sw, /spanish-app-v86/); assert.match(sw, /"games\.js"/); });
+  assert.match(sw, /spanish-app-v87/); assert.match(sw, /"games\.js"/); });

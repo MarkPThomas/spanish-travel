@@ -41,10 +41,12 @@ Quick wins (implemented v86): streak freeze (Duolingo), difficult-words
 list (Memrise), known-word counter (LingQ), weekly quest (Duolingo),
 explain-my-answer tip (Duolingo/Babbel).
 
-Next: contrast quizzes ser/estar·por/para·preterite/imperfect
-(ConjuGato); conjugation steps (Ella); hands-free audio lesson
-(Pimsleur); input-hours tracker (Dreaming); word-status shading in
-Read (LingQ); timed Match (Quizlet); session presets 5/10/20 min
+Implemented v87: contrast quizzes ser/estar·por/para·preterite/imperfect·
+saber/conocer·pedir/preguntar (ConjuGato); conjugation steps (Ella);
+hands-free audio lesson (Pimsleur); input-hours tracker (Dreaming);
+word-status shading in Read (LingQ); timed Match (Quizlet).
+
+Next: session presets 5/10/20 min
 (Drops); study-plan ETA (Busuu); culture notes (Mango); shadowing
 (Speechling); subtitle mode for own video (Language Reactor/FluentU);
 FSRS option (Anki); image delivery (Rosetta/Drops).

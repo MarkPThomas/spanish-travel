@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v86</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v87</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="home" class="tab active">Home</button>
     <button data-view="review" class="tab">Review</button>
@@ -43,6 +43,16 @@
     <h3>🎯 Weekly quest</h3><div id="weekly-quest"></div>
     <h3>📖 Known words</h3><div id="known-words"></div>
     <h3>🧗 Difficult words</h3><div id="difficult-words"></div>
+    <h3>🎧 Hands-free audio lesson</h3>
+    <p class="muted">Driving/walking mode: hear the English, think, hear the Spanish, repeat aloud. No tapping needed.</p>
+    <div class="row"><button id="btn-handsfree" class="primary">▶️ Start hands-free (10)</button>
+    <button id="btn-handsfree-stop" hidden>⏹ Stop</button>
+    <span id="handsfree-status" class="muted" role="status"></span></div>
+    <h3>📥 Input hours</h3>
+    <div id="input-hours"></div>
+    <div class="row"><label>Minutes <input id="input-minutes" type="number" min="1" value="30" size="5"></label>
+    <label>Kind <select id="input-kind"><option>video</option><option>podcast</option><option>reading</option><option>listening</option><option>conversation</option><option>songs</option></select></label>
+    <button id="btn-input-add">Log input</button></div>
     <h2>🕘 History / activity log</h2>
     <p class="muted">Every drill, gate, game, song and conversation, newest first.</p>
     <div id="history-days" class="stats"></div>
@@ -343,6 +353,8 @@
           <option value="8">8</option>
         </select>
       </label>
+      <label><input id="match-timed" type="checkbox"> ⏱️ Timed</label>
+      <span id="match-timer" class="muted" role="timer"></span>
       <button id="btn-match-new" class="primary">New round</button>
     </div>
     <p id="match-score" class="muted" role="status"></p>
@@ -678,6 +690,19 @@
       <p id="verb-dialog-note" class="muted"></p>
       <button id="verb-dialog-close" class="primary">Close</button>
     </dialog>
+    <h2>⚖️ Contrast quizzes</h2>
+    <p class="muted">The pairs everyone mixes up: ser/estar, por/para, preterite/imperfect, saber/conocer, pedir/preguntar.</p>
+    <div class="row"><label>Contrast <select id="contrast-set"></select></label>
+    <button id="btn-contrast-new" class="primary">New quiz</button>
+    <span id="contrast-score" class="muted" role="status"></span></div>
+    <p id="contrast-rule" class="muted"></p>
+    <div id="contrast-box"></div>
+    <h2>🪜 Conjugation steps</h2>
+    <p class="muted">Build a form step by step: infinitive → stem → tense/person → ending → form.</p>
+    <div class="row"><label>Verb <select id="steps-verb"></select></label>
+    <label>Tense <select id="steps-tense"></select></label>
+    <label>Person <select id="steps-person"></select></label></div>
+    <div id="steps-box"></div>
     <h2>Grammar for the trip</h2>
     <p id="address-notes" class="muted"></p>
     <p id="dialect-address" class="note"></p>
@@ -717,6 +742,7 @@
       <button id="btn-read-listen">🔊 Listen</button>
       <button id="btn-read-clear">Clear</button>
     </div>
+    <p id="read-status-legend" class="muted">Word status: <span class="status-0">unknown</span> · <span class="status-1">new</span> · <span class="status-2">learning</span> · <span class="status-3">known</span> <span id="read-status-counts"></span></p>
     <p id="read-output" class="passage" lang="es"></p>
     <article id="read-detail" class="read-detail" role="dialog"
       aria-label="Word details" hidden>

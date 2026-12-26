@@ -298,3 +298,15 @@ nav{flex-wrap:wrap}
  border-radius:12px;touch-action:none;cursor:crosshair}
 @media (max-width:640px){.crossword-clues{grid-template-columns:1fr}
  .crossword-cell,.crossword-cell input{width:30px;height:30px}}
+
+/* v87 gaps: Read word-status shading + contrast/steps */
+.read-token.status-0{background:rgba(220,38,38,.16)}
+.read-token.status-1{background:rgba(245,158,11,.22)}
+.read-token.status-2{background:rgba(59,130,246,.18)}
+.read-token.status-3{background:rgba(22,163,74,.16)}
+.status-0{background:rgba(220,38,38,.16);padding:1px 5px;border-radius:5px}
+.status-1{background:rgba(245,158,11,.22);padding:1px 5px;border-radius:5px}
+.status-2{background:rgba(59,130,246,.18);padding:1px 5px;border-radius:5px}
+.status-3{background:rgba(22,163,74,.16);padding:1px 5px;border-radius:5px}
+.contrast-options{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.steps-table{border-collapse:collapse}.steps-table td,.steps-table th{padding:4px 10px;text-align:left}
