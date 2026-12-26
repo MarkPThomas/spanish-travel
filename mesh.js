@@ -3,6 +3,9 @@
 // Edges: curated derivation (verb->noun/adj/agent, noun->adj/verb...),
 // plus morphological derivation detected over deck headwords.
 // Walk up (derived from) / down (derives) / sideways (siblings).
+// Lexical primitives (foldKey/headword/POS) live in domain.js (v83);
+// re-exported here under their historical names.
+import { foldKey, headword, inferPos } from "./domain.js";
 export const FAMILIES=[
  // [root, etymology, [[es,en,pos,derivedFromEs,relation],...]]
  ["moj-","Latin mollis 'soft' → molliare 'soften (with liquid)'",[["mojar","to wet / soak","verb",null,"root verb"],["mojado","wet","adjective","mojar","past participle → adjective"],["la humedad","humidity / dampness","noun",null,"Latin umidus"],["húmedo","humid / damp","adjective","la humedad","noun → adjective (-o)"],["humedecer","to moisten","verb","húmedo","adjective → verb (-ecer)"],["secar","to dry","verb",null,"Latin siccare"],["seco","dry","adjective","secar","verb → adjective"],["la sequía","drought","noun","seco","adjective → noun (-ía)"]]],
@@ -57,16 +60,9 @@ export const FAMILIES=[
  ["cas-","Latin casa 'hut'",[["la casa","house / home","noun",null,"root noun"],["casero","homemade / landlord","adjective/noun","la casa","noun → adjective (-ero)"],["casarse","to get married","verb","la casa","noun → verb (set up house)"]]],
  ["famili-/amig-","Latin familia / amicus 'friend'",[["la familia","family","noun",null,"root noun"],["familiar","familiar / family member","adjective/noun","la familia","noun → adjective (-ar)"],["el amigo","friend (m)","noun",null,"Latin amicus"],["la amistad","friendship","noun","el amigo","noun → noun (-tad)"],["amistoso","friendly","adjective","el amigo","noun → adjective (-oso)"],["amar","to love","verb",null,"Latin amare"],["el amor","love","noun","amar","verb → noun"],["amoroso","loving / affectionate","adjective","el amor","noun → adjective (-oso)"]]],
 ];
-export const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/^(el|la|los|las|un|una|unos|unas)\s+/,"").replace(/[¿?¡!.,…]/g,"").trim();
-export const headword=es=>es.replace(/^(el|la|los|las|un|una)\s+/i,"").trim();
-export function guessPos(card){
- const h=norm(card.es);
- if(/(ar|er|ir|arse|erse|irse)$/.test(h)&&/^(to )/.test(card.en))return"verb";
- if(/mente$/.test(h))return"adverb";
- if(/^(el|la|los|las|un|una)\s/i.test(card.es))return"noun";
- if(/(oso|osa|ado|ada|ido|ida|ible|able|ante|iente)$/.test(h))return"adjective";
- return"word";
-}
+export const norm=foldKey;
+export { headword };
+export const guessPos=inferPos;
 // Morphological derivation rules over deck: [suffix, baseTransforms, relation]
 const RULES=[
  [/mente$/ ,w=>[w.replace(/mente$/,""),w.replace(/mente$/,"o")],"adjective → adverb (-mente)"],

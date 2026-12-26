@@ -1,6 +1,9 @@
 // Practice structure (ARCHITECTURE.md): focused/blocked vs interleaved
 // vs ramp, and categories as orthogonal tags across item types.
-// Pure module, no DOM/storage.
+// Pure module, no DOM/storage. Category membership is a domain
+// concept (domain.js); re-exported here for existing consumers.
+import { categoriesOf, inCategory } from "./domain.js";
+export { categoriesOf, inCategory };
 export const PRACTICE_STRUCTURES = ["focused", "interleaved", "ramp"];
 export const PRACTICE_LABELS = { focused: "Focused", interleaved: "Interleaved", ramp: "Ramp" };
 export const normalizePractice = (v) =>
@@ -37,11 +40,6 @@ export function orderQueue(items, structure = "interleaved") {
   }
   return out;
 }
-// Categories are orthogonal tags: an item carries categories[] whatever
-// its type/section. Legacy items fall back to their single category.
-export const categoriesOf = (item) =>
-  item.categories?.length ? item.categories : [item.category].filter(Boolean);
-export const inCategory = (item, cat) => !cat || categoriesOf(item).includes(cat);
 // Mixed-type pool for one category: vocab cards + phrases + closed-list
 // items, normalized to one drill shape {id,type,category,categories,es,en,
 // situation,replyEs,replyEn,difficulty}.

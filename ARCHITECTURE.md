@@ -607,3 +607,79 @@ a guessed meaning) until a later sighting defines them. Local-first
 (`spanish-ingested-v1`); online DB sync is opt-in with an offline
 queue (`supabase/functions/ingested-words/`, upsert by id, ack clears
 queue — see BACKEND.md).
+
+## Domain model & code audit (Mark, Dec 26 — v83, `domain.js`)
+
+**Each word is an entity; phrases, idioms and other word "units" are
+the same entity kind.** `domain.js` is the Lexicon bounded context's
+pure core (no DOM/storage/seed imports — dependency arrow points
+seed → domain):
+
+- **LexicalUnit** — identity `id` (stable across users/sync, progress
+  keyed by it unchanged); attributes: `kind`
+  (word/phrase/idiom/closed/ingested), lemma + folded lookup `key`,
+  part of speech, orthogonal `categories[]`, pronunciation, example,
+  situation + common reply (mini-dialogue), intrinsic difficulty,
+  closed/open pattern + functional/open use, register, country +
+  standard form + regional variants, tense tags, provenance, pending.
+  Immutable; `withUnit` edits by replacement.
+- **Category** — named graph node (parent, hard prerequisites, soft
+  suggestions, custom flag); membership is a tag on units, never tab
+  structure. Hierarchy/prereq logic stays in `graph.js`.
+- **Relation** — typed directed edge (derives/derived-from, synonym,
+  antonym, collocates-with, contains, reply-to, variant-of,
+  same-family) with inverses; the dictionary mesh and category mesh
+  are views over relations + categories, not separate models.
+- **LearnerUnitState / learnerView** — per-user state (SRS CardState,
+  per-skill reading/listening/writing/speaking evidence, last tested)
+  is a separate aggregate keyed by unit id. It never lives on the
+  shared unit, so multi-user/sync cannot leak one learner's state
+  into the lexicon.
+- **Adapters** (anti-corruption layer): `unitFromCard/Phrase/
+  ClosedItem/Ingested/Item` translate legacy seed shapes into units,
+  preserving ids/categories. **UnitRepository** indexes units by
+  id/key/category and relations by endpoint; persistence/sync remain
+  adapters (`store.js`, `sync.js`, ingest queue) — repository depends
+  only on injected iterables.
+
+Bounded contexts: **Lexicon** (`domain.js`, seed data, mesh),
+**Learner** (`srs.js`, `profile.js`, per-user state), **Practice**
+(`practice.js`, `session-mode.js`, drills/games/songs/personas),
+**Progress** (`gamify.js`, `graph.js`, `cefr.js`, plans/gates/awards),
+**Ingestion** (`ingest.js`, `ocr.js`, `read.js` analysis).
+
+### Audit findings (SOLID / Clean Code) & refactor order
+
+Good already: most feature modules are pure (no DOM/storage) with
+unit tests; SRS/scoring/mode axes are single-sourced; seed data is
+separate from logic. Violations, worst first:
+
+1. **`app.js` god module** (3,499 lines, ~120 functions, 30 direct
+   `localStorage` touches): UI rendering + wiring + persistence +
+   business rules for every tab. SRP violation; the main regression
+   risk. Refactor incrementally per tab into view modules behind a
+   small shell, persistence via `store.js` only — one tab per version,
+   behavior unchanged, tests green each step. Do not big-bang it.
+2. **`read.js` mixed concerns** (2,518 lines): lexicon data +
+   morphology + passage analysis in one file. Split data
+   (`lexicon-data.js`) from analysis when next touched.
+3. **Duplicated primitives** — fixed in v83: accent-folding/headword/
+   POS inference existed in `mesh.js`, category membership in
+   `practice.js`; both now delegate to `domain.js` (one heuristic,
+   re-exported under historical names). Remaining: `fold` in
+   `read.js` (different semantics — keeps articles; rename on touch).
+4. **Legacy item shapes** (`category` singular vs `categories[]`,
+   `type` vs `kind`, reply fields flattened): consumers should take
+   units via adapters; migrate drill pools tab by tab, deleting each
+   legacy shape as its last consumer moves (Liskov: one unit shape).
+5. **Stringly-typed axes** (recall/prompt/response/kind/relation):
+   const lists in `session-mode.js`/`domain.js` are the source of
+   truth; new values are data additions, not consumer branches
+   (open/closed). JSDoc typedefs + `tsconfig` check the seams.
+6. **Persistence scattered**: `store.js` (IndexedDB), gamify/ingest/
+   ocr localStorage keys, sync outbox. Acceptable local-first, but
+   new state goes through one repository port per aggregate.
+
+v83 delta (behavior unchanged): `domain.js` + tests, mesh/practice
+delegation, precache. Next slices in order: (a) drill pools consume
+units, (b) app.js tab extraction, (c) read.js data split.
