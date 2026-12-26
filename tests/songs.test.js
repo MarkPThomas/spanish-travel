@@ -44,7 +44,7 @@ test("lyric lookup links out to Genius/Musixmatch/Letras", () => {
   assert.match(links[2].url, /letras\.com\/\?q=Cielito%20lindo$/);
   assert.deepEqual(lyricLookupLinks(""), []);
 });
-test("songs UI wiring v84", () => {
+test("songs UI wiring v85", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -52,7 +52,7 @@ test("songs UI wiring v84", () => {
     "song-highlight","song-hide","song-lyrics","btn-song-play","btn-song-mic",
     "custom-song-audio","custom-song-lyrics","btn-song-tap","song-lookup"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v84</); assert.match(sw, /spanish-app-v84/);
+  assert.match(html, /v85</); assert.match(sw, /spanish-app-v85/);
   assert.match(sw, /"songs\.js"/);
   assert.match(app, /scoreKaraoke/); assert.match(app, /lyricLookupLinks/);
   assert.match(app, /awardStudy\(\{points:pts/);

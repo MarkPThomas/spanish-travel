@@ -39,3 +39,12 @@ Native (Kotlin/Flutter) only if: background sync reliability, Bluetooth pulse-ox
 
 ## Implemented (Dec 14, 2026)
 `sync.js`: record envelope (UUID/createdAt/updatedAt/deletedAt/deviceId), LWW merge with tombstone rules, IndexedDB-persisted outbox (deduped, acked on push), `LocalOnlyAdapter` default, config-gated `SupabaseAdapter` (PostgREST fetch, disabled until project + anon key + table supplied; no keys in repo). Export bundle includes tombstones + outbox state; sync status shown in UI (mode + pending count). Backend creation deferred to Mark.
+
+## Implemented v85 (Dec 26, 2026)
+Personal DB sync wired in-app (`userdb.js` + Profile UI): shared
+content read-only (shell/packs, `shared_*` tables) vs personal
+collections (progress per-card, profile, settings, game, ingested,
+customSongs) in `user_records`. Snapshot-diff outbox queues offline
+changes + tombstones; opt-in push/pull via `user-sync` Edge Function,
+LWW merge, full-download restore, export/import merges records.
+Schema/RLS: `supabase/schema.sql`. Deploy: BACKEND.md.

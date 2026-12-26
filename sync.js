@@ -104,7 +104,16 @@ export class Outbox {
     this.items.push(record); await this.persist(); return this.items.length;
   }
   /** @param {string[]} ids @returns {Promise<void>} */
-  async ack(ids) { const s = new Set(ids); this.items = this.items.filter(i => !s.has(i.id)); await this.persist(); }
+  // Ack keys are "collection:id" (ids repeat across collections);
+  // bare ids still accepted for older adapters/bundles.
+  async ack(ids) { const s = new Set(ids);
+    this.items = this.items.filter(i => !s.has(`${i.collection || ''}:${i.id}`) && !s.has(i.id));
+    await this.persist(); }
+  async enqueueMany(records) { for (const r of records) {
+      const key = `${r.collection || ''}:${r.id}`;
+      this.items = this.items.filter(i => `${i.collection || ''}:${i.id}` !== key);
+      this.items.push(r); }
+    await this.persist(); return this.items.length; }
   get pending() { return this.items.length; }
   serialize() { return { items: this.items }; }
   /** @param {{items?: SyncRecord[]}|null|undefined} state
@@ -216,11 +225,29 @@ export class SyncEngine {
    *    status: SyncStatus}>} */
   async syncNow(localRecords = []) {
     if (!this.adapter.enabled) return { pushed: 0, merged: localRecords, status: this.status() };
-    const { acked } = await this.adapter.push(this.outbox.items);
-    await this.outbox.ack(acked);
+    const queued = [...this.outbox.items];
+    const { acked } = await this.adapter.push(queued);
+    await this.outbox.ack(acked.map(id => id.includes(':') ? id
+      : `${queued.find(q => q.id === id)?.collection || ''}:${id}`));
     const remote = await this.adapter.pull(this.lastSyncAt);
     this.lastSyncAt = new Date().toISOString();
     return { pushed: acked.length, merged: mergeRecords(localRecords, remote), status: this.status() };
+  }
+  // Collections variant: push outbox, pull since lastSyncAt, merge
+  // per-collection LWW/tombstone. Caller applies merged + persists.
+  async syncCollections(localCollections = {}) {
+    if (!this.adapter.enabled)
+      return { pushed: 0, pulled: 0, merged: localCollections, status: this.status() };
+    const queued = [...this.outbox.items];
+    const { acked } = await this.adapter.push(queued);
+    await this.outbox.ack(acked.map(id => id.includes(':') ? id
+      : `${queued.find(q => q.id === id)?.collection || ''}:${id}`));
+    const remote = await this.adapter.pull(this.lastSyncAt);
+    this.lastSyncAt = new Date().toISOString();
+    const remoteCols = {};
+    for (const r of remote) (remoteCols[r.collection || ''] ??= []).push(r);
+    return { pushed: acked.length, pulled: remote.length,
+      merged: mergeCollections(localCollections, remoteCols), status: this.status() };
   }
   exportState() { return { deviceId: this.deviceId, lastSyncAt: this.lastSyncAt, outbox: this.outbox.serialize() }; }
   /** @param {any} state @returns {Promise<void>} */

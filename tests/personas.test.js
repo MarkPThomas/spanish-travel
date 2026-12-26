@@ -56,7 +56,7 @@ test("remote hook: https endpoint only, no key, request/parse shape", () => {
     { reply: "Sí.", replyEn: "", correction: "", score: 1 });
   assert.equal(parseRemoteReply({}), null);
 });
-test("talk UI wiring v84", () => {
+test("talk UI wiring v85", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -65,7 +65,7 @@ test("talk UI wiring v84", () => {
     "persona-chat", "persona-choices", "persona-input",
     "btn-persona-send", "btn-persona-mic"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v84</); assert.match(sw, /spanish-app-v84/);
+  assert.match(html, /v85</); assert.match(sw, /spanish-app-v85/);
   assert.match(sw, /"personas\.js"/);
   assert.match(app, /scoreReply/); assert.match(app, /remoteRequest/);
   assert.match(app, /source: "persona"/);

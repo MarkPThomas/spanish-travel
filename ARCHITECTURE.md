@@ -725,3 +725,29 @@ local-first + never cache-evicted. Next code-split step when seed
 content outgrows the shell: move `deck.js`/`read.js` data behind the
 category/capability pack payloads (already the stored shape) and lazy-
 load, so first install shrinks and packs become the only copy.
+
+## Permanent user storage: shared DB vs personal DB (Mark, Dec 26 — built v85, `userdb.js`)
+
+| | Shared app DB | Personal DB |
+|---|---|---|
+| Contents | lexical units, categories/graph, relations, closed sets, songs, personas, CEFR, lesson plans | progress (per card), profile, settings, game (points/streaks/awards/plans/history), ingested words, custom songs |
+| Written by | app releases only; learners read-only | the learner, local-first on device |
+| Online copy | `shared_*` tables = pack/content download source | `user_records` (one row per record) = permanent copy to download/sync |
+| Offline | shell precache + offline packs (v84) | IndexedDB/localStorage always; changes queue in persisted outbox |
+| Conflicts | versioned releases, no merge | LWW per record by `updatedAt`, tombstone beats same/older edit, newer edit resurrects, deviceId tiebreak, 90-day tombstone retention, server clamps >5-min-future clocks |
+
+**Sync flow** (opt-in, Profile → Permanent storage & sync): snapshot
+diff vs stored records queues only changed records (+ tombstones for
+vanished ids) in the IndexedDB outbox — on hide/online/manual, so
+offline progress is captured even if the app closes. Push POSTs the
+outbox to `supabase/functions/user-sync` (server re-checks LWW, acks
+`collection:id` keys; losers ack too, pull delivers the winner), pull
+GETs `?userId=&since=lastSyncAt` (omit `since` = full download to a
+new device), merge per collection, apply snapshot. Export/import JSON
+carries the same records incl. tombstones and merges LWW on import —
+full portability with no backend. **Never synced**: backend tokens,
+pack downloads, caches, OCR jobs. Schema + RLS in
+`supabase/schema.sql`; APP_TOKEN + userId is the single-user interim,
+Supabase Auth (`user_id = auth.uid()`) before multi-user. Leaderboard
+and ingested-words functions remain separate opt-in surfaces; ingested
+words also ride the personal DB as a collection.

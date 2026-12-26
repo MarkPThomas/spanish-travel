@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v84</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v85</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="home" class="tab active">Home</button>
     <button data-view="review" class="tab">Review</button>
@@ -887,6 +887,23 @@
     <span id="packs-summary" class="muted" role="status"></span></div>
     <div id="packs-list"></div>
     <p id="packs-status" class="muted" role="status"></p>
+    <h2>☁️ Permanent storage &amp; sync</h2>
+    <p class="muted">Shared app content (words, categories, songs) ships with
+    the app and offline packs — read-only. Your <strong>personal DB</strong>
+    (progress, profile, settings, points/streaks, ingested words, your songs)
+    lives on this device first; opt in to keep a permanent online copy,
+    download it to a new device, and sync changes made offline. Conflicts
+    resolve last-write-wins per record; deletes travel as tombstones.
+    Tokens and downloaded packs never sync.</p>
+    <div class="row"><label><input type="checkbox" id="userdb-optin">
+      Sync my personal DB online (opt-in)</label></div>
+    <div class="row"><label>Backend URL <input id="userdb-url" type="url"
+      placeholder="https://&lt;ref&gt;.supabase.co/functions/v1/user-sync" size="42"></label>
+    <label>App token <input id="userdb-token" type="password" autocomplete="off"></label>
+    <label>User ID <input id="userdb-userid" type="text" size="18"></label></div>
+    <div class="row"><button id="btn-userdb-sync" type="button">Sync now</button>
+    <button id="btn-userdb-download" type="button">Download from cloud</button>
+    <span id="userdb-status" class="muted" role="status"></span></div>
     <h2>Backup</h2>
     <div class="row">
       <p id="sync-status">Sync: offline · local-only</p>

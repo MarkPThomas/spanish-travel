@@ -10,3 +10,6 @@ verify_jwt = false
 
 [functions.ingested-words]
 verify_jwt = false
+
+[functions.user-sync]
+verify_jwt = false

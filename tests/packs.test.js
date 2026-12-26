@@ -94,14 +94,14 @@ test("cache extents + storage summary cover shell/packs/runtime/progress", () =>
     /persistent/);
 });
 
-test("UI wiring v84: pack manager, SW pack/runtime caches survive updates", () => {
+test("UI wiring v85: pack manager, SW pack/runtime caches survive updates", () => {
   const html = read("index.html"), app = read("app.js"), sw = read("sw.js");
-  assert.match(html, /id="app-version">v84</);
+  assert.match(html, /id="app-version">v85</);
   assert.match(html, /id="packs-list"/);
   assert.match(html, /id="btn-storage-persist"/);
   assert.match(app, /renderPacks/);
   assert.match(app, /data-pack-install/);
-  assert.match(sw, /spanish-app-v84/);
+  assert.match(sw, /spanish-app-v85/);
   assert.match(sw, /"packs\.js"/);
   assert.match(sw, /PACK_CACHE/);
   assert.match(sw, /RUNTIME_CACHE/);

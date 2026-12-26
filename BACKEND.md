@@ -107,3 +107,25 @@ supabase functions deploy ingested-words --no-verify-jwt
 
 App: Read → Ingested words → Sync (opt-in) → endpoint
 `https://<ref>.supabase.co/functions/v1/ingested-words` + app token.
+
+## Personal DB sync (opt-in, v85)
+
+Permanent online user storage, separate from shared app content.
+Run `supabase/schema.sql` once (shared_* read-only tables +
+`user_records` with RLS), then:
+
+```sh
+supabase secrets set SUPABASE_URL=https://<ref>.supabase.co \
+  SUPABASE_SERVICE_ROLE_KEY=<service-role-key> APP_TOKEN=<same as persona-chat>
+supabase functions deploy user-sync --no-verify-jwt
+```
+
+App: Profile → Permanent storage & sync → opt in, endpoint
+`https://<ref>.supabase.co/functions/v1/user-sync`, app token, user ID
+(auto-generated if blank — use the same ID on every device).
+**Sync now** pushes the offline outbox + pulls changes since last
+sync; **Download from cloud** pulls everything and merges
+last-write-wins per record (deletes = tombstones, kept 90 days).
+Nothing is sent until opt-in; tokens/packs/caches never sync.
+Multi-user later: Supabase Auth + the RLS policy in schema.sql
+replaces the APP_TOKEN/userId interim.

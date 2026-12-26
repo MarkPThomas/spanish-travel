@@ -78,6 +78,10 @@ import { PACKS_KEY, PACK_KIND_LABELS, RUNTIME_CACHE, buildCatalog,
   normalizePackState, recordInstalled, recordRemoved, installedBytes,
   installPack, removePack, verifyInstalled, cacheUsage, formatBytes,
   storageSummary } from "./packs.js";
+import { USERDB_KEY, normalizeSyncConfig, syncConfigured, UserDbAdapter,
+  recordsFromSnapshot, snapshotFromRecords, mergeUserCollections,
+  countRecords, flatten, makeUserBundle, parseUserBundle } from "./userdb.js";
+import { SyncEngine, Outbox, indexedDbStorage, getDeviceId } from "./sync.js";
 import { INGEST_KEY, emptyLibrary, normalizeLibrary, candidatesFromText,
   ingestInto, drillableCards, pendingCards, applySyncAck, validSyncUrl }
   from "./ingest.js";
@@ -2552,7 +2556,9 @@ function renderLessons() {
 
 $("#btn-export").addEventListener("click", async () => {
   const { syncEngine } = await import("./sync-ui.js");
-  const blob = new Blob([exportJSON(progress, profile, settings, syncEngine.exportState())], { type: "application/json" });
+  const blob = new Blob([exportJSON(progress, profile, settings,
+    { engine: syncEngine.exportState(),
+      userDb: makeUserBundle(userDbState.records) })], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), {
     href: URL.createObjectURL(blob), download: "spanish-progress.json",
   });
@@ -2567,6 +2573,15 @@ $("#file-import").addEventListener("change", async (e) => {
       dialect: normalizeDialectSettings(backup.settings.dialect) };
     syncRateControls(); syncDialectControls(); syncSessionModeControls(); renderBrowse(); renderGrammar();
     await Promise.all([saveProgress(progress), saveProfile(profile), saveSettings(settings)]);
+    // v85 bundles carry personal-DB records: merge LWW (not overwrite),
+    // queue the result so it syncs onward when opted in.
+    if (backup.sync?.userDb) { const { collections } =
+        parseUserBundle(backup.sync.userDb);
+      userDbState.records = mergeUserCollections(
+        userDbState.records || {}, collections);
+      applyPersonalSnapshot(snapshotFromRecords(userDbState.records));
+      await userDbEngine.outbox.enqueueMany(flatten(collections));
+      saveUserDbState(); renderUserDbStatus(); }
     $("#backup-msg").textContent = "✅ Progress imported.";
     renderStats(); startSession();
   } catch (err) {
@@ -2739,7 +2754,7 @@ $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPh
       .then((reg) => {
         const check = () => reg.update().catch(() => {});
         check();
-        document.addEventListener("visibilitychange", () => {
+        document.addEventListener?.("visibilitychange", () => {
           if (document.visibilityState === "visible") check();
         });
         window.addEventListener("focus", check);
@@ -3642,3 +3657,118 @@ function initGames() {
   } catch { /* games are secondary; never block session start */ }
 }
 initGames();
+
+// ---- Permanent personal DB sync (v85, userdb.js) ----
+// Local-first: snapshot diff vs stored records queues only changed
+// records (+ tombstones) in the persisted outbox, online or offline;
+// opt-in push/pull merges LWW per record. Shared content never syncs.
+let userDbState = (() => { try {
+  const raw = JSON.parse(localStorage.getItem(USERDB_KEY) || "null");
+  return { config: normalizeSyncConfig(raw?.config),
+    records: raw?.records || null };
+} catch { return { config: normalizeSyncConfig(null), records: null }; } })();
+const userDbEngine = new SyncEngine({
+  adapter: new UserDbAdapter(userDbState.config),
+  outbox: new Outbox(indexedDbStorage("spanish-app-sync", "userdb-outbox")),
+  deviceId: getDeviceId(), lastSyncAt: userDbState.config.lastSyncAt });
+function saveUserDbState() { try { localStorage.setItem(USERDB_KEY,
+  JSON.stringify({ config: { ...userDbState.config,
+    lastSyncAt: userDbEngine.lastSyncAt }, records: userDbState.records }));
+} catch {} }
+const personalSnapshot = () => ({ progress, profile, settings, game,
+  ingested: ingestLib.cards, customSongs: customSongs() });
+async function queuePersonalChanges() {
+  await userDbEngine.init().catch(() => {});
+  const snap = personalSnapshot();
+  if (!userDbState.records) { // bootstrap: stamp everything once
+    userDbState.records = recordsFromSnapshot(snap,
+      { deviceId: userDbEngine.deviceId });
+    await userDbEngine.outbox.enqueueMany(flatten(userDbState.records));
+  } else {
+    const prevSnap = snapshotFromRecords(userDbState.records);
+    const changed = recordsFromSnapshot(snap,
+      { deviceId: userDbEngine.deviceId, prev: prevSnap });
+    if (countRecords(changed)) {
+      userDbState.records = mergeUserCollections(userDbState.records, changed);
+      await userDbEngine.outbox.enqueueMany(flatten(changed));
+    }
+  }
+  saveUserDbState(); renderUserDbStatus();
+  return userDbEngine.outbox.pending;
+}
+function applyPersonalSnapshot(snap) {
+  if (snap.progress) progress = snap.progress;
+  if (snap.profile) profile = ensureAreas(snap.profile);
+  if (snap.settings) settings = { ...normalizeSettings(snap.settings),
+    dialect: normalizeDialectSettings(snap.settings.dialect) };
+  if (snap.game) { game = ensureGame(snap.game); saveGame(); }
+  if (snap.ingested?.length) { const byIdW = new Map(
+      ingestLib.cards.map((c) => [c.id, c]));
+    for (const w of snap.ingested) byIdW.set(w.id, w);
+    ingestLib = normalizeLibrary({ ...ingestLib, cards: [...byIdW.values()] });
+    saveIngestLib(); renderIngested(); }
+  if (snap.customSongs?.length) { try { localStorage.setItem(
+    "spanish-custom-songs", JSON.stringify(snap.customSongs)); } catch {} }
+  Promise.all([saveProgress(progress), saveProfile(profile),
+    saveSettings(settings)]).catch(() => {});
+  syncRateControls(); syncDialectControls(); renderStats(); renderHome();
+}
+function renderUserDbStatus(msg) {
+  const c = userDbState.config;
+  if ($("#userdb-optin")) { $("#userdb-optin").checked = !!c.enabled;
+    $("#userdb-url").value = c.url || ""; $("#userdb-token").value = c.token || "";
+    $("#userdb-userid").value = c.userId || ""; }
+  setText("#userdb-status", msg ||
+    `${syncConfigured(c) ? "☁️ Cloud sync on" : "Local-only (sync off)"} · ` +
+    `${userDbEngine.outbox.pending} queued · ` +
+    `${countRecords(userDbState.records || {})} personal records` +
+    `${userDbEngine.lastSyncAt ? ` · last sync ${userDbEngine.lastSyncAt.slice(0, 16).replace("T", " ")}` : ""}`);
+  setText("#sync-status", "Sync: " + userDbEngine.status().label);
+}
+async function syncPersonalDb({ downloadOnly = false } = {}) {
+  userDbState.config = normalizeSyncConfig({ ...userDbState.config,
+    enabled: $("#userdb-optin")?.checked, url: $("#userdb-url")?.value,
+    token: $("#userdb-token")?.value, userId: $("#userdb-userid")?.value });
+  if (!userDbState.config.userId)
+    userDbState.config.userId = "user-" + userDbEngine.deviceId.slice(0, 8);
+  userDbEngine.adapter = new UserDbAdapter(userDbState.config);
+  saveUserDbState(); renderUserDbStatus();
+  if (!syncConfigured(userDbState.config)) {
+    renderUserDbStatus("Opt in + https backend URL + token + user ID first — nothing is sent otherwise.");
+    return; }
+  try {
+    await queuePersonalChanges();
+    if (downloadOnly) { // full pull to a new/behind device, then merge
+      const remote = await userDbEngine.adapter.pull(null);
+      const remoteCols = {}; for (const r of remote)
+        (remoteCols[r.collection] ??= []).push(r);
+      userDbState.records = mergeUserCollections(userDbState.records, remoteCols);
+      userDbEngine.lastSyncAt = new Date().toISOString();
+      applyPersonalSnapshot(snapshotFromRecords(userDbState.records));
+      saveUserDbState();
+      renderUserDbStatus(`⬇ Downloaded ${remote.length} record(s), merged last-write-wins.`);
+      return; }
+    const res = await userDbEngine.syncCollections(userDbState.records);
+    userDbState.records = mergeUserCollections(res.merged, {});
+    applyPersonalSnapshot(snapshotFromRecords(userDbState.records));
+    saveUserDbState();
+    renderUserDbStatus(`☁️ Synced: pushed ${res.pushed}, pulled ${res.pulled}, ${userDbEngine.outbox.pending} queued.`);
+  } catch (e) {
+    renderUserDbStatus(`Sync failed (${e.message}) — ${userDbEngine.outbox.pending} change(s) stay queued offline.`);
+  }
+}
+$("#btn-userdb-sync")?.addEventListener("click", () => syncPersonalDb());
+$("#btn-userdb-download")?.addEventListener("click",
+  () => syncPersonalDb({ downloadOnly: true }));
+for (const id of ["#userdb-optin", "#userdb-url", "#userdb-token", "#userdb-userid"])
+  $(id)?.addEventListener("change", () => { userDbState.config =
+    normalizeSyncConfig({ ...userDbState.config,
+      enabled: $("#userdb-optin")?.checked, url: $("#userdb-url")?.value,
+      token: $("#userdb-token")?.value, userId: $("#userdb-userid")?.value });
+    userDbEngine.adapter = new UserDbAdapter(userDbState.config);
+    saveUserDbState(); renderUserDbStatus(); });
+addEventListener("online", () => { if (syncConfigured(userDbState.config))
+  syncPersonalDb().catch(() => {}); });
+document.addEventListener?.("visibilitychange", () => {
+  if (document.hidden) queuePersonalChanges().catch(() => {}); });
+queuePersonalChanges().catch(() => {});
