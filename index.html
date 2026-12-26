@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v77</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v78</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -364,6 +364,7 @@
     <div class="row" role="group" aria-label="Mesh type">
       <button id="mesh-mode-words" type="button" aria-pressed="true">Words</button>
       <button id="mesh-mode-categories" type="button" aria-pressed="false">Categories</button>
+      <button id="mesh-mode-graph" type="button" aria-pressed="false">Graph 🌡️</button>
     </div>
     <div id="mesh-words">
     <p class="muted">Tap a word to walk its family: derived from ↑, derives ↓, siblings ↔. Verbs become nouns/adjectives/agents and back.</p>
@@ -384,6 +385,20 @@
     <p id="catmesh-breadcrumb" class="muted"></p>
     <article id="catmesh-detail" class="card"></article>
     <div id="catmesh-drill"></div>
+    </div>
+    <div id="mesh-graph" hidden>
+    <p class="muted">Skill heat map: hollow grey = not covered, discs fill as you cover them, colour runs − cold/decayed (blue) through 0 to + hot/strong &amp; fresh (red). Drag to pan, pinch/scroll to zoom — zooming drills category → hierarchy → words. Tap a node for definition &amp; your stats; double-tap to drill in.</p>
+    <div class="row" role="group" aria-label="Graph zoom level">
+      <button type="button" data-graph-level="categories">Categories</button>
+      <button type="button" data-graph-level="hierarchy">Hierarchy</button>
+      <button type="button" data-graph-level="words">Words</button>
+      <button type="button" id="graph-fit">Fit</button>
+    </div>
+    <p id="graph-breadcrumb" class="muted"></p>
+    <canvas id="graph-canvas" width="600" height="440" aria-label="Mesh graph: drag to pan, scroll or pinch to zoom, tap a node for details"></canvas>
+    <div class="graph-legend" aria-hidden="true"><span>− decayed</span><span class="graph-heatbar"></span><span>+ strong</span><span>○ uncovered</span></div>
+    <article id="graph-detail" class="card"></article>
+    <div id="graph-drill"></div>
     </div>
   </section>
 

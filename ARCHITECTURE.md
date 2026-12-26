@@ -514,3 +514,18 @@ Codex/OpenAI; keys are Supabase secrets only (`ANTHROPIC_API_KEY`,
 to the Pages origin, health GET for Test connection. App settings:
 provider choice, backend URL, app token. Mark deploys with his own
 API accounts — subscriptions are not API keys; no key in repo/chat/PWA.
+
+## Mesh graph heat map (Mark, Dec 26 — built v78, `meshviz.js`)
+
+Mesh tab **Graph 🌡️**: canvas graph of related words/categories.
+Nodes are hollow grey until covered, then fill bottom-up by strength;
+colour is skill heat −1..+1 (blue cold/decayed → green 0 → red
+hot/strong & fresh). Heat = earned skill (SRS stage/reps/accuracy)
+decayed by time overdue relative to interval — a mature card left
+untested cools through zero to negative. Pan by drag, pinch/scroll
+zoom with semantic levels **categories → hierarchy → words** (also
+level buttons; double-tap a category drills in). Tap a node:
+definition/etymology, personal stats (last tested, accuracy,
+reviews/lapses, stage, interval, due/overdue), neighbours, drill
+neighbours or walk in the Words/Categories mesh. Deterministic
+layouts, all local/offline, `meshviz.js` precached.

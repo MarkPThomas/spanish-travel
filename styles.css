@@ -273,3 +273,13 @@ nav{flex-wrap:wrap}
 .persona-msg.them{align-self:flex-start;background:var(--surface,#eee)}
 .persona-msg.me{align-self:flex-end;background:var(--accent,#14532d);color:#fff}
 .persona-msg .song-en{display:block;opacity:.75;font-size:.85em}
+/* Mesh graph heat map (v78): canvas pan/zoom, semantic zoom levels. */
+#graph-canvas{width:100%;height:440px;display:block;background:var(--card);
+ border:1px solid var(--line);border-radius:16px;touch-action:none;cursor:grab}
+#graph-canvas:active{cursor:grabbing}
+.graph-legend{display:flex;gap:8px;align-items:center;justify-content:center;
+ margin:8px 0;font-size:.85rem;color:var(--muted)}
+.graph-heatbar{flex:0 1 180px;height:10px;border-radius:999px;
+ background:linear-gradient(90deg,#2563eb,#0891b2,#16a34a,#eab308,#dc2626)}
+#graph-detail{text-align:left;margin-top:8px}
+#graph-detail .en{text-align:center}

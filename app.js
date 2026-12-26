@@ -50,6 +50,9 @@ import { emptyGame, ensureGame, recordStudy, skillsForMode, skillProficiency,
   categoryStatus, PLANS, allPlans, makeCustomPlan, planProgress, recordGate,
   dailyItems, recordDaily, notificationDue, dayKey, AWARDS } from "./gamify.js";
 import { buildMesh, neighbors, familyOf, searchMesh, meshStats, norm as meshNorm } from "./mesh.js";
+import { wordHeat, heatColor, heatLabel, categoryGraph, hierarchyGraph,
+  wordGraph, zoomLevelForScale, scaleForLevel, zoomAt, fitTransform,
+  hitTest, toScreen } from "./meshviz.js";
 import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
   recordRetest, RETEST_LABELS, nodeById, nodeStatus, categoryNeighbors,
   categoryItems, searchCategories, randomCategory, categoryMeshStats }
@@ -906,20 +909,21 @@ function renderMesh(key) {
   document.querySelectorAll("[data-mesh]").forEach(b =>
     b.addEventListener("click", () => { meshTrail.push(b.dataset.mesh); renderMesh(b.dataset.mesh); }));
 }
-function meshDrill(fam) {
+function meshDrill(fam, mount = "#mesh-drill") {
   const pool = fam.length >= 2 ? fam : [...MESH.values()].filter(x => x.inDeck).slice(0, 20);
   const target = pool[Math.floor(Math.random() * pool.length)];
   const others = [...MESH.values()].filter(x => x.key !== target.key)
     .sort(() => Math.random() - .5).slice(0, 4);
   const choices = [target, ...others].sort(() => Math.random() - .5);
-  $("#mesh-drill").innerHTML = `<article class="card"><p>Which means “${escMesh(target.en)}”?</p>
+  $(mount).innerHTML = `<article class="card"><p>Which means “${escMesh(target.en)}”?</p>
     <div class="options">${choices.map(c =>
       `<button type="button" data-drill="${c.key}" lang="es">${escMesh(c.es)}</button>`).join("")}</div>
-    <p id="mesh-drill-feedback" role="status"></p></article>`;
+    <p id="${mount.slice(1)}-feedback" role="status"></p></article>`;
   document.querySelectorAll("[data-drill]").forEach(b => b.addEventListener("click", () => {
     const ok = b.dataset.drill === target.key;
-    $("#mesh-drill-feedback").textContent = ok ? `✓ ${target.es} — ${target.en}` : `✗ ${target.es} — ${target.en}`;
-    if (ok) setTimeout(() => meshDrill(fam), 900);
+    const fb = $(mount + "-feedback");
+    if (fb) fb.textContent = ok ? `✓ ${target.es} — ${target.en}` : `✗ ${target.es} — ${target.en}`;
+    if (ok) setTimeout(() => meshDrill(fam, mount), 900);
   }));
 }
 $("#mesh-search")?.addEventListener("input", (e) => {
@@ -1001,14 +1005,211 @@ function catMeshDrill(node, items) {
     if (ok) setTimeout(() => { renderCatMesh(node.id); catMeshDrill(node, items); }, 900);
   }));
 }
-function setMeshMode(categories) {
-  $("#mesh-words").hidden = categories; $("#mesh-categories").hidden = !categories;
-  $("#mesh-mode-words").setAttribute("aria-pressed", String(!categories));
-  $("#mesh-mode-categories").setAttribute("aria-pressed", String(categories));
-  if (categories) renderCatMesh(catTrail[catTrail.length - 1]);
+function setMeshMode(mode) {
+  $("#mesh-words").hidden = mode !== "words";
+  $("#mesh-categories").hidden = mode !== "categories";
+  $("#mesh-graph").hidden = mode !== "graph";
+  for (const m of ["words", "categories", "graph"])
+    $(`#mesh-mode-${m}`)?.setAttribute("aria-pressed", String(mode === m));
+  if (mode === "categories") renderCatMesh(catTrail[catTrail.length - 1]);
+  if (mode === "graph") openGraph();
 }
-$("#mesh-mode-words")?.addEventListener("click", () => setMeshMode(false));
-$("#mesh-mode-categories")?.addEventListener("click", () => setMeshMode(true));
+$("#mesh-mode-words")?.addEventListener("click", () => setMeshMode("words"));
+$("#mesh-mode-categories")?.addEventListener("click", () => setMeshMode("categories"));
+$("#mesh-mode-graph")?.addEventListener("click", () => setMeshMode("graph"));
+
+// Mesh graph heat map (v78): canvas, pan/pinch/wheel zoom, semantic zoom
+// categories -> hierarchy -> words, nodes fill as covered, heat -1..+1
+// earned skill decayed by overdue time. Tap = definition + personal
+// stats; double-tap / level buttons drill in; drill neighbours from card.
+let graphState = null; // {level, focusCat, data, t, selected}
+function graphData(level, focusCat) {
+  if (level === "categories") return categoryGraph(DECK, progress);
+  if (level === "hierarchy") return hierarchyGraph(focusCat, DECK, progress);
+  return wordGraph(focusCat, DECK, progress, MESH);
+}
+function openGraph(level = graphState?.level || "categories",
+    focusCat = graphState?.focusCat || "alpinism", fit = true) {
+  const canvas = $("#graph-canvas"); if (!canvas) return;
+  const data = graphData(level, focusCat);
+  graphState = { level, focusCat, data,
+    t: graphState?.t || { scale: scaleForLevel(level), tx: 0, ty: 0 },
+    selected: graphState?.selected || null };
+  if (fit) graphState.t = fitTransform(data.nodes,
+    canvas.clientWidth || 600, canvas.clientHeight || 440);
+  // semantic zoom: keep scale inside the level's band when switching
+  if (zoomLevelForScale(graphState.t.scale) !== level && !fit)
+    graphState.t.scale = scaleForLevel(level);
+  document.querySelectorAll("[data-graph-level]").forEach((b) =>
+    b.classList.toggle("primary", b.dataset.graphLevel === level));
+  const focus = nodeById(focusCat);
+  $("#graph-breadcrumb").textContent = level === "categories"
+    ? "All categories by level (foundations → niche) · tap one, double-tap to drill in"
+    : `${focus?.label || focusCat} · ${level}${level === "words" ? ` · ${data.nodes.length} words` : ""}`;
+  drawGraph();
+}
+function drawGraph() {
+  const canvas = $("#graph-canvas"); if (!canvas || !graphState) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = canvas.clientWidth || 600, H = canvas.clientHeight || 440;
+  if (canvas.width !== W * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const { data, t, selected, level } = graphState;
+  const pos = new Map(data.nodes.map((n) => [n.id, toScreen(t, n.x, n.y)]));
+  ctx.lineWidth = 1;
+  for (const e of data.edges) {
+    const a = pos.get(e.a), b = pos.get(e.b); if (!a || !b) continue;
+    ctx.strokeStyle = e.kind === "parent" ? "rgba(20,83,45,.45)"
+      : e.kind === "requires" ? "rgba(180,83,9,.35)" : "rgba(100,116,139,.4)";
+    ctx.setLineDash(e.kind === "requires" ? [4, 4] : []);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  for (const n of data.nodes) {
+    const p = pos.get(n.id), r = Math.max(n.r * t.scale, 5);
+    if (p.x < -60 || p.y < -60 || p.x > W + 60 || p.y > H + 60) continue;
+    // hollow uncovered disc; covered fills bottom-up by fill fraction
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = dark ? "#1e2421" : "#fff"; ctx.fill();
+    if (n.covered || n.fill > 0) {
+      ctx.save(); ctx.clip();
+      const fh = r * 2 * Math.min(n.fill || 0, 1);
+      ctx.fillStyle = heatColor(n.heat, n.outside ? 0.35 : 0.88);
+      ctx.fillRect(p.x - r, p.y + r - fh, r * 2, fh);
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = selected === n.id ? (dark ? "#fff" : "#111")
+      : heatColor(n.heat, 0.9);
+    ctx.lineWidth = selected === n.id ? 3 : 1.6; ctx.stroke();
+    const showLabel = level !== "words" || t.scale > 1.6 || selected === n.id
+      || n.covered;
+    if (showLabel && r > 6) {
+      ctx.fillStyle = dark ? "#e8ebe9" : "#1c2420";
+      ctx.font = `${level === "words" ? 11 : 12}px system-ui`;
+      ctx.textAlign = "center";
+      const label = n.label.length > 26 ? n.label.slice(0, 25) + "…" : n.label;
+      ctx.fillText(label, p.x, p.y + r + 13);
+    }
+  }
+}
+function graphDetail(n) {
+  const el = $("#graph-detail"); if (!el) return;
+  if (!n) { el.innerHTML = `<p class="muted">Tap a node.</p>`; return; }
+  graphState.selected = n.id; drawGraph();
+  const fmtDate = (ms) => ms ? new Date(ms).toLocaleDateString() : "never";
+  if (n.kind === "category") {
+    const node = nodeById(n.catId), st = nodeStatus(game, node);
+    el.innerHTML = `<p class="en">${escMesh(n.label)}</p>
+      <p>Heat <strong>${n.heat === null ? "—" : (n.heat > 0 ? "+" : "") + n.heat}</strong>
+      (${heatLabel(n.heat)}) · covered ${n.covered}/${n.total} words
+      (${Math.round(n.coverage * 100)}%)</p>
+      <p class="muted">Level ${n.level} · ${st.state} · ${st.accuracy}% over
+      ${st.attempts} attempts${st.completedAt ? ` · completed ${fmtDate(st.completedAt)}` : ""}</p>
+      <div class="row"><button type="button" id="graph-zoom-hier">Hierarchy</button>
+      <button type="button" id="graph-zoom-words" class="primary">Words in here</button>
+      <button type="button" id="graph-cat-walk">Walk category</button></div>`;
+    $("#graph-zoom-hier")?.addEventListener("click", () => openGraph("hierarchy", n.catId));
+    $("#graph-zoom-words")?.addEventListener("click", () => openGraph("words", n.catId));
+    $("#graph-cat-walk")?.addEventListener("click", () => {
+      catTrail.push(n.catId); setMeshMode("categories"); });
+    return;
+  }
+  const card = n.cardId ? byId[n.cardId] : null;
+  const meshNode = [...MESH.values()].find((x) =>
+    x.es.toLowerCase() === n.label.toLowerCase());
+  const nb = meshNode ? neighbors(MESH, meshNode.key) : null;
+  el.innerHTML = `<p class="en" lang="es">${escMesh(n.label)}
+    <button type="button" id="graph-say" aria-label="Listen">🔊</button></p>
+    <p>${escMesh(n.en || card?.en || "")}${meshNode ? ` · <em>${escMesh(meshNode.pos)}</em>` : ""}
+    ${n.category ? " · " + escMesh(n.category) : ""}</p>
+    ${meshNode?.etymology ? `<p class="muted">Root <strong>${escMesh(meshNode.root)}</strong> — ${escMesh(meshNode.etymology)}</p>` : ""}
+    ${card?.example ? `<p lang="es">${escMesh(card.example)}</p>` : ""}
+    <p>Heat <strong>${n.heat === null ? "—" : (n.heat > 0 ? "+" : "") + n.heat}</strong>
+    (${heatLabel(n.heat)}) · last tested ${fmtDate(n.lastTested)}
+    ${n.covered ? `· accuracy ${n.accuracy}% · ${n.reviews} reviews, ${n.lapses} lapses
+    · stage ${n.stage} · interval ${n.intervalDays}d · due ${fmtDate(n.due)}
+    ${n.overdueDays ? `· ${n.overdueDays}d overdue` : ""}` : "· not covered yet"}</p>
+    ${nb ? `<p class="muted">Neighbours: ${[...nb.parents, ...nb.children, ...nb.siblings]
+      .slice(0, 8).map((e) => escMesh(MESH.get(e.key)?.es || "")).filter(Boolean).join(" · ") || "none yet"}</p>` : ""}
+    <div class="row"><button type="button" id="graph-drill-btn" class="primary">Drill neighbours</button>
+    ${meshNode ? `<button type="button" id="graph-walk-btn">Walk in Words mesh</button>` : ""}</div>`;
+  $("#graph-say")?.addEventListener("click", () =>
+    speak(n.label, ttsLocale({ focusCountry: settings.dialect.focusCountry }), currentRate()));
+  $("#graph-drill-btn")?.addEventListener("click", () =>
+    meshDrill(meshNode ? familyOf(MESH, meshNode.key) : [], "#graph-drill"));
+  $("#graph-walk-btn")?.addEventListener("click", () => {
+    meshTrail.push(meshNode.key); setMeshMode("words"); renderMesh(meshNode.key); });
+}
+document.querySelectorAll("[data-graph-level]").forEach((b) =>
+  b.addEventListener("click", () => openGraph(b.dataset.graphLevel)));
+$("#graph-fit")?.addEventListener("click", () =>
+  openGraph(graphState?.level, graphState?.focusCat, true));
+{ // pan / pinch / wheel / tap / double-tap on the canvas
+  const canvas = $("#graph-canvas");
+  if (canvas) {
+    const pointers = new Map(); let moved = 0, lastTap = 0, lastNode = null;
+    canvas.addEventListener("pointerdown", (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); moved = 0;
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!pointers.has(e.pointerId) || !graphState) return;
+      const prev = pointers.get(e.pointerId);
+      pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      if (pointers.size === 1) {
+        const dx = e.offsetX - prev.x, dy = e.offsetY - prev.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        graphState.t.tx += dx; graphState.t.ty += dy; drawGraph();
+      } else if (pointers.size === 2) {
+        const [p1, p2] = [...pointers.values()];
+        const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        if (canvas._pinchD) {
+          graphState.t = zoomAt(graphState.t, (p1.x + p2.x) / 2,
+            (p1.y + p2.y) / 2, d / canvas._pinchD);
+          moved += 10; drawGraph(); maybeSemanticZoom();
+        }
+        canvas._pinchD = d;
+      }
+    });
+    const endPointer = (e) => {
+      const wasPinch = pointers.size > 1;
+      pointers.delete(e.pointerId); canvas._pinchD = null;
+      if (wasPinch || moved > 6 || !graphState) return;
+      const n = hitTest(graphState.data.nodes, graphState.t, e.offsetX, e.offsetY);
+      const now = Date.now();
+      if (n && lastNode === n.id && now - lastTap < 400) { // double-tap drill in
+        if (n.kind === "category")
+          openGraph(graphState.level === "categories" ? "hierarchy" : "words", n.catId);
+        else graphDetail(n);
+        lastNode = null; return;
+      }
+      lastTap = now; lastNode = n?.id || null;
+      if (n) graphDetail(n);
+    };
+    canvas.addEventListener("pointerup", endPointer);
+    canvas.addEventListener("pointercancel", endPointer);
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault(); if (!graphState) return;
+      graphState.t = zoomAt(graphState.t, e.offsetX, e.offsetY,
+        e.deltaY < 0 ? 1.12 : 1 / 1.12);
+      drawGraph(); maybeSemanticZoom();
+    }, { passive: false });
+    function maybeSemanticZoom() {
+      // Crossing a scale band switches level around the focus category.
+      const lvl = zoomLevelForScale(graphState.t.scale);
+      if (lvl !== graphState.level) {
+        const keep = graphState.t;
+        openGraph(lvl, graphState.focusCat, false);
+        graphState.t = { ...keep, scale: Math.max(keep.scale, 0.3) };
+        drawGraph();
+      }
+    }
+  }
+}
 $("#catmesh-search")?.addEventListener("input", (e) => {
   const hits = searchCategories(e.target.value);
   $("#catmesh-results").innerHTML = hits.map((x) => catChip(x)).join("");
