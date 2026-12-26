@@ -49,5 +49,5 @@ test("UI wiring v72",()=>{
   const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   for(const id of ["category-graph","due-retests"]) assert.match(html,new RegExp(`id="${id}"`));
-  assert.match(html,/v85</); assert.match(app,/planForGoal/); assert.match(app,/recordRetest/);
-  assert.match(sw,/spanish-app-v85/); assert.match(sw,/"graph\.js"/); });
+  assert.match(html,/v86</); assert.match(app,/planForGoal/); assert.match(app,/recordRetest/);
+  assert.match(sw,/spanish-app-v86/); assert.match(sw,/"graph\.js"/); });

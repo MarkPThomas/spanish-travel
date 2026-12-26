@@ -74,6 +74,7 @@ import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
   submitVerbTense, verbTenseProgress, TENSE_FOCUS, tensesForFocus } from "./verb-activity.js";
 
+import { weeklyQuest, knownWords, difficultWords, explainAnswer } from "./competitive.js";
 import { PACKS_KEY, PACK_KIND_LABELS, RUNTIME_CACHE, buildCatalog,
   normalizePackState, recordInstalled, recordRemoved, installedBytes,
   installPack, removePack, verifyInstalled, cacheUsage, formatBytes,
@@ -2896,6 +2897,14 @@ function renderHome(){
       <span>${pl.done}/${pl.total} units · ${pl.complete?"🎓 complete":`unit ${pl.unlocked+1} unlocked`}</span></div>`).join("");
   $("#personal-bests").innerHTML=personalBests(game).map(r=>
     `<div class="row"><span>${esc(r.label)}</span><span><strong>${esc(r.value)}</strong></span></div>`).join("");
+  const wq=weeklyQuest(game);
+  $("#weekly-quest").innerHTML=wq.quests.map(q=>`<div class="row"><span>${q.complete?"✅":"▫️"} ${esc(q.label)}</span><span>${q.done}/${q.target} · ${q.pct}%</span></div>`).join("")
+    +`<p class="muted">🧊 Streak freezes banked: ${game.streak.freezes||0} (earn one every 7 streak days, auto-used on a missed day)</p>`;
+  const kw=knownWords(ALL_CARDS,progress);
+  $("#known-words").innerHTML=`<p><strong>${kw.known}</strong> known · ${kw.learning} learning · ${kw.seen} seen of ${kw.total} words</p>`;
+  const dw=difficultWords(ALL_CARDS,progress);
+  $("#difficult-words").innerHTML=dw.length?dw.map(d=>`<div class="row"><span>${esc(d.card.es)} — ${esc(d.card.en)}</span><span>${d.lapses} lapses · ease ${d.ease.toFixed(2)}</span></div>`).join("")
+    :`<p class="muted">No difficult words yet — words you lapse on will collect here.</p>`;
   const lb=(k)=>localStorage.getItem("spanish-lb-"+k)||"";
   if($("#lb-optin")){ $("#lb-optin").checked=lb("optin")==="1";
     $("#lb-name").value=lb("name"); $("#lb-url").value=lb("url"); $("#lb-token").value=lb("token"); }

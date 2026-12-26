@@ -5,6 +5,7 @@
 // Streaks rewarded; awards for streak/points/gate/daily milestones.
 // Lesson plans: common progressions per skill + custom plans; each unit
 // ends in a graded testing gate (>=80% to advance, repeat anytime).
+import { streakTransition } from "./competitive.js";
 export const SKILLS = ["reading", "writing", "listening", "speaking"];
 export const SKILL_LABELS = { reading: "Reading", writing: "Writing",
   listening: "Listening", speaking: "Speaking" };
@@ -27,7 +28,7 @@ export function skillsForMode(delivery = "reading", response = "choose") {
 const emptySkill = () => ({ attempts: 0, scoreSum: 0, lastAt: null });
 export function emptyGame() {
   return { version: 1, points: 0, ledger: [],
-    streak: { current: 0, longest: 0, lastDay: null, days: [] },
+    streak: { current: 0, longest: 0, lastDay: null, days: [], freezes: 0, freezesUsed: 0 },
     awards: [], awardDates: {},
     skills: Object.fromEntries(SKILLS.map((s) => [s, emptySkill()])),
     categories: {}, plans: {}, customPlans: [],
@@ -93,14 +94,8 @@ export function recordStudy(game, { points = 0, score = 0, skills = [], category
     source = "study", label = null, now = Date.now() } = {}) {
   const g = ensureGame(structuredClone(game));
   const today = dayKey(now); let streakBonus = 0;
-  if (g.streak.lastDay !== today) {
-    const yesterday = dayKey(now - 86400000);
-    g.streak.current = g.streak.lastDay === yesterday ? g.streak.current + 1 : 1;
-    g.streak.longest = Math.max(g.streak.longest, g.streak.current);
-    g.streak.lastDay = today;
-    if (!g.streak.days.includes(today)) g.streak.days.push(today);
-    streakBonus = Math.min(25, g.streak.current * 5); // daily streak reward
-  }
+  const trans = streakTransition(g.streak, now); g.streak = trans.streak;
+  if (trans.isNewDay) streakBonus = Math.min(25, g.streak.current * 5);
   const earned = Math.round((points + streakBonus) * 10) / 10;
   g.points = Math.round((g.points + earned) * 10) / 10;
   g.ledger.push({ at: now, source, points: earned, category,
