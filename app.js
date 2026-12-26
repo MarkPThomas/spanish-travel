@@ -64,6 +64,9 @@ import { PERSONAS, PERSONALITIES, COUNTRIES, personaById, countryById,
   styledLine, scoreReply, feedbackFor, startTrack, currentNode,
   advanceTrack, personaPoints, templateTurn, validRemoteEndpoint,
   remoteRequest, parseRemoteReply } from "./personas.js";
+import { activityLog, historyByDay, historyBySource, awardsCollection,
+  wordOfDay, homeSummary, levelsUnlocked, personalBests, leaderboardEntry,
+  sortLeaderboard, sourceLabel } from "./home.js";
 import { BANDS, BAND_INFO, bandPool, levelTestItems, recordCefrResult, estimateBand, categoryBand } from "./cefr.js";
 import { crosswordPool, generateCrossword, checkCrossword, crosswordPoints, buildFillGame, fillGamePoints, answerFillBlank as answerFillGame, nextFillBlank as nextFillGame, gradeHandwriting, handwritingPoints, handwritingPrompt, inkStats } from "./games.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
@@ -139,9 +142,10 @@ function showView(view) {
   if (pendingSwReload && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "phrases", "match", "games", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"])
+  for (const v of ["home", "review", "phrases", "match", "games", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
+  if (view === "home") renderHome();
   if (view === "read") warmReadOcr();
 }
 document.querySelectorAll(".tab").forEach((tab) =>
@@ -785,7 +789,7 @@ $("#btn-reveal").addEventListener("click", async () => {
     profile.modeAnalytics, mode, result, points) };
   awardStudy({ points: earned, score: result.score,
     skills: skillsForMode(mode.delivery, mode.response),
-    category: card.category, source: "study" });
+    category: card.category, source: "review", label: `📚 ${card.es} — ${card.en}` });
   await Promise.all([saveProgress(progress), saveProfile(profile)]);
   syncNextDifficultyControls();
   if (result.outcome === "correct" && mode.response === "choose")
@@ -2432,7 +2436,7 @@ function submitPhrase(){
   phraseScore=applyScore(phraseScore,r.score,phraseCurrent.difficulty+(recall==="generation"?1:0)+(response==="write"?1:0));
   progress[phraseCurrent.id]=review(progress[phraseCurrent.id],r.grade,Date.now(),1,{format:`phrase-${recall}-${response}`});
   awardStudy({points:Math.round(r.score*(phraseCurrent.difficulty+1)*10)/10,score:r.score,
-    skills:skillsForMode("reading",response),category:phraseCurrent.category,source:"study"});
+    skills:skillsForMode("reading",response),category:phraseCurrent.category,source:"phrases",label:`💬 ${phraseCurrent.es}`});
   saveProgress(progress); renderClosedSets();
   setText("#phrase-score",scoreText(phraseScore));
   setText("#phrase-result",r.outcome==="correct"?"✓ Correct":r.outcome==="partial"?"◐ Close":"✗ Not quite");
@@ -2472,7 +2476,7 @@ $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPh
       renderReadOutput();
     }
     const view = sessionStorage.getItem("spanish-active-view");
-    if (["review", "phrases", "match", "games", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"]
+    if (["home", "review", "phrases", "match", "games", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"]
       .includes(view)) showView(view);
   });
   recoverPendingOcr().catch(() => {});
@@ -2533,7 +2537,7 @@ function toast(msg){ const t=$("#toast"); if(!t) return; t.textContent=msg; t.hi
 function awardStudy(opts){ const r=recordStudy(game,opts); game=r.game; saveGame();
   if(r.streakBonus) toast(`🔥 ${game.streak.current}-day streak +${r.streakBonus} pts`);
   for(const a of r.newAwards) toast(`Award: ${a.label}`);
-  if(!$("#view-stats")?.hidden) renderGame(); }
+  if(!$("#view-stats")?.hidden) renderGame(); if(!$("#view-home")?.hidden) renderHome(); }
 function renderGame(){
   const el=$("#game-summary"); if(!el) return;
   el.innerHTML=[["Points",game.points],["Day streak",game.streak.current],
@@ -2595,6 +2599,101 @@ function renderGame(){
   if($("#notify-enabled")){ $("#notify-enabled").checked=!!n.enabled;
     $("#notify-time").value=n.time||"08:00"; $("#notify-interval").value=String(n.intervalHours||24); }
 }
+
+// ---- Home / history / awards / levels / leaderboard (home.js, v81) ----
+function renderHome(){
+  const el=$("#home-summary"); if(!el) return;
+  const sum=homeSummary(game);
+  el.innerHTML=[["Points",sum.points],["Day streak",`🔥 ${sum.streak}`],
+    ["Longest streak",sum.longestStreak],["Awards",`${sum.awards}/${awardsCollection(game).total}`],
+    ["Today",`${sum.todayCount} activities · ${sum.todayPoints} pts`]]
+    .map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join("");
+  setText("#home-daily-status", sum.dailyDone?`Done today: ${sum.dailyScore}%`:"Not done today.");
+  const w=wordOfDay(ALL_CARDS);
+  $("#word-of-day").innerHTML=w?`<p class="es">${esc(w.es)} <button id="btn-wotd-listen" type="button">🔊</button></p>
+    <p>${esc(w.en)} <span class="badge">${esc(w.category)}</span></p>
+    ${w.example?`<p class="muted">${esc(w.example)}</p>`:""}`:"";
+  $("#btn-wotd-listen")?.addEventListener("click",()=>w&&speak(w.es,"es-ES",currentRate()));
+  const cont=sum.continuePlan;
+  $("#home-continue").innerHTML=cont?`<div class="row"><span>▶️ <strong>${esc(cont.plan.title)}</strong>
+    unit ${cont.unitIndex+1}/${cont.total}: ${esc(cont.unit.title)} · ${cont.unit.skill}</span>
+    <button id="btn-home-continue" class="primary">Continue plan</button></div>`
+    :`<p class="muted">🎓 All lesson plans complete — build a custom plan in Profile.</p>`;
+  $("#btn-home-continue")?.addEventListener("click",()=>{ if(!cont) return;
+    showView("stats"); startQuiz({kind:"gate",plan:cont.plan,unitIndex:cont.unitIndex}); });
+  $("#home-due").innerHTML=sum.dueRetests.length?
+    `<p><strong>⏰ Re-tests due:</strong> ${sum.dueRetests.map(esc).join(", ")}
+     <button id="btn-home-due">Review in Profile</button></p>`:"";
+  $("#btn-home-due")?.addEventListener("click",()=>showView("stats"));
+  $("#history-days").innerHTML=historyByDay(game,7).map(d=>
+    `<div><b>${d.count}</b>${d.date.slice(5)} · ${d.points} pts${d.accuracy!=null?` · ${d.accuracy}%`:""}</div>`).join("");
+  const bySrc=historyBySource(game);
+  $("#history-sources").innerHTML=bySrc.length?bySrc.map(r=>
+    `<div class="domain"><span>${esc(r.label)}</span><span>${r.count}× · ${r.points} pts${r.accuracy!=null?` · ${r.accuracy}% acc`:""}</span></div>`).join("")
+    :`<p class="muted">No activity yet — your drills, gates, games, songs and conversations will log here.</p>`;
+  const filter=$("#history-filter");
+  if(filter?.options&&filter.options.length<=1&&filter.append) for(const r of bySrc){
+    const o=document.createElement("option"); o.value=r.source; o.textContent=r.label; filter.append(o); }
+  const log=activityLog(game,{limit:100,source:filter?.value||null});
+  $("#history-log").innerHTML=log.length?log.map(l=>
+    `<div class="row"><span>${new Date(l.at).toLocaleString()} · ${esc(l.label)}${l.category?` <span class="badge">${esc(l.category)}</span>`:""}</span>
+     <span>${l.scorePct!=null?l.scorePct+"% · ":""}+${l.points} pts</span></div>`).join("")
+    :`<p class="muted">Nothing logged${filter?.value?" for that filter":" yet"}.</p>`;
+  const coll=awardsCollection(game);
+  setText("#awards-progress",`${coll.earned}/${coll.total} awards filled in.`);
+  $("#awards-collection").innerHTML=coll.items.map(a=>
+    `<div class="row"><span>${a.earned?"":"▫️ "}${esc(a.label)}${a.hint?` <span class="muted">— ${esc(a.hint)}</span>`:""}</span>
+     <span>${a.earned?(a.earnedAt?new Date(a.earnedAt).toLocaleDateString():"earned"):"to fill in"}</span></div>`).join("");
+  const lv=levelsUnlocked(game);
+  $("#levels-unlocked").innerHTML=
+    lv.graph.map(g=>`<div class="row"><span>Category level ${g.level}</span>
+      <span>${g.unlocked}/${g.total} unlocked · ${g.complete} complete · ${g.locked} 🔒</span></div>
+      <p class="muted">${g.nodes.map(n=>`${n.state==="complete"?"✅":n.state==="locked"?"🔒":n.state==="suggested"?"💡":"▶️"} ${esc(n.label)}${n.completedAt?` (${new Date(n.completedAt).toLocaleDateString()})`:""}`).join(" · ")}</p>`).join("")
+    +`<div class="row"><span>CEFR bands</span><span>${lv.cefr.map(c=>`${c.badge?"🏅":"▫️"} ${c.band}${c.best?` best ${c.best.pct}%`:""}`).join(" · ")}</span></div>`
+    +lv.plans.map(pl=>`<div class="row"><span>${esc(pl.title)}</span>
+      <span>${pl.done}/${pl.total} units · ${pl.complete?"🎓 complete":`unit ${pl.unlocked+1} unlocked`}</span></div>`).join("");
+  $("#personal-bests").innerHTML=personalBests(game).map(r=>
+    `<div class="row"><span>${esc(r.label)}</span><span><strong>${esc(r.value)}</strong></span></div>`).join("");
+  const lb=(k)=>localStorage.getItem("spanish-lb-"+k)||"";
+  if($("#lb-optin")){ $("#lb-optin").checked=lb("optin")==="1";
+    $("#lb-name").value=lb("name"); $("#lb-url").value=lb("url"); $("#lb-token").value=lb("token"); }
+}
+try{ renderHome(); }catch{}
+$("#btn-home-daily")?.addEventListener("click",()=>{ showView("stats"); startQuiz({kind:"daily"}); });
+$("#history-filter")?.addEventListener("change",renderHome);
+for(const [id,key] of [["#lb-optin","optin"],["#lb-name","name"],["#lb-url","url"],["#lb-token","token"]])
+  $(id)?.addEventListener("change",()=>{ try{ localStorage.setItem("spanish-lb-"+key,
+    key==="optin"?($(id).checked?"1":"0"):$(id).value.trim()); }catch{} });
+async function leaderboardFetch(method,body){
+  const url=$("#lb-url").value.trim();
+  if(!/^https:\/\//.test(url)) throw new Error("Set an https backend URL first (see BACKEND.md).");
+  const res=await fetch(url,{method,headers:{"Content-Type":"application/json",
+    Authorization:`Bearer ${$("#lb-token").value.trim()}`},
+    body:body?JSON.stringify(body):undefined});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error||`backend ${res.status}`);
+  return data;
+}
+function renderLeaderboardRows(rows){
+  const sorted=sortLeaderboard(rows);
+  $("#leaderboard-rows").innerHTML=sorted.length?sorted.map((r,i)=>
+    `<div class="row"><span>${i+1}. ${esc(r.name)}</span>
+     <span>${r.points} pts · 🔥 ${r.streak||0} · 🏆 ${r.awards||0}</span></div>`).join("")
+    :`<p class="muted">Board is empty — no submissions yet.</p>`;
+}
+$("#btn-lb-refresh")?.addEventListener("click",async()=>{
+  try{ const d=await leaderboardFetch("GET"); renderLeaderboardRows(d.rows);
+    setText("#lb-status","Board refreshed."); }
+  catch(e){ setText("#lb-status",`Leaderboard unavailable: ${e.message}`); } });
+$("#btn-lb-submit")?.addEventListener("click",async()=>{
+  if(!$("#lb-optin").checked){ setText("#lb-status","Opt in first — nothing is sent otherwise."); return; }
+  const entry=leaderboardEntry(game,$("#lb-name").value);
+  if(entry.error){ setText("#lb-status",entry.error); return; }
+  try{ await leaderboardFetch("POST",entry);
+    setText("#lb-status","Submitted. Refreshing board…");
+    renderLeaderboardRows((await leaderboardFetch("GET")).rows); }
+  catch(e){ setText("#lb-status",`Submit failed: ${e.message}`); } });
+
 // Quiz runner: daily challenge + lesson gates, skill-shaped items.
 let quiz=null;
 function quizPool(categories){

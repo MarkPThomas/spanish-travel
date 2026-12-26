@@ -568,3 +568,28 @@ Grading accent-tolerant similarity (Ñ distinct), best token window so
 page OCR works, partial credit 5/10/15 pts, writing proficiency.
 Honest limit: OCR engines are trained on print, so handwriting needs
 big clear letters; reveal-and-copy is the repair path.
+
+## Home, history, awards, levels, leaderboard (Mark, Dec 26 — built v81, `home.js`)
+
+**Home tab first**: points/streak/awards/today summary, daily challenge
+(status + start), deterministic word of the day (same all day, 🔊,
+example/category), continue-plan (first incomplete unit → its gate),
+due re-tests. **History/activity log**: the gamify ledger is now the
+full activity record — every `awardStudy` source (review, phrases,
+gates, daily, CEFR, category re-tests, karaoke, Talk personas, games,
+handwriting, mesh drills) logs date/time, label, category, score %,
+skills and points (cap raised 500→2,000; pre-v81 entries lack scores
+and show "—"). Last-7-days strip + per-source totals/accuracy +
+source filter, newest first. **Awards collection**: all awards shown
+as a fill-in grid (earned + date earned, or hint for what's left);
+award set expanded (streak 60/100, points 2,500/5,000, gates 5/10,
+daily 7/30, categories-10, four-skills, first karaoke/Talk/game) with
+`awardDates` stamped at grant. **Levels unlocked**: category-graph
+levels 0–3 (unlocked/complete/locked counts + node states/dates),
+CEFR badges/best tests, lesson-plan unit progress. **Leaderboard**:
+local personal bests (total points, longest streak, best day,
+best-accuracy day, dailies, gates, badges, awards) — no invented
+users — plus opt-in remote board scaffold
+(`supabase/functions/leaderboard/`, table + secrets in `BACKEND.md`):
+off by default, nothing sent until opt-in + submit, token-gated
+writes, empty board until real submissions.

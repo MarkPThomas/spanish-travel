@@ -12,9 +12,10 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v80</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v81</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
-    <button data-view="review" class="tab active">Review</button>
+    <button data-view="home" class="tab active">Home</button>
+    <button data-view="review" class="tab">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
     <button data-view="match" class="tab">Match</button>
     <button data-view="games" class="tab">Games</button>
@@ -29,7 +30,43 @@
 </header>
 
 <main>
-  <section id="view-review">
+  <section id="view-home">
+    <h2>🏠 Home</h2>
+    <div id="home-summary" class="stats"></div>
+    <div class="row"><button id="btn-home-daily" class="primary">📅 Daily challenge</button>
+    <span id="home-daily-status" class="muted" role="status"></span></div>
+    <h3>Word of the day</h3>
+    <div id="word-of-day" class="card"></div>
+    <h3>Continue</h3>
+    <div id="home-continue"></div>
+    <div id="home-due"></div>
+    <h2>🕘 History / activity log</h2>
+    <p class="muted">Every drill, gate, game, song and conversation, newest first.</p>
+    <div id="history-days" class="stats"></div>
+    <div id="history-sources"></div>
+    <div class="row"><label>Show <select id="history-filter"><option value="">All activity</option></select></label></div>
+    <div id="history-log"></div>
+    <h2>🏆 Awards</h2>
+    <p id="awards-progress" class="muted" role="status"></p>
+    <div id="awards-collection"></div>
+    <h2>🔓 Levels unlocked</h2>
+    <div id="levels-unlocked"></div>
+    <h2>🥇 Leaderboard</h2>
+    <h3>Personal bests</h3>
+    <div id="personal-bests"></div>
+    <h3>Remote leaderboard (opt-in)</h3>
+    <p class="muted">Off by default. Nothing is sent unless you opt in and submit; the board only ever shows real submissions.</p>
+    <div class="row"><label><input type="checkbox" id="lb-optin"> Opt in</label>
+    <label>Display name <input id="lb-name" type="text" maxlength="40" placeholder="Your name"></label></div>
+    <div class="row"><label>Backend URL <input id="lb-url" type="url" placeholder="https://…supabase.co/functions/v1/leaderboard"></label>
+    <label>App token <input id="lb-token" type="password" autocomplete="off"></label></div>
+    <div class="row"><button id="btn-lb-submit">Submit my score</button>
+    <button id="btn-lb-refresh">Refresh board</button></div>
+    <p id="lb-status" class="muted" role="status"></p>
+    <div id="leaderboard-rows"></div>
+  </section>
+
+  <section id="view-review" hidden>
     <details class="session-settings">
       <summary>Session settings</summary>
     <div class="row">

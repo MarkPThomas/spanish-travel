@@ -28,7 +28,7 @@ const emptySkill = () => ({ attempts: 0, scoreSum: 0, lastAt: null });
 export function emptyGame() {
   return { version: 1, points: 0, ledger: [],
     streak: { current: 0, longest: 0, lastDay: null, days: [] },
-    awards: [],
+    awards: [], awardDates: {},
     skills: Object.fromEntries(SKILLS.map((s) => [s, emptySkill()])),
     categories: {}, plans: {}, customPlans: [],
     daily: { date: null, done: false, score: null },
@@ -40,34 +40,57 @@ export function ensureGame(g) {
     streak: { ...base.streak, ...(g.streak || {}) },
     skills: { ...base.skills, ...(g.skills || {}) },
     notify: { ...base.notify, ...(g.notify || {}) },
-    daily: { ...base.daily, ...(g.daily || {}) } };
+    daily: { ...base.daily, ...(g.daily || {}) },
+    awardDates: { ...(g.awardDates || {}) } };
   for (const s of SKILLS) out.skills[s] = { ...emptySkill(), ...(out.skills[s] || {}) };
   return out;
 }
 export const AWARDS = [
-  { id: "streak-3", label: "🔥 3-day streak", test: (g) => g.streak.longest >= 3 },
+  { id: "streak-3", hint: "Study 3 days in a row", label: "🔥 3-day streak", test: (g) => g.streak.longest >= 3 },
   { id: "streak-7", label: "🔥 7-day streak", test: (g) => g.streak.longest >= 7 },
   { id: "streak-14", label: "🔥 14-day streak", test: (g) => g.streak.longest >= 14 },
   { id: "streak-30", label: "🏆 30-day streak", test: (g) => g.streak.longest >= 30 },
-  { id: "points-100", label: "⭐ 100 points", test: (g) => g.points >= 100 },
+  { id: "points-100", hint: "Amass 100 points", label: "⭐ 100 points", test: (g) => g.points >= 100 },
   { id: "points-500", label: "⭐ 500 points", test: (g) => g.points >= 500 },
   { id: "points-1000", label: "🌟 1,000 points", test: (g) => g.points >= 1000 },
-  { id: "first-gate", label: "🚪 First gate passed", test: (g) =>
+  { id: "first-gate", hint: "Pass a lesson-plan gate", label: "🚪 First gate passed", test: (g) =>
       Object.values(g.plans).some((p) => (p.completed || []).length > 0) },
-  { id: "first-daily", label: "📅 First daily challenge", test: (g) =>
+  { id: "first-daily", hint: "Finish a daily challenge", label: "📅 First daily challenge", test: (g) =>
       g.ledger.some((l) => l.source === "daily") },
-  { id: "plan-done", label: "🎓 Lesson plan completed", test: (g) =>
+  { id: "plan-done", label: "🎓 Lesson plan completed", hint: "Finish every unit gate in a plan", test: (g) =>
       allPlans(g).some((p) => planProgress(g, p).complete) },
+  { id: "streak-60", label: "🔥 60-day streak", hint: "Study 60 days in a row", test: (g) => g.streak.longest >= 60 },
+  { id: "streak-100", label: "🏆 100-day streak", hint: "Study 100 days in a row", test: (g) => g.streak.longest >= 100 },
+  { id: "points-2500", label: "🌟 2,500 points", hint: "Amass 2,500 points", test: (g) => g.points >= 2500 },
+  { id: "points-5000", label: "💎 5,000 points", hint: "Amass 5,000 points", test: (g) => g.points >= 5000 },
+  { id: "gates-5", label: "🚪 5 gates passed", hint: "Pass 5 lesson-plan gates", test: (g) =>
+      Object.values(g.plans).reduce((s2, p) => s2 + (p.completed || []).length, 0) >= 5 },
+  { id: "gates-10", label: "🚪 10 gates passed", hint: "Pass 10 lesson-plan gates", test: (g) =>
+      Object.values(g.plans).reduce((s2, p) => s2 + (p.completed || []).length, 0) >= 10 },
+  { id: "daily-7", label: "📅 7 daily challenges", hint: "Log 7 daily challenges", test: (g) =>
+      g.ledger.filter((l) => l.source === "daily").length >= 7 },
+  { id: "daily-30", label: "📅 30 daily challenges", hint: "Log 30 daily challenges", test: (g) =>
+      g.ledger.filter((l) => l.source === "daily").length >= 30 },
+  { id: "categories-10", label: "🗂️ 10 categories practiced", hint: "Drill in 10 categories", test: (g) =>
+      Object.keys(g.categories).length >= 10 },
+  { id: "four-skills", label: "🎧 Four skills practiced", hint: "Reading, writing, listening and speaking", test: (g) =>
+      SKILLS.every((sk) => g.skills[sk].attempts > 0) },
+  { id: "karaoke-first", label: "🎤 First karaoke", hint: "Sing a song in Songs", test: (g) =>
+      g.ledger.some((l) => l.source === "karaoke") },
+  { id: "talk-first", label: "🗣️ First conversation", hint: "Talk with a persona", test: (g) =>
+      g.ledger.some((l) => String(l.source).startsWith("persona")) },
+  { id: "games-first", label: "🧩 First game", hint: "Crossword, fill-blanks or handwriting", test: (g) =>
+      g.ledger.some((l) => ["crossword", "fill-game", "handwriting", "handwriting-photo"].includes(l.source)) },
 ];
-function grantAwards(g) {
-  const fresh = [];
+function grantAwards(g, now = Date.now()) {
+  const fresh = []; g.awardDates = g.awardDates || {};
   for (const a of AWARDS) if (!g.awards.includes(a.id) && a.test(g)) {
-    g.awards.push(a.id); fresh.push(a); }
+    g.awards.push(a.id); g.awardDates[a.id] = now; fresh.push(a); }
   return fresh;
 }
 /** Record study: points, skills, category, streak. Returns {game, newAwards, streakBonus}. */
 export function recordStudy(game, { points = 0, score = 0, skills = [], category = null,
-    source = "study", now = Date.now() } = {}) {
+    source = "study", label = null, now = Date.now() } = {}) {
   const g = ensureGame(structuredClone(game));
   const today = dayKey(now); let streakBonus = 0;
   if (g.streak.lastDay !== today) {
@@ -80,14 +103,15 @@ export function recordStudy(game, { points = 0, score = 0, skills = [], category
   }
   const earned = Math.round((points + streakBonus) * 10) / 10;
   g.points = Math.round((g.points + earned) * 10) / 10;
-  g.ledger.push({ at: now, source, points: earned, category });
-  if (g.ledger.length > 500) g.ledger = g.ledger.slice(-500);
+  g.ledger.push({ at: now, source, points: earned, category,
+    score: typeof score === "number" ? score : null, label, skills: [...skills] });
+  if (g.ledger.length > 2000) g.ledger = g.ledger.slice(-2000);
   for (const s of skills) if (g.skills[s]) {
     g.skills[s].attempts += 1; g.skills[s].scoreSum += score; g.skills[s].lastAt = now; }
   if (category) { const c = g.categories[category] ||
     (g.categories[category] = { attempts: 0, scoreSum: 0, lastAt: null });
     c.attempts += 1; c.scoreSum += score; c.lastAt = now; }
-  return { game: g, newAwards: grantAwards(g), streakBonus, earned };
+  return { game: g, newAwards: grantAwards(g, now), streakBonus, earned };
 }
 /** 0-100 proficiency per skill: accuracy shrunk by evidence (few attempts = low confidence). */
 export function skillProficiency(game) {

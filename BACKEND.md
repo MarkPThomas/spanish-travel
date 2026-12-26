@@ -57,3 +57,27 @@ curl -X POST https://<project-ref>.supabase.co/functions/v1/persona-chat \
 
 Rotate `APP_TOKEN` (and update the app) if it leaks; it only gates this
 proxy. Model keys never leave Supabase.
+
+## Leaderboard (opt-in, v81)
+
+`supabase/functions/leaderboard/` — empty until real users opt in and
+submit; no seeded/fake rows. Create the table, set secrets, deploy:
+
+```sql
+create table leaderboard_entries (
+  id bigint generated always as identity primary key,
+  name text not null, points numeric not null,
+  streak int not null default 0, awards int not null default 0,
+  at bigint not null);
+```
+
+```sh
+supabase secrets set SUPABASE_URL=https://<ref>.supabase.co \
+  SUPABASE_SERVICE_ROLE_KEY=<service-role-key> APP_TOKEN=<same as persona-chat>
+supabase functions deploy leaderboard --no-verify-jwt
+```
+
+App: Home → Remote leaderboard (opt-in) → display name + endpoint
+`https://<ref>.supabase.co/functions/v1/leaderboard` + app token.
+GET lists top 50; POST (token-gated, rate-limited) submits
+`{name, points, streak, awards}`.

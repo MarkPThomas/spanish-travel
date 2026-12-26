@@ -4,3 +4,6 @@ project_id = "spanish-travel"
 # Own APP_TOKEN check in-function; Supabase JWT verification off so the
 # static PWA (no Supabase auth session) can call it. See BACKEND.md.
 verify_jwt = false
+
+[functions.leaderboard]
+verify_jwt = false
