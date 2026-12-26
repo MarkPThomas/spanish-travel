@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v81</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v82</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="home" class="tab active">Home</button>
     <button data-view="review" class="tab">Review</button>
@@ -725,6 +725,29 @@
         <button id="btn-read-close">Close</button>
       </div>
     </article>
+
+    <h2>📥 Ingested words</h2>
+    <p class="muted">New words from OCR passages and song lyrics are
+    captured automatically: definition from the lexicon, guessed
+    category, source noted, and defined words join Review as SRS cards.
+    Words without a known definition wait here instead of being drilled
+    with a guessed meaning.</p>
+    <p id="ingested-summary" class="muted" role="status"></p>
+    <div id="ingested-list"></div>
+    <details class="session-settings"><summary>Sync ingested words to online DB (opt-in)</summary>
+      <div class="row"><label><input id="ingest-optin" type="checkbox">
+        Sync my ingested words</label></div>
+      <div class="row"><label>Backend URL
+        <input id="ingest-url" type="url" size="36"
+          placeholder="https://&lt;project&gt;.supabase.co/functions/v1/ingested-words"></label>
+      <label>App token <input id="ingest-token" type="password"
+        autocomplete="off" size="20" placeholder="APP_TOKEN"></label>
+      <button id="btn-ingest-sync" type="button">Sync now</button></div>
+      <p class="muted">Off by default; nothing is sent until you opt in.
+      Words queue offline and sync when the backend is reachable
+      (see BACKEND.md).</p>
+      <p id="ingest-status" class="muted" role="status"></p>
+    </details>
 
     <h2>Instagram alpine samples</h2>
     <p class="muted">A dozen posts each from Octavio, Estalin, and Agus —

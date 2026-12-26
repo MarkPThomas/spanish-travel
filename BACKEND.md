@@ -81,3 +81,29 @@ App: Home → Remote leaderboard (opt-in) → display name + endpoint
 `https://<ref>.supabase.co/functions/v1/leaderboard` + app token.
 GET lists top 50; POST (token-gated, rate-limited) submits
 `{name, points, streak, awards}`.
+
+## Ingested words sync (opt-in, v82)
+
+`supabase/functions/ingested-words/` — the user's lazily-ingested
+vocabulary (photo OCR / song lyrics) synced to an online DB. Off by
+default in the app; words queue offline and POST `{words:[...]}` when
+opted in + reachable; response `{acked:[ids]}` clears the queue. GET
+(token-gated) returns stored words for restore. Create the table:
+
+```sql
+create table ingested_words (
+  id text primary key, es text not null, en text not null default '',
+  kind text not null default '', category text not null default 'ingested',
+  pending boolean not null default false, seen int not null default 1,
+  first_seen_at bigint, last_seen_at bigint,
+  provenance jsonb not null default '[]', updated_at bigint);
+```
+
+```sh
+supabase secrets set SUPABASE_URL=https://<ref>.supabase.co \
+  SUPABASE_SERVICE_ROLE_KEY=<service-role-key> APP_TOKEN=<same as persona-chat>
+supabase functions deploy ingested-words --no-verify-jwt
+```
+
+App: Read → Ingested words → Sync (opt-in) → endpoint
+`https://<ref>.supabase.co/functions/v1/ingested-words` + app token.

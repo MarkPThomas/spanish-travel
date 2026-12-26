@@ -74,8 +74,77 @@ import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
   submitVerbTense, verbTenseProgress, TENSE_FOCUS, tensesForFocus } from "./verb-activity.js";
 
-const ALL_CARDS = [...DECK, ...GRAMMAR_CARDS];
-const byId = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
+import { INGEST_KEY, emptyLibrary, normalizeLibrary, candidatesFromText,
+  ingestInto, drillableCards, pendingCards, applySyncAck, validSyncUrl }
+  from "./ingest.js";
+
+// Lazy ingestion (ingest.js): new words from OCR/passages/lyrics join
+// the library as SRS cards; sync to online DB is opt-in + queued.
+let ingestLib = (() => { try {
+  return normalizeLibrary(JSON.parse(localStorage.getItem(INGEST_KEY) || "null"));
+} catch { return emptyLibrary(); } })();
+let ALL_CARDS = [...DECK, ...GRAMMAR_CARDS, ...drillableCards(ingestLib)];
+let byId = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
+function saveIngestLib() {
+  try { localStorage.setItem(INGEST_KEY, JSON.stringify(ingestLib)); } catch {}
+  ALL_CARDS = [...DECK, ...GRAMMAR_CARDS, ...drillableCards(ingestLib)];
+  byId = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
+}
+function ingestText(text, source) {
+  if (!text?.trim()) return { added: [], updated: [] };
+  const r = ingestInto(ingestLib, candidatesFromText(text, source));
+  ingestLib = r.library; saveIngestLib(); renderIngested();
+  if (r.added.length) {
+    const ready = r.added.filter((c) => !c.pending).length;
+    const pend = r.added.length - ready;
+    toast(`📥 ${r.added.length} new word${r.added.length === 1 ? "" : "s"} ingested` +
+      `${ready ? ` (${ready} into Review)` : ""}${pend ? `, ${pend} awaiting definition` : ""}` +
+      `${ingestLib.sync.enabled ? ` · ${ingestLib.queue.length} queued to sync` : ""}`);
+    if (ingestLib.sync.enabled) syncIngested().catch(() => {});
+  }
+  return r;
+}
+async function syncIngested() {
+  const { enabled, url, token } = ingestLib.sync;
+  if (!enabled) { setText("#ingest-status", "Sync is off — opt in first, nothing is sent otherwise."); return; }
+  if (!validSyncUrl(url)) { setText("#ingest-status", "Set an https backend URL first (see BACKEND.md)."); return; }
+  if (!ingestLib.queue.length) { setText("#ingest-status", "Nothing queued — all ingested words synced."); return; }
+  try {
+    const res = await fetch(url, { method: "POST",
+      headers: { "Content-Type": "application/json",
+        Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ words: ingestLib.queue.map((op) => op.card) }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `backend ${res.status}`);
+    ingestLib = applySyncAck(ingestLib, data.acked || []);
+    saveIngestLib(); renderIngested();
+    setText("#ingest-status", `Synced ${(data.acked || []).length} word(s); ${ingestLib.queue.length} still queued.`);
+  } catch (e) {
+    setText("#ingest-status", `Sync failed (${e.message}) — ${ingestLib.queue.length} word(s) stay queued offline.`);
+  }
+}
+function renderIngested() {
+  const box = $("#ingested-list"); if (!box) return;
+  const ready = drillableCards(ingestLib), pend = pendingCards(ingestLib);
+  setText("#ingested-summary",
+    `${ingestLib.cards.length} ingested word(s): ${ready.length} in Review, ` +
+    `${pend.length} awaiting definition, ${ingestLib.queue.length} queued to sync.`);
+  const row = (c) => `<div class="row"><span><strong lang="es">${esc(c.es)}</strong>` +
+    `${c.en ? ` — ${esc(c.en)}` : " — <em>definition pending</em>"}` +
+    ` <span class="badge">${esc(c.category)}</span></span>` +
+    `<span class="muted">${esc((c.provenance || []).map((p) =>
+      `${p.type}${p.label ? `: ${p.label}` : ""}`).join(" · "))}` +
+    `${c.syncedAt ? " · ☁️ synced" : ""}</span></div>`;
+  box.innerHTML = ingestLib.cards.length
+    ? [...ingestLib.cards].sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+        .slice(0, 50).map(row).join("")
+    : `<p class="muted">No ingested words yet — OCR a screenshot or save song lyrics and new words land here automatically.</p>`;
+  if ($("#ingest-optin")) {
+    $("#ingest-optin").checked = !!ingestLib.sync.enabled;
+    $("#ingest-url").value = ingestLib.sync.url || "";
+    $("#ingest-token").value = ingestLib.sync.token || "";
+  }
+}
 const $ = (s) => document.querySelector(s);
 const setText = (s, v) => { const el = $(s); if (el) el.textContent = v; };
 let progress = {};
@@ -1945,6 +2014,7 @@ function analyzeReadText() {
   const text = $("#read-text").value.trim();
   try { sessionStorage.setItem("spanish-read-text", text); } catch {}
   readSegments = text ? analyzePassage(text) : [];
+  if (text) ingestText(text, { type: "ocr", label: "Read passage" });
   readSelected = null;
   $("#read-detail").hidden = true;
   renderReadOutput();
@@ -2046,6 +2116,18 @@ $("#btn-read-clear").addEventListener("click", () => {
   $("#read-detail").hidden = true; renderReadOutput();
   $("#ocr-status").textContent = "";
 });
+for (const [id, key] of [["#ingest-optin", "enabled"], ["#ingest-url", "url"],
+    ["#ingest-token", "token"]])
+  $(id)?.addEventListener("change", () => {
+    ingestLib.sync[key] = key === "enabled" ? $(id).checked : $(id).value.trim();
+    saveIngestLib();
+    if (key === "enabled" && ingestLib.sync.enabled) syncIngested();
+  });
+$("#btn-ingest-sync")?.addEventListener("click", () => syncIngested());
+addEventListener("online", () => {
+  if (ingestLib.sync.enabled && ingestLib.queue.length) syncIngested();
+});
+try { renderIngested(); } catch {}
 $("#btn-read-listen").addEventListener("click", () => {
   const text = $("#read-text").value.trim();
   if (text) speak(text, ttsLocale(settings.dialect), settings.ttsRate);
@@ -2600,7 +2682,7 @@ function renderGame(){
     $("#notify-time").value=n.time||"08:00"; $("#notify-interval").value=String(n.intervalHours||24); }
 }
 
-// ---- Home / history / awards / levels / leaderboard (home.js, v81) ----
+// ---- Home / history / awards / levels / leaderboard (home.js, v82) ----
 function renderHome(){
   const el=$("#home-summary"); if(!el) return;
   const sum=homeSummary(game);
@@ -2912,6 +2994,9 @@ function stopMicAndScore(){
 }
 $("#song-select")?.addEventListener("change",e=>{
   stopSong(); songState.song=allSongs().find(s=>s.id===e.target.value)||SONGS[0];
+  ingestText(songState.song.lines.map((l)=>l.es).join("\n"),
+    { type: "lyrics", label: songState.song.title,
+      category: songState.song.category || "entertainment" });
   songState.t=0; songState.lastLine=-1; songState.heard=""; setText("#song-score",""); renderLyrics(); });
 for(const [id,fn] of [["#song-vocals",()=>songState.vocals=true],
     ["#song-novocals",()=>songState.vocals=false]]){
@@ -2966,6 +3051,8 @@ $("#btn-song-save-custom")?.addEventListener("click",()=>{
   const saved=[...customSongs().filter(s=>s.title!==song.title),song];
   try{ localStorage.setItem("spanish-custom-songs",JSON.stringify(saved)); }catch{}
   songState.song=song; songState.t=0; songState.lastLine=-1; songState.taps=[];
+  ingestText(song.lines.map((l)=>l.es).join("\n"),
+    { type: "lyrics", label: song.title, category: song.category || "entertainment" });
   renderSongOptions(); renderLyrics();
   toast(`Saved “${song.title}” — press Play for the bouncing ball. Look lyrics up via Genius/Musixmatch/Letras links above.`); });
 renderSongOptions(); renderLyrics();

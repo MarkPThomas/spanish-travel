@@ -593,3 +593,17 @@ users — plus opt-in remote board scaffold
 (`supabase/functions/leaderboard/`, table + secrets in `BACKEND.md`):
 off by default, nothing sent until opt-in + submit, token-gated
 writes, empty board until real submissions.
+
+## Lazy ingestion (Mark, Dec 26 — built v82, `ingest.js`)
+
+Words met in photo OCR/passages (Read) or song lyrics (Songs select /
+own-song save) that are not already in the deck are captured lazily:
+lemma via Read morphology, definition from the lexicon, category
+guessed (source category → kind → suffix → `ingested`), provenance
+(type/label/surface/time) kept, deduped by folded lemma with
+seen-count/provenance merging. Defined words join Review as SRS cards
+immediately; unknown-definition words stay pending (never drilled with
+a guessed meaning) until a later sighting defines them. Local-first
+(`spanish-ingested-v1`); online DB sync is opt-in with an offline
+queue (`supabase/functions/ingested-words/`, upsert by id, ack clears
+queue — see BACKEND.md).
