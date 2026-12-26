@@ -57,6 +57,10 @@ import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
 import { SONGS, timedLines, songDuration, positionAtTime, wordsOf,
   scoreKaraoke, karaokePoints, parseLyrics, applyTapSync, validSong,
   lyricLookupLinks } from "./songs.js";
+import { PERSONAS, PERSONALITIES, COUNTRIES, personaById, countryById,
+  styledLine, scoreReply, feedbackFor, startTrack, currentNode,
+  advanceTrack, personaPoints, templateTurn, validRemoteEndpoint,
+  remoteRequest, parseRemoteReply } from "./personas.js";
 import { VERB_TENSES, VERB_TENSE_LABELS, VERB_MODES, VERB_MODE_LABELS,
   VERB_MATRIX, VERB_PERSON_LABELS, VERB_PERSON_HINTS, conjugateVerb, verbChips, verbPool,
   vocabChoices, createVerbState, answerVocab, setVerbAnswer,
@@ -130,7 +134,7 @@ function showView(view) {
   if (pendingSwReload && !ocrBusy && !ocrWarmPromise) location.reload();
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.view === view));
-  for (const v of ["review", "phrases", "match", "browse", "mesh", "songs", "grammar", "read", "stats"])
+  for (const v of ["review", "phrases", "match", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"])
     $(`#view-${v}`).hidden = v !== view;
   if (view === "stats") renderStats();
   if (view === "read") warmReadOcr();
@@ -2265,7 +2269,7 @@ $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPh
       renderReadOutput();
     }
     const view = sessionStorage.getItem("spanish-active-view");
-    if (["review", "phrases", "match", "browse", "mesh", "songs", "grammar", "read", "stats"]
+    if (["review", "phrases", "match", "browse", "mesh", "songs", "talk", "grammar", "read", "stats"]
       .includes(view)) showView(view);
   });
   recoverPendingOcr().catch(() => {});
@@ -2651,3 +2655,171 @@ $("#btn-song-save-custom")?.addEventListener("click",()=>{
   renderSongOptions(); renderLyrics();
   toast(`Saved “${song.title}” — press Play for the bouncing ball. Look lyrics up via Genius/Musixmatch/Letras links above.`); });
 renderSongOptions(); renderLyrics();
+
+
+// ---- Talk / AI personas (personas.js) ----
+// Embedded offline dialogue engine by default; remote only to a
+// user-configured HTTPS backend (key lives there, never in the PWA).
+let personaState = { track: startTrack("climber"), mode: "embedded",
+  history: [], lastSay: "", busy: false };
+const personaCfg = () => ({ personaId: $("#persona-select")?.value || "climber",
+  personality: $("#personality-select")?.value || "layperson",
+  country: $("#persona-country")?.value || "EC" });
+function personaLog(who, es, en = "") {
+  const box = $("#persona-chat"); if (!box?.appendChild) return;
+  const d = document.createElement("div");
+  d.className = `persona-msg ${who}`;
+  d.innerHTML = `<span lang="es">${esc(es)}</span>` +
+    (en ? `<span class="song-en">${esc(en)}</span>` : "");
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+  personaState.history.push({ role: who === "me" ? "user" : "assistant", content: es });
+}
+function personaSay(es, en = "") {
+  const { personality, country } = personaCfg();
+  const line = styledLine(es, { personality, country });
+  personaState.lastSay = line; personaLog("them", line, en);
+  speak(line, countryById(country).locale, 0.85);
+}
+function renderPersonaChoices(node) {
+  const box = $("#persona-choices"); if (!box?.appendChild) return;
+  box.innerHTML = "";
+  if (!node || personaState.mode !== "embedded") return;
+  for (const ch of node.choices) {
+    const b = document.createElement("button");
+    b.type = "button"; b.lang = "es"; b.textContent = ch.es;
+    b.title = ch.en;
+    b.addEventListener("click", () => personaReply(ch.es, { choice: ch }));
+    box.appendChild(b);
+  }
+}
+function personaPrompt() {
+  const p = personaById(personaState.track.personaId);
+  const unit = p.track[personaState.track.unit];
+  const node = currentNode(personaState.track);
+  setText("#persona-track",
+    `${p.label} · ${unit.title} · step ${personaState.track.node + 1}/${unit.nodes.length} · ${personaState.mode}`);
+  setText("#persona-blurb", `${p.blurb} ${countryById(personaCfg().country).note}.`);
+  if (node) { personaSay(node.say, node.en); renderPersonaChoices(node); }
+}
+function startPersonaTrack() {
+  const { personaId } = personaCfg();
+  personaState.track = startTrack(personaId);
+  personaState.history = [];
+  const box = $("#persona-chat"); if (box) box.innerHTML = "";
+  setText("#persona-status", "");
+  personaPrompt();
+}
+async function personaReply(text, { mic = false, choice = null } = {}) {
+  const reply = String(text || "").trim();
+  if (!reply || personaState.busy) return;
+  personaLog("me", reply);
+  $("#persona-input").value = "";
+  const cfg = personaCfg(), p = personaById(cfg.personaId);
+  if (personaState.mode === "remote") {
+    const endpoint = localStorage.getItem("spanish-ai-endpoint") || "";
+    if (!validRemoteEndpoint(endpoint)) {
+      setText("#persona-status", "🌐 Remote needs a saved HTTPS endpoint (below) — staying embedded until then.");
+      personaState.mode = "embedded"; renderAiMode(); personaPrompt(); return;
+    }
+    personaState.busy = true; setText("#persona-status", "🌐 Asking remote AI…");
+    try {
+      const res = await fetch(endpoint, { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(remoteRequest({ ...cfg,
+          history: personaState.history, message: reply })) });
+      const parsed = parseRemoteReply(await res.json());
+      if (!parsed) throw new Error("bad reply");
+      personaSay(parsed.reply, parsed.replyEn);
+      const score = parsed.score ?? 0.6;
+      awardStudy({ points: personaPoints(score, { mic }), score,
+        skills: ["listening", mic ? "speaking" : "writing"],
+        category: p.category, source: "persona-remote" });
+      setText("#persona-status",
+        `${parsed.correction ? `✏️ ${parsed.correction} · ` : ""}+${personaPoints(score, { mic })} pts`);
+    } catch {
+      setText("#persona-status", "🌐 Remote unreachable — embedded engine answers instead.");
+      personaState.mode = "embedded"; renderAiMode(); personaPrompt();
+    } finally { personaState.busy = false; }
+    return;
+  }
+  const node = currentNode(personaState.track);
+  if (!node) { // track done: open template chat from phrases deck
+    const pool = phrasesFor(p.category).length ? phrasesFor(p.category) : PHRASES;
+    const turn = templateTurn(pool[Math.floor(Math.random() * pool.length)], cfg);
+    const { score } = scoreReply(turn, reply);
+    personaSay(turn.say, turn.en);
+    awardStudy({ points: personaPoints(score, { mic }), score,
+      skills: ["listening", mic ? "speaking" : "writing"],
+      category: p.category, source: "persona-template" });
+    setText("#persona-status", `Open practice · ${Math.round(score * 100)}% · ${turn.hint}`);
+    return;
+  }
+  const score = choice ? (choice.ok ? 1 : 0.15) : scoreReply(node, reply).score;
+  awardStudy({ points: personaPoints(score, { mic }), score,
+    skills: ["listening", mic ? "speaking" : choice ? "reading" : "writing"],
+    category: p.category, source: "persona" });
+  personaSay(feedbackFor(node, score));
+  personaState.track = advanceTrack(personaState.track, score);
+  if (personaState.track.done) {
+    const pct = Math.round(personaState.track.unitScore * 100);
+    setText("#persona-status",
+      `🏁 Track unit complete: ${pct}%${pct >= 80 ? " — gate passed!" : " — review and retry to pass the 80% gate."} Keep chatting (open practice) or restart.`);
+    renderPersonaChoices(null);
+    if (pct >= 80) awardStudy({ points: 25, score: 1, skills: ["speaking"],
+      category: p.category, source: "persona-gate" });
+  } else {
+    setText("#persona-status", `${Math.round(score * 100)}% · +${personaPoints(score, { mic })} pts`);
+    personaPrompt();
+  }
+}
+function renderAiMode() {
+  $("#ai-embedded")?.setAttribute("aria-pressed", personaState.mode === "embedded");
+  $("#ai-remote")?.setAttribute("aria-pressed", personaState.mode === "remote");
+  setText("#ai-mode-note", personaState.mode === "embedded"
+    ? "Offline, on-device. No account, no key."
+    : "Chats go to your configured backend.");
+}
+function initPersonas() {
+  const fill = (sel, items, val) => { const el = $(sel); if (!el) return;
+    el.innerHTML = items.map((i) => `<option value="${i.id}">${i.label}</option>`).join("");
+    el.value = val; };
+  fill("#persona-select", PERSONAS, "climber");
+  fill("#personality-select", PERSONALITIES, "layperson");
+  fill("#persona-country", COUNTRIES, "EC");
+  const ep = $("#ai-endpoint");
+  if (ep) ep.value = localStorage.getItem("spanish-ai-endpoint") || "";
+  for (const sel of ["#persona-select", "#personality-select", "#persona-country"])
+    $(sel)?.addEventListener("change", startPersonaTrack);
+  $("#ai-embedded")?.addEventListener("click", () => {
+    personaState.mode = "embedded"; renderAiMode(); startPersonaTrack(); });
+  $("#ai-remote")?.addEventListener("click", () => {
+    personaState.mode = "remote"; renderAiMode();
+    setText("#persona-status", validRemoteEndpoint(localStorage.getItem("spanish-ai-endpoint") || "")
+      ? "🌐 Remote mode: reply below and it goes to your backend."
+      : "🌐 Save an HTTPS endpoint first (details below) — embedded until then."); });
+  $("#btn-ai-save-endpoint")?.addEventListener("click", () => {
+    const v = $("#ai-endpoint").value.trim();
+    if (v && !validRemoteEndpoint(v)) {
+      setText("#persona-status", "Endpoint must be https:// with no embedded credentials."); return; }
+    try { v ? localStorage.setItem("spanish-ai-endpoint", v)
+            : localStorage.removeItem("spanish-ai-endpoint"); } catch {}
+    setText("#persona-status", v ? "Endpoint saved on this device." : "Endpoint cleared.");
+  });
+  $("#btn-persona-send")?.addEventListener("click", () =>
+    personaReply($("#persona-input").value));
+  $("#persona-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault();
+      personaReply($("#persona-input").value); } });
+  $("#btn-persona-mic")?.addEventListener("click", async () => {
+    try { const heard = await listenOnce(countryById(personaCfg().country).locale);
+      personaReply(heard, { mic: true }); }
+    catch { setText("#persona-status", "🎤 Didn't catch that — type your reply instead."); } });
+  $("#btn-persona-hear")?.addEventListener("click", () =>
+    speak(personaState.lastSay, countryById(personaCfg().country).locale, 0.85));
+  $("#btn-persona-hint")?.addEventListener("click", () => {
+    const node = currentNode(personaState.track);
+    setText("#persona-status", node ? `💡 ${node.hint}` : "💡 Say anything in Spanish — open practice."); });
+  $("#btn-persona-restart")?.addEventListener("click", startPersonaTrack);
+  renderAiMode(); startPersonaTrack();
+}
+initPersonas();

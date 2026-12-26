@@ -12,7 +12,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v75</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v76</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="review" class="tab active">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
@@ -20,6 +20,7 @@
     <button data-view="browse" class="tab">Browse</button>
     <button data-view="mesh" class="tab">Mesh</button>
     <button data-view="songs" class="tab">Songs</button>
+    <button data-view="talk" class="tab">Talk</button>
     <button data-view="grammar" class="tab">Grammar</button>
     <button data-view="read" class="tab">Read</button>
     <button data-view="stats" class="tab">Profile</button>
@@ -433,6 +434,50 @@
         <span id="song-tap-status" class="muted" role="status"></span>
       </div>
     </details>
+  </section>
+
+  <section id="view-talk" hidden>
+    <h2>Talk — AI personas 💬</h2>
+    <p class="muted">Conversation lesson tracks with a climbing guide,
+    tour guide, refugio host and more. <strong>Embedded</strong> runs
+    fully offline on this device (scripted dialogues + phrase
+    templates, scored on what you say/type). <strong>Remote</strong>
+    sends the chat to an HTTPS endpoint you configure — your own
+    backend holds any API key; no key ever lives in this app.</p>
+    <div class="row">
+      <label>Persona <select id="persona-select" aria-label="Persona"></select></label>
+      <label>Personality <select id="personality-select" aria-label="Personality"></select></label>
+      <label>Country <select id="persona-country" aria-label="Country"></select></label>
+    </div>
+    <p id="persona-blurb" class="muted"></p>
+    <div class="row" role="group" aria-label="AI mode">
+      <button type="button" id="ai-embedded" aria-pressed="true">📴 Embedded (offline)</button>
+      <button type="button" id="ai-remote" aria-pressed="false">🌐 Remote AI</button>
+      <span id="ai-mode-note" class="muted"></span>
+    </div>
+    <details class="session-settings"><summary>Remote endpoint (optional)</summary>
+      <div class="row"><label>HTTPS endpoint
+        <input id="ai-endpoint" type="url" placeholder="https://your-backend.example/chat" size="36"></label>
+      <button id="btn-ai-save-endpoint" type="button">Save endpoint</button></div>
+      <p class="muted">POSTs {persona, personality, country, history, message};
+      expects {reply, replyEn, correction, score}. Your backend holds the
+      model API key — never paste a key here.</p>
+    </details>
+    <article class="card" aria-label="Conversation">
+      <p id="persona-track" class="muted" role="status"></p>
+      <div id="persona-chat" class="persona-chat" aria-live="polite"></div>
+      <div id="persona-choices" class="options"></div>
+      <label class="attempt">Reply in Spanish (type, or use the mic)
+        <textarea id="persona-input" rows="2" lang="es" placeholder="Escribe tu respuesta…"></textarea></label>
+      <div class="row">
+        <button id="btn-persona-send" class="primary" type="button">Send reply</button>
+        <button id="btn-persona-mic" type="button">🎤 Speak reply</button>
+        <button id="btn-persona-hear" type="button">🔊 Hear them</button>
+        <button id="btn-persona-hint" type="button">💡 Hint</button>
+        <button id="btn-persona-restart" type="button">↺ Restart track</button>
+      </div>
+      <p id="persona-status" role="status"></p>
+    </article>
   </section>
 
   <section id="view-grammar" hidden>

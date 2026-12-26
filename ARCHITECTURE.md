@@ -477,3 +477,32 @@ while it plays, saved locally (audio stays on device, object URL per
 session). **Lyric lookup links out** to Genius / Musixmatch / Letras
 search for the selected song (approved Dec 26) — lyrics are looked up
 there, not copied in.
+
+## AI personas — embedded vs remote (Mark, Dec 26 — built v76, `personas.js`)
+
+**Talk tab.** Personas = lesson tracks + conversation roles: climbing
+guide, tour guide, refugio host, market vendor, waiter, taxi/bus
+driver, fellow traveler. Personalities = register: formal
+(usted/polite formulas), technical (terms/numbers/conditions),
+layperson (plain/short), relaxed/slang. Country axis EC/PE/CL/AR/ES
+sets address form (usted / tú / vos / vosotros recognition), TTS
+locale, and slang transforms (AR querés/tenés, CL …, po, ES vale) —
+personality × country compose over any persona line.
+
+**Embedded (default, offline):** scripted dialogue trees per persona
+(unit → nodes), each node: persona line ES+EN spoken via TTS,
+choose-a-reply aided mode (5 choices) or generative typed/mic reply
+keyword-scored with hint + in-character feedback, ≥80% unit gate
+(+25 pts), then open practice generated as template turns from the
+phrases deck for that persona's category. Points + listening/
+speaking (mic) / writing (typed) / reading (choice) proficiency via
+gamify. No network, no account, no key — works at a refuge.
+
+**Remote (opt-in):** user-configured HTTPS endpoint only, saved on
+device. App POSTs {persona, personality, country, locale,
+addressForm, system, history≤12, message}, expects {reply, replyEn,
+correction, score}. **No model API key in the PWA, ever** — the
+user's backend holds it (same rule as sync/AI lessons). Endpoint
+must be https with no embedded credentials; unreachable/invalid
+remote falls back to embedded with an honest status line, never a
+fake "AI" claim for scripted replies.
