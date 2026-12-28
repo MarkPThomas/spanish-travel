@@ -1,0 +1,106 @@
+// Bundle the canonical PWA (parent folder) into ONE self-contained HTML
+// string for the native WebView shell. The phone app is exactly the
+// browser product — no extra native sections/tabs around it.
+//
+// Why one inline classic script: the previous bundle used an import map
+// pointing at data: URL modules. Relative imports ('./connect.js')
+// inside a data: URL module cannot resolve in Android WebView, so app.js
+// never ran and Mark got an error/blank page (Dec 17). Here every PWA
+// module is wrapped in an IIFE registered in __mods, imports become
+// destructuring from that registry, and the whole thing is a single
+// inline <script> — no import map, no data URLs, no network.
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..', '..');
+const out = path.join(__dirname, '..', 'src', 'pwaHtml.ts');
+if (!fs.existsSync(path.join(root, 'index.html'))) {
+  console.log('PWA sources not present; keeping committed pwaHtml.ts');
+  process.exit(0);
+}
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+// --- collect modules, topo-sort by their relative imports ---
+const files = fs.readdirSync(root)
+  .filter(f => f.endsWith('.js') && f !== 'sw.js');
+const importRe = /import\s*\{([^}]*)\}\s*from\s*['"]\.\/([\w.-]+\.js)['"];?/g;
+const deps = {};
+for (const f of files) {
+  deps[f] = [...read(f).matchAll(importRe)].map(m => m[2]);
+}
+const order = [], seen = new Set();
+function visit(f, stack) {
+  if (seen.has(f)) return;
+  if (stack.includes(f)) throw new Error('import cycle: ' + stack.concat(f).join(' -> '));
+  for (const d of deps[f] || []) visit(d, stack.concat(f));
+  seen.add(f); order.push(f);
+}
+files.forEach(f => visit(f, []));
+
+// --- transform each module ---
+function transform(f) {
+  let src = read(f);
+  const exported = [];
+  src = src.replace(importRe, (m, names, dep) => {
+    const pairs = names.split(',').map(s => s.trim()).filter(Boolean)
+      .map(s => s.replace(/\s+as\s+/, ': '));
+    return `const { ${pairs.join(', ')} } = __mods[${JSON.stringify(dep)}];`;
+  });
+  src = src.replace(/^export\s+(async\s+function|function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm,
+    (m, kind, name) => { exported.push(name); return `${kind} ${name}`; });
+  src = src.replace(/^export\s*\{([^}]*)\};?/gm, (m, names) => {
+    names.split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
+      const parts = s.split(/\s+as\s+/); exported.push(parts[1] ? parts[1] + ': ' + parts[0] : parts[0]); });
+    return ''; });
+  if (/^export\s/m.test(src)) throw new Error(f + ': unhandled export form');
+  if (/^import\s/m.test(src)) throw new Error(f + ': unhandled import form');
+  if (f === 'app.js') {
+    // No service worker inside the WebView bundle: the page is already
+    // fully offline, and registering sw.js against the fake base URL
+    // only fails/reloads.
+    src = src.replace('if ("serviceWorker" in navigator) {', 'if (false) {');
+  }
+  return `__mods[${JSON.stringify(f)}] = (() => {\n${src}\nreturn { ${exported.join(', ')} };\n})();`;
+}
+const bundleJs = 'const __mods = {};\n' + order.map(transform).join('\n');
+if (bundleJs.includes('</script')) throw new Error('bundle contains </script');
+
+// --- assemble HTML ---
+let html = read('index.html');
+html = html.replace(/<link rel="manifest"[^>]*>/, '')
+  .replace(/<link rel="icon"[^>]*>/g, '')
+  .replace(/<link rel="apple-touch-icon"[^>]*>/, '')
+  .replace(/<link rel="stylesheet" href="styles\.css(?:\?v=\d+)?">/,
+    // Phone build is dark, period (Mark, Dec 17). Expo's
+    // userInterfaceStyle:'dark' does NOT force Android WebView's
+    // prefers-color-scheme — it follows the phone system theme, so a
+    // light-mode phone got the light palette despite app.json. This
+    // override sits after styles.css as belt-and-braces; styles.css
+    // itself is dark-only since Dec 18 (web matches installed).
+    () => '<style>' + read('styles.css') + '</style>' +
+      '<style>:root{color-scheme:dark;--bg:#101418;--fg:#e8ecef;' +
+      '--mut:#9aa7b1;--warn:#ff7b72;--card:#1a2129}</style>');
+// Seed fetch() from embedded JSON (no server in the WebView).
+const seeds = {};
+const shim = `<script>(function(){
+  var seeds=${JSON.stringify(seeds).replace(/<\/script/g, '<\\/script')};
+  var origFetch=window.fetch&&window.fetch.bind(window);
+  window.fetch=function(url,opts){
+    var key=String(url).split('/').pop().split('?')[0];
+    if(Object.prototype.hasOwnProperty.call(seeds,key)){
+      return Promise.resolve(new Response(seeds[key],
+        {headers:{'Content-Type':'application/json'}}));
+    }
+    return origFetch?origFetch(url,opts):Promise.reject(new Error('offline'));
+  };
+})();</script>`;
+html = html.replace('<script type="module" src="sync-ui.js"></script>', '');
+if (!html.includes('<script type="module" src="app.js"></script>'))
+  throw new Error('index.html module script tag not found');
+html = html.replace('<script type="module" src="app.js"></script>',
+  () => shim + '<script>\n' + bundleJs + '\n</script>');
+fs.writeFileSync(out,
+  '// GENERATED by mobile/scripts/bundle-pwa.js from the canonical PWA.\n' +
+  '// Do not edit; regenerate after PWA changes.\n' +
+  'export const PWA_HTML = ' + JSON.stringify(html) + ';\n');
+console.log('bundled PWA html', html.length, 'chars,',
+  order.length, 'modules inline:', order.join(', '));
