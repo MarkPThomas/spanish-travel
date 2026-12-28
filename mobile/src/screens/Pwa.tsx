@@ -34,6 +34,7 @@ export default function Pwa() {
       domStorageEnabled
       allowFileAccess
       setSupportMultipleWindows={false}
+      forceDarkOn={false}
       onError={e => setError(e.nativeEvent.description || 'WebView error')}
       onHttpError={e => setError(`HTTP ${e.nativeEvent.statusCode}`)}
       style={{ flex: 1, backgroundColor: '#101418' }}

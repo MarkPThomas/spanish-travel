@@ -72,14 +72,14 @@ test("semantic zoom, pan/zoom transform, fit, hit test", () => {
   assert.equal(hitTest(nodes, fit, 0, 0), null);
 });
 
-test("graph UI wiring v87: canvas, levels, detail stats, offline precache", () => {
+test("graph UI wiring v89: canvas, levels, detail stats, offline precache", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /id="mesh-mode-graph"/); assert.match(html, /id="graph-canvas"/);
-  assert.match(html, /data-graph-level="words"/); assert.match(html, /v87</);
+  assert.match(html, /data-graph-level="words"/); assert.match(html, /v89</);
   assert.match(app, /openGraph/); assert.match(app, /maybeSemanticZoom/);
   assert.match(app, /last tested/); assert.match(app, /Drill neighbours/);
   assert.match(app, /pointermove/); assert.match(app, /pinch|_pinchD/);
-  assert.match(sw, /spanish-app-v87/); assert.match(sw, /"meshviz\.js"/);
+  assert.match(sw, /spanish-app-v89/); assert.match(sw, /"meshviz\.js"/);
 });

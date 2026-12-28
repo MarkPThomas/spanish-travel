@@ -34,13 +34,13 @@ test("weekly quest, known + difficult words, explain", () => {
   assert.equal(difficultWords(cards, prog)[0].card.id, "b");
   assert.match(explainAnswer({ es: "niño", en: "boy", gender: "m" }, "nino"), /masculine/);
 });
-test("UI wiring v87 + COMPETITIVE.md differentiators", () => {
+test("UI wiring v89 + COMPETITIVE.md differentiators", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const doc = readFileSync(new URL("../COMPETITIVE.md", import.meta.url), "utf8");
-  assert.match(html, /id="weekly-quest"/); assert.match(html, /v87</);
-  assert.match(app, /difficultWords/); assert.match(sw, /spanish-app-v87/);
+  assert.match(html, /id="weekly-quest"/); assert.match(html, /v89</);
+  assert.match(app, /difficultWords/); assert.match(sw, /spanish-app-v89/);
   assert.match(sw, /"competitive\.js"/);
   for (const name of ["Duolingo","Dreaming Spanish","Kwiziq","italki"])
     assert.match(doc, new RegExp(name));

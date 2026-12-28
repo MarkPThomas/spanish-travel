@@ -135,7 +135,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v35 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v88/);
+  assert.match(sw, /spanish-app-v89/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));
@@ -160,9 +160,9 @@ test("native: exact PWA WebView shell (ML Kit removed, PWA OCR)", () => {
   // native modules — audio/image-picker/speech/sqlite/dev-client broke
   // the EAS Gradle build Dec 28, 2026.
   assert.deepEqual(Object.keys(pkg.dependencies).sort(),
-    ["expo", "expo-status-bar", "react", "react-native", "react-native-webview"]);
+    ["expo", "expo-asset", "expo-status-bar", "react", "react-native", "react-native-webview"]);
   assert.equal(pkg.dependencies.expo, "~52.0.0");
-  assert.equal(appJson.expo.plugins, undefined);
+  assert.deepEqual(appJson.expo.plugins, ["expo-asset"]);
 });
 
 test("v34: engine cache survives app updates; ready survives reload", () => {
