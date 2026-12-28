@@ -16,6 +16,9 @@
         "backgroundColor": "#101418"
       }
     },
-    "extra": {}
+    "extra": {},
+    "plugins": [
+      "expo-asset"
+    ]
   }
 }
