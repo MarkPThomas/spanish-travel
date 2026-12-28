@@ -135,7 +135,7 @@ test("wiring: submit/paste/drop/share all OCR; SW v35 precaches ocr.js", () => {
   assert.doesNotMatch(app, /Google Lens/);
   assert.doesNotMatch(html, /where the browser exposes on-device OCR/);
   assert.match(html, /share a screenshot/);
-  assert.match(sw, /spanish-app-v87/);
+  assert.match(sw, /spanish-app-v88/);
   assert.match(sw, /"ocr\.js"/);
   assert.match(sw, /share-target/);
   assert.ok(sw.includes(SHARE_CACHE) && sw.includes(SHARE_KEY));
@@ -146,22 +146,20 @@ test("wiring: submit/paste/drop/share all OCR; SW v35 precaches ocr.js", () => {
   assert.ok(manifest.share_target.params.files[0].accept.includes("image/*"));
 });
 
-test("native: ML Kit OCR + image picker + Read tab (SDK 53 versions)", () => {
+test("native: exact PWA WebView shell (ML Kit removed, PWA OCR)", () => {
   const ocr = read("mobile/src/ocr.ts"),
     screen = read("mobile/src/screens/ReadScreen.tsx"),
     app = read("mobile/App.tsx"),
     pkg = JSON.parse(read("mobile/package.json")),
     appJson = JSON.parse(read("mobile/app.json"));
-  assert.match(ocr, /@infinitered\/react-native-mlkit-text-recognition/);
-  assert.match(ocr, /recognizeText\(uri\)/);
-  assert.match(ocr, /launchImageLibraryAsync/);
-  assert.match(ocr, /launchCameraAsync/);
+  assert.doesNotMatch(ocr, /@infinitered\/react-native-mlkit-text-recognition/);
+  assert.match(ocr, /pickScreenshotAndOcr/);
   assert.match(screen, /pickScreenshotAndOcr/);
-  assert.match(app, /"Read"/);
+  assert.match(app, /Pwa/); assert.doesNotMatch(app, /ReviewScreen/);
   assert.equal(pkg.dependencies["expo-image-picker"], "~16.1.4");
   assert.equal(
     pkg.dependencies["@infinitered/react-native-mlkit-text-recognition"],
-    "^4.0.0");
+    undefined);
   assert.ok(JSON.stringify(appJson.expo.plugins).includes("expo-image-picker"));
 });
 
