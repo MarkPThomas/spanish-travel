@@ -13,7 +13,7 @@
     "eas-build-pre-install": "node scripts/bundle-pwa.js"
   },
   "dependencies": {
-    "@infinitered/react-native-mlkit-text-recognition": "^4.0.0",
+    "@infinitered/react-native-mlkit-text-recognition": "^5.0.1",
     "expo": "~53.0.9",
     "expo-asset": "~11.1.7",
     "expo-audio": "~0.4.8",

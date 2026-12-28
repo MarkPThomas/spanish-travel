@@ -3,7 +3,7 @@
 // expo-image-picker. Fully on-device, works offline, no paste needed
 // for unselectable text (Instagram captions). Requires a development/
 // EAS build — ML Kit native code is not in Expo Go. SDK 53 pairs with
-// @infinitered/react-native-mlkit-text-recognition ^4.
+// @infinitered/react-native-mlkit-text-recognition ^5.0.1 (no 4.x published).
 import * as ImagePicker from "expo-image-picker";
 import { recognizeText } from "@infinitered/react-native-mlkit-text-recognition";
 
