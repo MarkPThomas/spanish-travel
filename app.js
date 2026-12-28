@@ -3793,7 +3793,7 @@ document.addEventListener?.("visibilitychange", () => {
   if (document.hidden) queuePersonalChanges().catch(() => {}); });
 queuePersonalChanges().catch(() => {});
 
-// ---- v87 competitive gaps: contrast, steps, hands-free, input, timed ----
+// ---- v88 competitive gaps: contrast, steps, hands-free, input, timed ----
 // Contrast quizzes (Grammar tab)
 let contrastState = null;
 function renderContrast() {

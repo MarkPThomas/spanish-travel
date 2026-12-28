@@ -8,7 +8,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
-    "test:core": "tsc -p tsconfig.core.json && node tests/core.test.mjs"
+    "test:core": "tsc -p tsconfig.core.json && node tests/core.test.mjs",
+    "bundle-pwa": "node scripts/bundle-pwa.js",
+    "eas-build-pre-install": "node scripts/bundle-pwa.js"
   },
   "dependencies": {
     "@infinitered/react-native-mlkit-text-recognition": "^4.0.0",
@@ -21,7 +23,8 @@
     "expo-sqlite": "~15.2.10",
     "expo-status-bar": "~2.2.3",
     "react": "19.0.0",
-    "react-native": "0.79.6"
+    "react-native": "0.79.6",
+    "react-native-webview": "13.12.5"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

@@ -1,5 +1,5 @@
 // @ts-check
-// Next competitive gaps (v87, see COMPETITIVE.md) — pure, no DOM.
+// Next competitive gaps (v88, see COMPETITIVE.md) — pure, no DOM.
 // ConjuGato contrast quizzes · Ella conjugation steps · Pimsleur
 // hands-free audio · Dreaming input-hours · LingQ Read word-status
 // shading · Quizlet timed Match.

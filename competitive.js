@@ -1,5 +1,5 @@
 // @ts-check
-// Competitive quick wins (v87, see COMPETITIVE.md) — pure, no DOM.
+// Competitive quick wins (v88, see COMPETITIVE.md) — pure, no DOM.
 // Duolingo: streak freeze + weekly quest. Memrise: difficult words.
 // LingQ: known-word counter. Duolingo/Babbel: explain-my-answer tip.
 const dayKey = (t = Date.now()) => { const d = new Date(t);
