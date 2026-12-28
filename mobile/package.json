@@ -13,22 +13,16 @@
     "eas-build-pre-install": "node scripts/bundle-pwa.js"
   },
   "dependencies": {
-    "expo": "~53.0.9",
-    "expo-asset": "~11.1.7",
-    "expo-audio": "~0.4.8",
-    "expo-dev-client": "~5.2.0",
-    "expo-image-picker": "~16.1.4",
-    "expo-speech": "~13.1.7",
-    "expo-sqlite": "~15.2.10",
-    "expo-status-bar": "~2.2.3",
-    "react": "19.0.0",
-    "react-native": "0.79.6",
+    "expo": "~52.0.0",
+    "expo-status-bar": "~2.0.1",
+    "react": "18.3.1",
+    "react-native": "0.76.9",
     "react-native-webview": "13.12.5"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "@types/react": "~19.0.10",
+    "@types/react": "~18.3.12",
     "typescript": "~5.8.3",
-    "babel-preset-expo": "~13.0.0"
+    "babel-preset-expo": "~12.0.0"
   }
 }

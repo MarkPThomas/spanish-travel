@@ -156,11 +156,13 @@ test("native: exact PWA WebView shell (ML Kit removed, PWA OCR)", () => {
   assert.match(ocr, /pickScreenshotAndOcr/);
   assert.match(screen, /pickScreenshotAndOcr/);
   assert.match(app, /Pwa/); assert.doesNotMatch(app, /ReviewScreen/);
-  assert.equal(pkg.dependencies["expo-image-picker"], "~16.1.4");
-  assert.equal(
-    pkg.dependencies["@infinitered/react-native-mlkit-text-recognition"],
-    undefined);
-  assert.ok(JSON.stringify(appJson.expo.plugins).includes("expo-image-picker"));
+  // Minimal SDK 52 shell (altitude's known-good versions): no dead
+  // native modules — audio/image-picker/speech/sqlite/dev-client broke
+  // the EAS Gradle build Dec 28, 2026.
+  assert.deepEqual(Object.keys(pkg.dependencies).sort(),
+    ["expo", "expo-status-bar", "react", "react-native", "react-native-webview"]);
+  assert.equal(pkg.dependencies.expo, "~52.0.0");
+  assert.equal(appJson.expo.plugins, undefined);
 });
 
 test("v34: engine cache survives app updates; ready survives reload", () => {

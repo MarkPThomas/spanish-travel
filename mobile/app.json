@@ -6,41 +6,16 @@
     "orientation": "portrait",
     "scheme": "spanishtravel",
     "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.markpthomas.spanishtravel",
-      "infoPlist": {
-        "NSMicrophoneUsageDescription": "Spanish Travel uses the microphone for speaking drills when speech recognition is enabled in a development build.",
-        "NSPhotoLibraryUsageDescription": "Spanish Travel reads screenshots you pick so it can OCR the Spanish text on-device.",
-        "NSCameraUsageDescription": "Spanish Travel photographs Spanish text so it can OCR it on-device."
-      }
+      "bundleIdentifier": "com.markpthomas.spanishtravel"
     },
     "android": {
       "package": "com.markpthomas.spanishtravel",
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ],
       "adaptiveIcon": {
         "backgroundColor": "#101418"
       }
     },
-    "plugins": [
-      "expo-sqlite",
-      [
-        "expo-audio",
-        {
-          "microphonePermission": "Spanish Travel uses the microphone for speaking drills when speech recognition is enabled in a development build."
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Spanish Travel reads screenshots you pick so it can OCR the Spanish text on-device.",
-          "cameraPermission": "Spanish Travel photographs Spanish text so it can OCR it on-device."
-        }
-      ]
-    ],
     "extra": {}
   }
 }
