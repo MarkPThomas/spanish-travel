@@ -1137,6 +1137,8 @@ function openGraph(level = graphState?.level || "categories",
     : `${focus?.label || focusCat} · ${level}${level === "words" ? ` · ${data.nodes.length} words` : ""}`;
   drawGraph();
 }
+globalThis.matchMedia?.("(prefers-color-scheme: dark)")
+  .addEventListener?.("change", () => drawGraph());
 function drawGraph() {
   const canvas = $("#graph-canvas"); if (!canvas || !graphState) return;
   const dpr = Math.min(devicePixelRatio || 1, 2);

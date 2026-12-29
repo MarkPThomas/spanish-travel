@@ -91,15 +91,15 @@ test("server validate + LWW winningRows + clock clamp", () => {
   assert.equal(win.rows.length, 1); assert.deepEqual(win.acked, ["progress:a"]);
   assert.equal(win.rows[0].updated_at, "2026-12-26T12:05:00.000Z"); // clamped
   assert.equal(fromRow(win.rows[0]).collection, "progress"); });
-test("UI wiring v89: sync section, precache, schema, stamp", () => {
+test("UI wiring v90: sync section, precache, schema, stamp", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const schema = readFileSync(new URL("../supabase/schema.sql",
     import.meta.url), "utf8");
-  assert.match(html, /id="userdb-optin"/); assert.match(html, /v89</);
+  assert.match(html, /id="userdb-optin"/); assert.match(html, /v90</);
   assert.match(app, /queuePersonalChanges/); assert.match(app, /syncPersonalDb/);
-  assert.match(sw, /spanish-app-v89/); assert.match(sw, /"userdb\.js"/);
+  assert.match(sw, /spanish-app-v90/); assert.match(sw, /"userdb\.js"/);
   assert.match(schema, /create table if not exists user_records/);
   assert.match(schema, /shared_lexical_units/);
   assert.match(schema, /row level security/); });
