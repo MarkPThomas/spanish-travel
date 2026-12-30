@@ -17,4 +17,4 @@ test("UI wiring tense focus, SW v72",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
   assert.match(html,/id="verb-tense-focus"/); assert.match(html,/tense:future/);
-  assert.match(html,/v90</); assert.match(sw,/spanish-app-v90/);});
+  assert.match(html,/v91</); assert.match(sw,/spanish-app-v91/);});

@@ -62,7 +62,7 @@ test("leaderboard: personal bests, entry validation, no fake rows", () => {
   assert.equal(cleanEntry(e, t0).at, t0);
   assert.equal(sortRows([{ points: 1, streak: 9 }, { points: 2, streak: 0 }])[0].points, 2);
 });
-test("UI wiring v90: Home tab first, history/awards/levels/leaderboard", () => {
+test("UI wiring v91: Home tab first, history/awards/levels/leaderboard", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -71,7 +71,7 @@ test("UI wiring v90: Home tab first, history/awards/levels/leaderboard", () => {
     "history-log", "history-filter", "awards-collection", "levels-unlocked",
     "personal-bests", "lb-optin", "leaderboard-rows"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v90</); assert.match(app, /renderHome/);
+  assert.match(html, /v91</); assert.match(app, /renderHome/);
   assert.match(app, /leaderboardEntry/);
-  assert.match(sw, /spanish-app-v90/); assert.match(sw, /"home\.js"/);
+  assert.match(sw, /spanish-app-v91/); assert.match(sw, /"home\.js"/);
 });

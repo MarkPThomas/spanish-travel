@@ -14,7 +14,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v90</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v91</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="home" class="tab active">Home</button>
     <button data-view="review" class="tab">Review</button>
@@ -559,19 +559,31 @@
         <textarea id="song-typed" rows="2" lang="es" placeholder="Escribe lo que cantaste…"></textarea></label>
       <div class="row"><button id="btn-song-score-typed" type="button">Score what I typed</button></div>
     </article>
-    <details class="session-settings"><summary>Your own song — submit an MP3 + lyrics</summary>
+    <details class="session-settings"><summary>Your own songs — import MP3s for offline play</summary>
+      <p class="muted" id="song-import-status" role="status"></p>
+      <div class="row"><label class="button">🎵 Import MP3s from this phone
+        <input id="custom-song-audio" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple hidden></label>
+      <label class="button">📁 Import a whole folder
+        <input id="custom-song-folder" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple webkitdirectory hidden></label></div>
+      <ul id="song-import-list" class="muted"></ul>
+      <p class="muted">Pre-seed now while you have data: pick the whole playlist at once. Title/artist and any embedded
+      lyrics are read from the file; if online, missing lyrics are
+      looked up automatically. Audio and lyrics are stored on this
+      device only, so imported songs play in airplane mode.</p>
       <div class="row"><label>Title <input id="custom-song-title" type="text" placeholder="My song"></label>
-      <label class="button">🎵 Load MP3 / audio file
-        <input id="custom-song-audio" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden></label></div>
+      <label>Artist <input id="custom-song-artist" type="text" placeholder="Artist"></label></div>
       <label class="attempt">Lyrics (one line per row)
         <textarea id="custom-song-lyrics" rows="6" lang="es" placeholder="Primera línea…&#10;Segunda línea…"></textarea></label>
       <audio id="custom-song-player" controls hidden></audio>
-      <p class="muted">Tap-sync: press play on your audio, then tap
-      <strong>Tap line</strong> as each line starts. Save, then it plays
-      above with the bouncing ball. Audio stays on this device.</p>
+      <p class="muted">No lyrics? <strong>Find lyrics online</strong>
+      (needs a connection once), paste them here, or tap-sync: press
+      play, then tap <strong>Tap line</strong> as each line starts.
+      Save keeps lyrics with the audio on this device.</p>
       <div class="row">
+        <button id="btn-song-find-lyrics" type="button">🔎 Find lyrics online</button>
         <button id="btn-song-tap" type="button">👆 Tap line</button>
         <button id="btn-song-save-custom" class="primary" type="button">Save my song</button>
+        <button id="btn-song-delete-imported" type="button">🗑 Remove imported</button>
         <span id="song-tap-status" class="muted" role="status"></span>
       </div>
     </details>

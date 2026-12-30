@@ -54,14 +54,14 @@ test("word status shading + timed match", () => {
   const u = updateBestTime({}, r); assert.equal(u.isBest, true);
   assert.equal(updateBestTime(u.best, { ...r, elapsedMs: 40000 }).isBest, false);
 });
-test("UI wiring v90", () => {
+test("UI wiring v91", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   for (const id of ["contrast-set", "steps-verb", "btn-handsfree",
     "input-hours", "match-timed", "read-status-legend"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v90</); assert.match(sw, /spanish-app-v90/);
+  assert.match(html, /v91</); assert.match(sw, /spanish-app-v91/);
   assert.match(sw, /"gaps\.js"/);
   assert.match(app, /buildContrastRound/); assert.match(app, /handsFreeScript/);
   assert.match(app, /statusForSegment/); assert.match(app, /timedMatchResult/);

@@ -5,13 +5,13 @@ const read = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 
 // Mark, Dec 28: follow system theme everywhere — browser PWA and
 // native WebView both light/dark via prefers-color-scheme.
-test("system theme everywhere v90", () => {
+test("system theme everywhere v91", () => {
   const html = read("index.html");
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /theme-color" media="\(prefers-color-scheme: light\)"/);
   assert.match(html, /theme-color" media="\(prefers-color-scheme: dark\)"/);
-  assert.match(html, /id="app-version">v90</);
-  assert.match(read("sw.js"), /spanish-app-v90/);
+  assert.match(html, /id="app-version">v91</);
+  assert.match(read("sw.js"), /spanish-app-v91/);
   const css = read("styles.css");
   assert.match(css, /color-scheme:light dark/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)/);

@@ -173,3 +173,116 @@ export function lyricLookupLinks(title) {
     { site: "Letras", url: `https://www.letras.com/?q=${q}` },
   ];
 }
+
+// ---- Imported MP3s: ID3 tags, LRC, online lyric lookup ------------------
+// Audio + any lyrics found stay on the device (IndexedDB in app.js);
+// nothing here is committed or uploaded. Transcribing sung audio is
+// deliberately not attempted — unreliable; a future backend/Whisper
+// step could add it. Lyrics come from embedded tags, an online lookup
+// the user triggers, or paste/edit.
+const decodeText = (bytes, encoding) => {
+  const enc = ["iso-8859-1", "utf-16", "utf-16be", "utf-8"][encoding] || "utf-8";
+  try { return new TextDecoder(enc).decode(bytes).replace(/\0+$/g, "").trim(); }
+  catch { return ""; }
+};
+/** Parse ID3v2.3/v2.4 (TIT2 title, TPE1 artist, USLT lyrics) from the
+ *  head of an MP3; falls back to ID3v1 title/artist at the file tail.
+ *  Takes Uint8Array (head) and optional Uint8Array tail. */
+export function parseId3(head, tail = null) {
+  const out = { title: "", artist: "", lyrics: "" };
+  const b = head instanceof Uint8Array ? head : new Uint8Array(head || []);
+  if (b.length > 10 && b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) {
+    const major = b[3];
+    const tagSize = ((b[6] & 0x7f) << 21) | ((b[7] & 0x7f) << 14) |
+      ((b[8] & 0x7f) << 7) | (b[9] & 0x7f);
+    let p = 10; const end = Math.min(b.length, 10 + tagSize);
+    while (p + 10 <= end) {
+      const id = String.fromCharCode(...b.slice(p, p + 4));
+      if (!/^[A-Z0-9]{4}$/.test(id)) break;
+      const size = major >= 4
+        ? ((b[p + 4] & 0x7f) << 21) | ((b[p + 5] & 0x7f) << 14) |
+          ((b[p + 6] & 0x7f) << 7) | (b[p + 7] & 0x7f)
+        : (b[p + 4] << 24) | (b[p + 5] << 16) | (b[p + 6] << 8) | b[p + 7];
+      if (size <= 0 || p + 10 + size > b.length + size) break;
+      const frame = b.slice(p + 10, Math.min(end, p + 10 + size));
+      if (frame.length) {
+        if (id === "TIT2") out.title = decodeText(frame.slice(1), frame[0]);
+        else if (id === "TPE1") out.artist = decodeText(frame.slice(1), frame[0]);
+        else if (id === "USLT" && frame.length > 4) {
+          // encoding + language(3) + descriptor(null-terminated) + text
+          const wide = frame[0] === 1 || frame[0] === 2;
+          let q = 4;
+          if (wide) { while (q + 1 < frame.length && (frame[q] || frame[q + 1])) q += 2; q += 2; }
+          else { while (q < frame.length && frame[q]) q += 1; q += 1; }
+          out.lyrics = decodeText(frame.slice(q), frame[0]);
+        }
+      }
+      p += 10 + size;
+    }
+  }
+  if ((!out.title || !out.artist) && tail && tail.length >= 128) {
+    const t = tail.slice(tail.length - 128);
+    if (t[0] === 0x54 && t[1] === 0x41 && t[2] === 0x47) { // "TAG"
+      out.title ||= decodeText(t.slice(3, 33), 0);
+      out.artist ||= decodeText(t.slice(33, 63), 0);
+    }
+  }
+  return out;
+}
+/** Parse LRC synced lyrics -> lines with explicit starts, or null. */
+export function parseLrc(text) {
+  const lines = [];
+  for (const row of String(text || "").split(/\r?\n/)) {
+    const stamps = [...row.matchAll(/\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+    if (!stamps.length) continue;
+    const es = row.replace(/\[[^\]]*\]/g, "").trim();
+    if (!es) continue;
+    for (const m of stamps) {
+      const frac = m[3] ? Number(m[3]) / 10 ** m[3].length : 0;
+      lines.push({ es, en: "", start: Number(m[1]) * 60 + Number(m[2]) + frac, dur: 4 });
+    }
+  }
+  if (!lines.length) return null;
+  lines.sort((a, b) => a.start - b.start);
+  lines.forEach((l, i) => {
+    const next = lines[i + 1];
+    l.dur = next ? Math.max(0.5, next.start - l.start) : 4;
+  });
+  return lines;
+}
+/** Lyrics text (plain or LRC) -> timed lines. */
+export function lyricsToLines(text) {
+  return parseLrc(text) || parseLyrics(text).lines;
+}
+/** LRCLIB (free, no key) lookup URL for a title/artist; the fetch is
+ *  user-triggered and the result is stored locally only. */
+export function lrclibUrl(title, artist) {
+  const t = String(title || "").trim(), a = String(artist || "").trim();
+  if (!t) return "";
+  const q = new URLSearchParams({ track_name: t });
+  if (a) q.set("artist_name", a);
+  return `https://lrclib.net/api/get?${q}`;
+}
+/** LRCLIB response -> {lines, synced} or null. Synced (LRC) wins. */
+export function parseLrclib(json) {
+  if (!json || typeof json !== "object") return null;
+  const synced = json.syncedLyrics && parseLrc(json.syncedLyrics);
+  if (synced) return { lines: synced, synced: true };
+  if (json.plainLyrics) return { lines: parseLyrics(json.plainLyrics).lines, synced: false };
+  return null;
+}
+/** Build the stored record for an imported file (audio blob attached
+ *  by app.js). Lyrics may be empty — playable, add lyrics later. */
+export function importedSong({ id, title, artist, fileName, lyricsText, lyricsSource }) {
+  const clean = (s) => String(s || "").trim();
+  const fromFile = clean(fileName).replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+  return {
+    id: id || `imported-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    title: clean(title) || fromFile || "Imported song",
+    artist: clean(artist),
+    origin: clean(artist) ? `${clean(artist)} · your MP3, on this device` : "Your MP3, on this device",
+    category: "entertainment", difficulty: 2, custom: true, imported: true,
+    lyricsSource: lyricsSource || (lyricsText ? "embedded" : "none"),
+    lines: lyricsText ? lyricsToLines(lyricsText) : [],
+  };
+}

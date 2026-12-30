@@ -59,7 +59,8 @@ import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
   from "./graph.js";
 import { SONGS, timedLines, songDuration, positionAtTime, wordsOf,
   scoreKaraoke, karaokePoints, parseLyrics, applyTapSync, validSong,
-  lyricLookupLinks } from "./songs.js";
+  lyricLookupLinks, parseId3, lrclibUrl, parseLrclib,
+  importedSong, lyricsToLines } from "./songs.js";
 import { PERSONAS, PERSONALITIES, COUNTRIES, personaById, countryById,
   styledLine, scoreReply, feedbackFor, startTrack, currentNode,
   advanceTrack, personaPoints, templateTurn, validRemoteEndpoint,
@@ -3078,11 +3079,43 @@ const notifyTimer=setInterval(checkNotify,60000); notifyTimer.unref?.(); checkNo
 const customSongs = () => { try {
   return JSON.parse(localStorage.getItem("spanish-custom-songs") || "[]").filter(validSong);
 } catch { return []; } };
+// Imported MP3s: audio + lyrics in IndexedDB so they play offline
+// (airplane mode). Metadata mirrors into importedSongs for the list;
+// the blob is loaded on selection. Nothing leaves the device.
+let importedSongs = [];
+const songDb = () => new Promise((res, rej) => {
+  const r = indexedDB.open("spanish-songs-db", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("songs", { keyPath: "id" });
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const songDbTx = async (mode, fn) => {
+  const db = await songDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("songs", mode);
+    const out = fn(tx.objectStore("songs"));
+    tx.oncomplete = () => res(out?.result);
+    tx.onerror = () => rej(tx.error);
+  });
+};
+const loadImportedSongs = async () => {
+  try {
+    const rows = await songDbTx("readonly", (st) => st.getAll()) || [];
+    importedSongs = rows.map(({ blob, ...meta }) => meta);
+  } catch { importedSongs = []; }
+  renderSongOptions(); renderImportStatus();
+};
+function renderImportStatus(){
+  const el=$("#song-import-status"); if(!el) return;
+  const mb=importedSongs.reduce((a,s)=>a+(s.sizeBytes||0),0)/1048576;
+  el.textContent=importedSongs.length
+    ? `${importedSongs.length} imported song(s) on this device (${mb.toFixed(1)} MB) — play offline, no signal needed.`
+    : "No imported songs yet — pick MP3s from your phone and they stay on this device for offline play.";
+}
 let songState = { song: SONGS[0], vocals: true, ball: true, hide: false,
   translation: false, playing: false, t: 0, timer: null, lastLine: -1,
   lastWordKey: "", audioCtx: null, mic: null, heard: "", scored: false,
   ownAudioUrl: null, taps: [] };
-function allSongs(){ return [...SONGS, ...customSongs()]; }
+function allSongs(){ return [...SONGS, ...customSongs(), ...importedSongs]; }
 function renderSongOptions(){
   const sel=$("#song-select"); if(!sel) return;
   sel.innerHTML=allSongs().map(s=>`<option value="${esc(s.id)}">${esc(s.title)}${s.custom?" (mine)":""}</option>`).join("");
@@ -3098,6 +3131,11 @@ function renderLyrics(){
   setText("#song-origin", songState.song.origin||"");
   renderSongLookup();
   if(songState.hide){ box.innerHTML=`<p class="muted">🙈 Lyrics hidden — sing from memory. The ball still keeps time.</p>`; return; }
+  if(!(songState.song.lines||[]).length){
+    box.innerHTML=`<p class="muted">No lyrics yet for this song — add them below (Find lyrics online, or paste), or just listen.</p>`;
+    setText("#song-progress",`${songState.song.title} · your MP3`);
+    return;
+  }
   const pos=positionAtTime(songState.song, songState.t);
   box.innerHTML=timedLines(songState.song).map((l,i)=>{
     const words=wordsOf(l).map((w,j)=>{
@@ -3139,7 +3177,9 @@ function songTick(step=0.1){
     if(!songState.song.custom) backingTone(Math.max(0,pos.word)+Math.max(0,pos.line)*2);
   }
   renderLyrics();
-  if(pos.done||songState.t>=songDuration(songState.song)) stopSong(true);
+  const playerDur=player&&songState.song.custom&&Number.isFinite(player.duration)?player.duration:0;
+  const dur=Math.max(songDuration(songState.song),playerDur);
+  if(dur>0&&(pos.done&&songState.t>=dur||songState.t>=dur)) stopSong(true);
 }
 function playSong(){
   if(songState.playing) return pauseSong();
@@ -3174,8 +3214,26 @@ function stopMicAndScore(){
   setText("#btn-song-mic","🎤 Mic: sing & score");
   if(songState.heard.trim()) scoreTake(songState.heard);
 }
-$("#song-select")?.addEventListener("change",e=>{
+async function loadImportedAudio(song){
+  const player=$("#custom-song-player"); if(!player) return;
+  if(songState.ownAudioUrl) URL.revokeObjectURL(songState.ownAudioUrl);
+  songState.ownAudioUrl=null; player.hidden=true; player.removeAttribute("src");
+  if(!song.imported) return;
+  try{
+    const row=await songDbTx("readonly",(st)=>st.get(song.id));
+    if(row?.blob){
+      songState.ownAudioUrl=URL.createObjectURL(row.blob);
+      player.src=songState.ownAudioUrl; player.hidden=false;
+    }
+  }catch{}
+}
+$("#song-select")?.addEventListener("change",async e=>{
   stopSong(); songState.song=allSongs().find(s=>s.id===e.target.value)||SONGS[0];
+  await loadImportedAudio(songState.song);
+  const lt=$("#custom-song-title"); if(lt) lt.value=songState.song.custom?songState.song.title:"";
+  const la=$("#custom-song-artist"); if(la) la.value=songState.song.artist||"";
+  const ll=$("#custom-song-lyrics");
+  if(ll) ll.value=songState.song.custom?(songState.song.lines||[]).map(l=>l.es).join("\n"):"";
   ingestText(songState.song.lines.map((l)=>l.es).join("\n"),
     { type: "lyrics", label: songState.song.title,
       category: songState.song.category || "entertainment" });
@@ -3213,21 +3271,119 @@ $("#btn-song-mic")?.addEventListener("click",()=>{
 });
 $("#btn-song-score-typed")?.addEventListener("click",()=>{
   const v=$("#song-typed").value.trim(); if(v) scoreTake(v); });
-// Own audio + lyrics, tap-sync.
-$("#custom-song-audio")?.addEventListener("change",e=>{
-  const f=e.target.files?.[0]; if(!f) return;
-  if(songState.ownAudioUrl) URL.revokeObjectURL(songState.ownAudioUrl);
-  songState.ownAudioUrl=URL.createObjectURL(f);
-  const player=$("#custom-song-player"); player.src=songState.ownAudioUrl; player.hidden=false;
-  if(!$("#custom-song-title").value) $("#custom-song-title").value=f.name.replace(/\.[^.]+$/,"");
-  setText("#song-tap-status","Audio loaded — play it and tap each line start."); });
+// Own audio + lyrics, tap-sync; imported MP3s persist in IndexedDB.
+async function fetchLyricsOnline(title, artist){
+  const url=lrclibUrl(title,artist);
+  if(!url||!navigator.onLine) return null;
+  try{
+    const res=await fetch(url,{headers:{"Lrclib-Client":"spanish-travel PWA (personal study)"}});
+    if(!res.ok) return null;
+    return parseLrclib(await res.json());
+  }catch{ return null; }
+}
+async function importAudioFiles(files){
+  const list=[...files].filter(f=>/\.(mp3|m4a|ogg|wav)$/i.test(f.name)||f.type.startsWith("audio/"));
+  if(!list.length){ toast("No audio files in that selection."); return; }
+  try{ await navigator.storage?.persist?.(); }catch{}
+  const listEl=$("#song-import-list"); if(listEl) listEl.innerHTML="";
+  const rowFor=(f)=>{ const li=document.createElement("li");
+    li.textContent=`⏳ ${f.name}`; listEl?.appendChild(li); return li; };
+  let added=0, withLyrics=0, first=null;
+  for(const f of list){
+    const row=rowFor(f);
+    setText("#song-tap-status",`Importing ${added+1} of ${list.length}: ${f.name}…`);
+    let tags={title:"",artist:"",lyrics:""};
+    try{
+      const head=new Uint8Array(await f.slice(0,Math.min(f.size,512*1024)).arrayBuffer());
+      const tail=f.size>128?new Uint8Array(await f.slice(f.size-128).arrayBuffer()):null;
+      tags=parseId3(head,tail);
+    }catch{}
+    const song=importedSong({title:tags.title,artist:tags.artist,fileName:f.name,
+      lyricsText:tags.lyrics,lyricsSource:tags.lyrics?"embedded":"none"});
+    if(!song.lines.length&&navigator.onLine){
+      const found=await fetchLyricsOnline(song.title,song.artist);
+      if(found){ song.lines=found.lines; song.lyricsSource=found.synced?"lrclib-synced":"lrclib"; }
+    }
+    song.sizeBytes=f.size;
+    try{
+      await songDbTx("readwrite",(st)=>st.put({...song,blob:f}));
+      importedSongs=[...importedSongs.filter(x=>x.id!==song.id),song];
+      added+=1; if(song.lines.length) withLyrics+=1; first??=song;
+      row.textContent=`✅ ${song.title}${song.artist?` — ${song.artist}`:""} · audio stored · `+
+        (song.lines.length
+          ? `lyrics ${song.lyricsSource==="embedded"?"embedded":song.lyricsSource.includes("synced")?"found, synced":"found"} (${song.lines.length} lines)`
+          : "lyrics missing — Find lyrics online or paste");
+    }catch{ row.textContent=`❌ ${f.name} — could not store (storage full?)`;
+      toast(`Could not store ${f.name} — device storage may be full.`); }
+  }
+  renderSongOptions(); renderImportStatus();
+  if(first){
+    songState.song=first; songState.t=0; songState.lastLine=-1;
+    await loadImportedAudio(first); renderSongOptions(); renderLyrics();
+    if(first.lines.length) ingestText(first.lines.map(l=>l.es).join("\n"),
+      {type:"lyrics",label:first.title,category:"entertainment"});
+  }
+  setText("#song-tap-status",
+    `Imported ${added} song(s), ${withLyrics} with lyrics. Stored on this device — plays offline. `+
+    (withLyrics<added?"For the rest: select the song, then Find lyrics online or paste lyrics below.":""));
+}
+for(const id of ["#custom-song-audio","#custom-song-folder"])
+  $(id)?.addEventListener("change",e=>{
+    importAudioFiles(e.target.files||[]); e.target.value=""; });
+$("#btn-song-find-lyrics")?.addEventListener("click",async()=>{
+  const song=songState.song;
+  const title=$("#custom-song-title").value.trim()||song.title;
+  const artist=$("#custom-song-artist")?.value.trim()||song.artist||"";
+  if(!navigator.onLine){ toast("Offline — lyric lookup needs a connection. Paste lyrics instead."); return; }
+  setText("#song-tap-status",`Looking up lyrics for “${title}”…`);
+  const found=await fetchLyricsOnline(title,artist);
+  if(!found){ setText("#song-tap-status","No lyrics found online — paste them below, or use the Genius/Musixmatch/Letras links above."); return; }
+  $("#custom-song-lyrics").value=found.lines.map(l=>l.es).join("\n");
+  songState.pendingLines=found.lines;
+  setText("#song-tap-status",found.synced
+    ?"Synced lyrics found — Save my song to keep them with the audio."
+    :"Lyrics found (untimed) — tap-sync while it plays, then Save my song.");
+});
+$("#btn-song-delete-imported")?.addEventListener("click",async()=>{
+  const song=songState.song;
+  if(!song.imported){ toast("Select an imported song first."); return; }
+  stopSong();
+  try{ await songDbTx("readwrite",(st)=>st.delete(song.id)); }catch{}
+  importedSongs=importedSongs.filter(x=>x.id!==song.id);
+  songState.song=SONGS[0]; songState.t=0; songState.lastLine=-1;
+  await loadImportedAudio(songState.song);
+  renderSongOptions(); renderImportStatus(); renderLyrics();
+  toast(`Removed “${song.title}” from this device.`);
+});
 $("#btn-song-tap")?.addEventListener("click",()=>{
   const player=$("#custom-song-player");
   const t=player&&!player.hidden?player.currentTime:songState.t;
   songState.taps.push(Math.round(t*10)/10);
   setText("#song-tap-status",`Tapped ${songState.taps.length} line(s), last at ${t.toFixed(1)}s.`); });
-$("#btn-song-save-custom")?.addEventListener("click",()=>{
-  const parsed=parseLyrics($("#custom-song-lyrics").value,$("#custom-song-title").value);
+$("#btn-song-save-custom")?.addEventListener("click",async()=>{
+  const title=$("#custom-song-title").value;
+  const artist=$("#custom-song-artist")?.value||"";
+  const text=$("#custom-song-lyrics").value;
+  // Editing an imported song: keep its audio, replace title/artist/lyrics.
+  if(songState.song.imported){
+    const song={...songState.song,title:title.trim()||songState.song.title,
+      artist:artist.trim(),
+      origin:artist.trim()?`${artist.trim()} · your MP3, on this device`:"Your MP3, on this device",
+      lines:songState.taps.length?applyTapSync({lines:lyricsToLines(text)},songState.taps).lines
+        :(songState.pendingLines||lyricsToLines(text)),
+      lyricsSource:songState.taps.length?"tap-sync":(songState.pendingLines?"lrclib":"pasted")};
+    try{
+      const row=await songDbTx("readonly",(st)=>st.get(song.id));
+      await songDbTx("readwrite",(st)=>st.put({...song,blob:row?.blob}));
+      importedSongs=importedSongs.map(x=>x.id===song.id?song:x);
+    }catch{ toast("Could not save — device storage may be full."); return; }
+    songState.song=song; songState.taps=[]; songState.pendingLines=null;
+    if(song.lines.length) ingestText(song.lines.map(l=>l.es).join("\n"),
+      {type:"lyrics",label:song.title,category:"entertainment"});
+    renderSongOptions(); renderLyrics();
+    toast(`Saved “${song.title}” with its audio — plays offline.`); return;
+  }
+  const parsed=parseLyrics(text,title);
   if(!validSong(parsed)){ toast("Paste lyrics first — one line per row."); return; }
   const song=applyTapSync(parsed,songState.taps);
   const saved=[...customSongs().filter(s=>s.title!==song.title),song];
@@ -3236,7 +3392,8 @@ $("#btn-song-save-custom")?.addEventListener("click",()=>{
   ingestText(song.lines.map((l)=>l.es).join("\n"),
     { type: "lyrics", label: song.title, category: song.category || "entertainment" });
   renderSongOptions(); renderLyrics();
-  toast(`Saved “${song.title}” — press Play for the bouncing ball. Look lyrics up via Genius/Musixmatch/Letras links above.`); });
+  toast(`Saved “${song.title}” — press Play for the bouncing ball.`); });
+loadImportedSongs();
 renderSongOptions(); renderLyrics();
 
 

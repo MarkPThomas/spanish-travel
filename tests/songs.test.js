@@ -2,7 +2,8 @@ import test from "node:test"; import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SONGS, timedLines, songDuration, lineAtTime, positionAtTime,
   scoreKaraoke, karaokePoints, parseLyrics, applyTapSync, validSong,
-  lyricLookupLinks } from "../songs.js";
+  lyricLookupLinks, parseId3, parseLrc, lyricsToLines,
+  lrclibUrl, parseLrclib, importedSong } from "../songs.js";
 test("built-in songs are traditional/public-domain with translations", () => {
   assert.ok(SONGS.length >= 8);
   for (const s of SONGS) { assert.ok(validSong(s), s.id);
@@ -44,7 +45,7 @@ test("lyric lookup links out to Genius/Musixmatch/Letras", () => {
   assert.match(links[2].url, /letras\.com\/\?q=Cielito%20lindo$/);
   assert.deepEqual(lyricLookupLinks(""), []);
 });
-test("songs UI wiring v90", () => {
+test("songs UI wiring v91", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -52,8 +53,57 @@ test("songs UI wiring v90", () => {
     "song-highlight","song-hide","song-lyrics","btn-song-play","btn-song-mic",
     "custom-song-audio","custom-song-lyrics","btn-song-tap","song-lookup"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v90</); assert.match(sw, /spanish-app-v90/);
+  assert.match(html, /v91</); assert.match(sw, /spanish-app-v91/);
   assert.match(sw, /"songs\.js"/);
   assert.match(app, /scoreKaraoke/); assert.match(app, /lyricLookupLinks/);
   assert.match(app, /awardStudy\(\{points:pts/);
+});
+
+test("imported MP3: ID3v2.3 title/artist/USLT + ID3v1 fallback", () => {
+  const frame=(id,payload)=>{const b=new Uint8Array(10+payload.length);
+    b.set([...id].map(c=>c.charCodeAt(0))); b[7]=payload.length; b.set(payload,10); return b;};
+  const text=(t)=>new Uint8Array([3,...new TextEncoder().encode(t)]);
+  const uslt=new Uint8Array([3,101,110,103,0,...new TextEncoder().encode("Primera línea\nSegunda")]);
+  const frames=[frame("TIT2",text("Mi canción")),frame("TPE1",text("La Artista")),frame("USLT",uslt)];
+  const size=frames.reduce((a,f)=>a+f.length,0);
+  const head=new Uint8Array(10+size);
+  head.set([0x49,0x44,0x33,3,0,0,(size>>21)&0x7f,(size>>14)&0x7f,(size>>7)&0x7f,size&0x7f]);
+  let p=10; for(const f of frames){head.set(f,p);p+=f.length;}
+  const tags=parseId3(head);
+  assert.equal(tags.title,"Mi canción"); assert.equal(tags.artist,"La Artista");
+  assert.match(tags.lyrics,/Primera línea/);
+  const tail=new Uint8Array(128); tail.set([0x54,0x41,0x47]);
+  tail.set(new TextEncoder().encode("Vieja"),3); tail.set(new TextEncoder().encode("Grupo"),33);
+  const v1=parseId3(new Uint8Array(0),tail);
+  assert.equal(v1.title,"Vieja"); assert.equal(v1.artist,"Grupo");
+  assert.deepEqual(parseId3(new Uint8Array([1,2,3])),{title:"",artist:"",lyrics:""});
+});
+test("imported MP3: LRC synced lyrics + plain fallback", () => {
+  const lines=parseLrc("[00:05.50]Primera\n[00:09]Segunda\n[ti:x]\n");
+  assert.equal(lines.length,2); assert.equal(lines[0].start,5.5);
+  assert.equal(lines[0].dur,3.5); assert.equal(lineAtTime({lines},6),0);
+  assert.equal(parseLrc("sin marcas"),null);
+  assert.equal(lyricsToLines("Uno\nDos").length,2);
+});
+test("imported MP3: LRCLIB url/parse, synced wins, local-only record", () => {
+  assert.match(lrclibUrl("Mi canción","La Artista"),/lrclib\.net\/api\/get\?track_name=Mi/);
+  assert.equal(lrclibUrl(""),"");
+  const synced=parseLrclib({plainLyrics:"Uno",syncedLyrics:"[00:01]Uno\n[00:04]Dos"});
+  assert.equal(synced.synced,true); assert.equal(synced.lines[1].start,4);
+  assert.equal(parseLrclib({plainLyrics:"Uno\nDos"}).lines.length,2);
+  assert.equal(parseLrclib(null),null); assert.equal(parseLrclib({}),null);
+  const rec=importedSong({fileName:"mi_cancion.mp3",lyricsText:""});
+  assert.equal(rec.title,"mi cancion"); assert.equal(rec.imported,true);
+  assert.deepEqual(rec.lines,[]); assert.equal(rec.lyricsSource,"none");
+});
+test("imported MP3 UI wiring v91: multi import, IndexedDB, offline", () => {
+  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+  for(const id of ["custom-song-artist","song-import-status",
+    "btn-song-find-lyrics","btn-song-delete-imported"])
+    assert.match(html,new RegExp(`id="${id}"`));
+  assert.match(html,/id="custom-song-audio"[^>]*multiple/);
+  assert.match(app,/indexedDB\.open\("spanish-songs-db"/);
+  assert.match(app,/importAudioFiles/); assert.match(app,/parseId3/);
+  assert.match(app,/fetchLyricsOnline/);
 });

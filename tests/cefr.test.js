@@ -36,10 +36,10 @@ test("estimateBand needs evidence", () => {
   assert.equal(estimateBand(90, 3), "—"); assert.equal(estimateBand(10, 50), "A1");
   assert.equal(estimateBand(95, 50), "C2"); assert.equal(categoryBand("idioms"), "C1");
   assert.equal(itemBand({ category: "idioms" }, 4), "C2"); });
-test("UI wiring v90", () => {
+test("UI wiring v91", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /id="cefr-levels"/); assert.match(html, /not official certification/);
-  assert.match(html, /v90</); assert.match(app, /recordCefrResult/); assert.match(app, /data-cefr/);
-  assert.match(sw, /spanish-app-v90/); assert.match(sw, /"cefr\.js"/); });
+  assert.match(html, /v91</); assert.match(app, /recordCefrResult/); assert.match(app, /data-cefr/);
+  assert.match(sw, /spanish-app-v91/); assert.match(sw, /"cefr\.js"/); });

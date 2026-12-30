@@ -1,4 +1,4 @@
-// Domain model v90: LexicalUnit entity, relations, per-user state
+// Domain model v91: LexicalUnit entity, relations, per-user state
 // separation, adapters over legacy shapes, repository index.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -84,9 +84,9 @@ test("mesh/practice delegate to domain primitives (no duplicate logic)", () => {
   assert.match(mesh, /from "\.\/domain\.js"/);
 });
 
-test("UI wiring v90: domain precached, version stamp", () => {
+test("UI wiring v91: domain precached, version stamp", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(html, /v90</); assert.match(sw, /spanish-app-v90/);
+  assert.match(html, /v91</); assert.match(sw, /spanish-app-v91/);
   assert.match(sw, /"domain\.js"/);
 });

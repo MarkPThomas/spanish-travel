@@ -270,7 +270,7 @@ test("UI wiring: compact toggles beneath card, score beside difficulty, SW v72",
   assert.match(app, /spokenAttempt = await listenOnce\(/);
   assert.match(app, /autoAdvanceTimer = setTimeout\(advanceAfterResult, 1100\);/);
   assert.doesNotMatch(html, /data-grade|How did you do/);
-  assert.match(sw, /spanish-app-v90/);
+  assert.match(sw, /spanish-app-v91/);
   assert.match(sw, /"session-mode\.js"/);
 });
 
