@@ -61,7 +61,7 @@ test("UI wiring v91", () => {
   for (const id of ["contrast-set", "steps-verb", "btn-handsfree",
     "input-hours", "match-timed", "read-status-legend"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v93</); assert.match(sw, /spanish-app-v93/);
+  assert.match(html, /v94</); assert.match(sw, /spanish-app-v94/);
   assert.match(sw, /"gaps\.js"/);
   assert.match(app, /buildContrastRound/); assert.match(app, /handsFreeScript/);
   assert.match(app, /statusForSegment/); assert.match(app, /timedMatchResult/);

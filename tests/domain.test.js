@@ -87,6 +87,6 @@ test("mesh/practice delegate to domain primitives (no duplicate logic)", () => {
 test("UI wiring v91: domain precached, version stamp", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(html, /v93</); assert.match(sw, /spanish-app-v93/);
+  assert.match(html, /v94</); assert.match(sw, /spanish-app-v94/);
   assert.match(sw, /"domain\.js"/);
 });
