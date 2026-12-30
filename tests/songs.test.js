@@ -53,7 +53,7 @@ test("songs UI wiring v91", () => {
     "song-highlight","song-hide","song-lyrics","btn-song-play","btn-song-mic",
     "custom-song-audio","custom-song-lyrics","btn-song-tap","song-lookup"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v91</); assert.match(sw, /spanish-app-v91/);
+  assert.match(html, /v92</); assert.match(sw, /spanish-app-v92/);
   assert.match(sw, /"songs\.js"/);
   assert.match(app, /scoreKaraoke/); assert.match(app, /lyricLookupLinks/);
   assert.match(app, /awardStudy\(\{points:pts/);
@@ -106,4 +106,45 @@ test("imported MP3 UI wiring v91: multi import, IndexedDB, offline", () => {
   assert.match(app,/indexedDB\.open\("spanish-songs-db"/);
   assert.match(app,/importAudioFiles/); assert.match(app,/parseId3/);
   assert.match(app,/fetchLyricsOnline/);
+});
+test("playlist import v92: m3u/pls parse + auto-match", async () => {
+  const { parsePlaylist, matchPlaylist, playlistKey } =
+    await import("../songs.js");
+  const m3u = parsePlaylist(
+    "#EXTM3U\n#EXTINF:213,Manu Chao - Clandestino\n" +
+    "../Music/Manu Chao/01 Clandestino.mp3\n" +
+    "#EXTINF:-1,Juanes - A Dios le pido\nMusic/a-dios-le-pido.mp3\n" +
+    "#EXTINF:180,Solo Título\nmissing.mp3\n", "Español.m3u8");
+  assert.equal(m3u.length, 3);
+  assert.deepEqual([m3u[0].artist, m3u[0].title, m3u[0].duration],
+    ["Manu Chao", "Clandestino", 213]);
+  assert.equal(m3u[1].fileName, "a-dios-le-pido.mp3");
+  const pls = parsePlaylist(
+    "[playlist]\nNumberOfEntries=1\nFile1=C:\\Music\\x.mp3\n" +
+    "Title1=Artista - Canción\nLength1=200\n", "lista.pls");
+  assert.deepEqual([pls[0].artist, pls[0].title, pls[0].fileName],
+    ["Artista", "Canción", "x.mp3"]);
+  assert.deepEqual(parsePlaylist("#EXTM3U\n# nothing here", "x.m3u"), []);
+  assert.equal(playlistKey("01 - Clandestino.MP3"), "clandestino");
+  const files = [{ name: "Clandestino.mp3" },
+    { name: "Juanes - A Dios Le Pido.mp3" }, { name: "unrelated.mp3" }];
+  const r = matchPlaylist(m3u, files);
+  assert.equal(r.matched.length, 2);
+  assert.equal(r.matched[0].file.name, "Clandestino.mp3");
+  assert.deepEqual(r.unmatchedTracks.map((t) => t.title), ["Solo Título"]);
+  assert.deepEqual(r.unmatchedFiles.map((f) => f.name), ["unrelated.mp3"]);
+});
+test("playlist import UI wiring v92: picker, guidance, match flow", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  for (const id of ["custom-song-playlist", "song-playlist-tracks",
+    "song-playlist-status", "custom-song-playlist-audio",
+    "custom-song-playlist-folder"])
+    assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(html, /accept="\.m3u,\.m3u8,\.pls/);
+  assert.match(html, /iSyncr → Playlists/);
+  assert.match(html, /My Files/);
+  assert.match(html, /id="app-version">v92</);
+  assert.match(app, /parsePlaylist/); assert.match(app, /matchPlaylist/);
+  assert.match(app, /pendingPlaylist/);
 });

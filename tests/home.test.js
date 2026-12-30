@@ -71,7 +71,7 @@ test("UI wiring v91: Home tab first, history/awards/levels/leaderboard", () => {
     "history-log", "history-filter", "awards-collection", "levels-unlocked",
     "personal-bests", "lb-optin", "leaderboard-rows"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v91</); assert.match(app, /renderHome/);
+  assert.match(html, /v92</); assert.match(app, /renderHome/);
   assert.match(app, /leaderboardEntry/);
-  assert.match(sw, /spanish-app-v91/); assert.match(sw, /"home\.js"/);
+  assert.match(sw, /spanish-app-v92/); assert.match(sw, /"home\.js"/);
 });

@@ -39,8 +39,8 @@ test("UI wiring v91 + COMPETITIVE.md differentiators", () => {
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const doc = readFileSync(new URL("../COMPETITIVE.md", import.meta.url), "utf8");
-  assert.match(html, /id="weekly-quest"/); assert.match(html, /v91</);
-  assert.match(app, /difficultWords/); assert.match(sw, /spanish-app-v91/);
+  assert.match(html, /id="weekly-quest"/); assert.match(html, /v92</);
+  assert.match(app, /difficultWords/); assert.match(sw, /spanish-app-v92/);
   assert.match(sw, /"competitive\.js"/);
   for (const name of ["Duolingo","Dreaming Spanish","Kwiziq","italki"])
     assert.match(doc, new RegExp(name));

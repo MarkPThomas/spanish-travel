@@ -286,3 +286,95 @@ export function importedSong({ id, title, artist, fileName, lyricsText, lyricsSo
     lines: lyricsText ? lyricsToLines(lyricsText) : [],
   };
 }
+
+// ---- Playlist files (.m3u/.m3u8/.pls) -----------------------------------
+// Android's audio picker is one flat list with no paths, so a playlist
+// file is the map: parse its track list, then auto-match the MP3s the
+// user selects (files or a whole folder) against it. Playlist and audio
+// stay on the device; nothing is uploaded or committed.
+const baseName = (p) => String(p || "").split(/[\\/]/).pop().trim();
+/** Parse .m3u/.m3u8 (EXTINF artist/title) or .pls (File/Title/Length)
+ *  playlist text -> [{path, fileName, title, artist, duration}]. */
+export function parsePlaylist(text, fileName = "") {
+  const src = String(text || "").replace(/^\uFEFF/, "");
+  const tracks = [];
+  if (/\.pls$/i.test(fileName) || /^\s*\[playlist\]/i.test(src)) {
+    const files = {}, titles = {}, lengths = {};
+    for (const row of src.split(/\r?\n/)) {
+      const m = row.match(/^\s*(File|Title|Length)(\d+)\s*=\s*(.*)$/i);
+      if (!m) continue;
+      const [, kind, n, val] = m;
+      if (/file/i.test(kind)) files[n] = val.trim();
+      else if (/title/i.test(kind)) titles[n] = val.trim();
+      else lengths[n] = Number(val) || 0;
+    }
+    for (const n of Object.keys(files).sort((a, b) => a - b)) {
+      const path = files[n]; if (!path) continue;
+      let title = titles[n] || "", artist = "";
+      const dash = title.match(/^(.+?)\s+-\s+(.+)$/);
+      if (dash) { artist = dash[1].trim(); title = dash[2].trim(); }
+      tracks.push({ path, fileName: baseName(path), title, artist,
+        duration: lengths[n] || 0 });
+    }
+    return tracks;
+  }
+  let pending = null;
+  for (const row of src.split(/\r?\n/)) {
+    const line = row.trim();
+    if (!line) continue;
+    if (line.startsWith("#EXTINF:")) {
+      const m = line.match(/^#EXTINF:\s*(-?\d+(?:\.\d+)?)[^,]*,\s*(.*)$/) ||
+        line.match(/^#EXTINF:\s*(-?\d+(?:\.\d+)?)\s*(.*)$/);
+      let title = (m?.[2] || "").trim(), artist = "";
+      const dash = title.match(/^(.+?)\s+-\s+(.+)$/);
+      if (dash) { artist = dash[1].trim(); title = dash[2].trim(); }
+      pending = { title, artist, duration: Math.max(0, Number(m?.[1]) || 0) };
+    } else if (line.startsWith("#")) {
+      continue;
+    } else {
+      tracks.push({ path: line, fileName: baseName(line),
+        title: pending?.title || "", artist: pending?.artist || "",
+        duration: pending?.duration || 0 });
+      pending = null;
+    }
+  }
+  return tracks;
+}
+/** Accent/case/punctuation-insensitive key; drops extension and a
+ *  leading track number ("01 - ", "1. ") so iTunes/iSyncr names match. */
+export function playlistKey(name) {
+  return normalizeText(baseName(name).replace(/\.[^.]+$/, ""))
+    .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ")
+    .replace(/^\d{1,3}\s+/, "").trim();
+}
+/** Match playlist tracks to selected files ([{name, webkitRelativePath}]).
+ *  Exact filename first, then artist+title, then title alone, each file
+ *  used once. Returns {matched:[{track,file}], unmatchedTracks,
+ *  unmatchedFiles}. */
+export function matchPlaylist(tracks, files) {
+  const pool = [...(files || [])];
+  const take = (pred) => {
+    const i = pool.findIndex(pred);
+    return i < 0 ? null : pool.splice(i, 1)[0];
+  };
+  const fileKeys = (f) => [playlistKey(f.name),
+    playlistKey(f.webkitRelativePath || "")].filter(Boolean);
+  const matched = [], unmatchedTracks = [];
+  for (const track of tracks || []) {
+    const nameKey = playlistKey(track.fileName || track.path);
+    const titleKey = playlistKey(track.title);
+    const artistKey = playlistKey(track.artist);
+    const file =
+      (nameKey && take((f) => fileKeys(f).includes(nameKey))) ||
+      (titleKey && artistKey && take((f) => {
+        const k = fileKeys(f).join(" ");
+        return k.includes(titleKey) && k.includes(artistKey);
+      })) ||
+      (titleKey && take((f) => fileKeys(f).some((k) =>
+        k === titleKey || k.endsWith(` ${titleKey}`)))) ||
+      null;
+    if (file) matched.push({ track, file });
+    else unmatchedTracks.push(track);
+  }
+  return { matched, unmatchedTracks, unmatchedFiles: pool };
+}

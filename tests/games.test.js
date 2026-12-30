@@ -64,8 +64,8 @@ test("UI wiring v91: Games tab, canvas stylus, paper OCR", () => {
   assert.match(html, /data-view="games"/); assert.match(html, /id="view-games"/);
   assert.match(html, /id="crossword-grid"/); assert.match(html, /id="hand-canvas"/);
   assert.match(html, /id="hand-photo"[^>]*capture="environment"/);
-  assert.match(html, /v91</);
+  assert.match(html, /v92</);
   assert.match(app, /generateCrossword/); assert.match(app, /pointerdown/);
   assert.match(app, /gradeHandUi\(text, "handwriting-paper"\)/);
   assert.match(app, /source: "crossword"/); assert.match(app, /source: "fill-game"/);
-  assert.match(sw, /spanish-app-v91/); assert.match(sw, /"games\.js"/); });
+  assert.match(sw, /spanish-app-v92/); assert.match(sw, /"games\.js"/); });

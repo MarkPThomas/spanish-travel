@@ -60,7 +60,7 @@ import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
 import { SONGS, timedLines, songDuration, positionAtTime, wordsOf,
   scoreKaraoke, karaokePoints, parseLyrics, applyTapSync, validSong,
   lyricLookupLinks, parseId3, lrclibUrl, parseLrclib,
-  importedSong, lyricsToLines } from "./songs.js";
+  importedSong, lyricsToLines, parsePlaylist, matchPlaylist } from "./songs.js";
 import { PERSONAS, PERSONALITIES, COUNTRIES, personaById, countryById,
   styledLine, scoreReply, feedbackFor, startTrack, currentNode,
   advanceTrack, personaPoints, templateTurn, validRemoteEndpoint,
@@ -3281,7 +3281,7 @@ async function fetchLyricsOnline(title, artist){
     return parseLrclib(await res.json());
   }catch{ return null; }
 }
-async function importAudioFiles(files){
+async function importAudioFiles(files, metaByFile=null){
   const list=[...files].filter(f=>/\.(mp3|m4a|ogg|wav)$/i.test(f.name)||f.type.startsWith("audio/"));
   if(!list.length){ toast("No audio files in that selection."); return; }
   try{ await navigator.storage?.persist?.(); }catch{}
@@ -3298,7 +3298,8 @@ async function importAudioFiles(files){
       const tail=f.size>128?new Uint8Array(await f.slice(f.size-128).arrayBuffer()):null;
       tags=parseId3(head,tail);
     }catch{}
-    const song=importedSong({title:tags.title,artist:tags.artist,fileName:f.name,
+    const meta=metaByFile?.get(f);
+    const song=importedSong({title:tags.title||meta?.title,artist:tags.artist||meta?.artist,fileName:f.name,
       lyricsText:tags.lyrics,lyricsSource:tags.lyrics?"embedded":"none"});
     if(!song.lines.length&&navigator.onLine){
       const found=await fetchLyricsOnline(song.title,song.artist);
@@ -3330,6 +3331,54 @@ async function importAudioFiles(files){
 for(const id of ["#custom-song-audio","#custom-song-folder"])
   $(id)?.addEventListener("change",e=>{
     importAudioFiles(e.target.files||[]); e.target.value=""; });
+// Playlist-first import: the playlist file is the map through Android's
+// flat audio list. Parse it, show tracks, then auto-match selected
+// MP3s/folder and import only the matches.
+let pendingPlaylist=null;
+function renderPlaylistTracks(tracks, matchedKeys=null){
+  const ul=$("#song-playlist-tracks"); if(!ul) return;
+  ul.innerHTML=tracks.map((t,i)=>{
+    const mark=matchedKeys?(matchedKeys.has(i)?"✅":"⚠️ no file selected"):"🎵";
+    const label=t.title?`${t.title}${t.artist?` — ${t.artist}`:""}`:t.fileName;
+    return `<li>${mark} ${esc(label)}</li>`; }).join("");
+}
+$("#custom-song-playlist")?.addEventListener("change",async e=>{
+  const f=e.target.files?.[0]; e.target.value="";
+  if(!f) return;
+  let tracks=[];
+  try{ tracks=parsePlaylist(await f.text(), f.name); }catch{}
+  if(!tracks.length){
+    pendingPlaylist=null; renderPlaylistTracks([]);
+    $("#song-playlist-match-row")?.setAttribute("hidden","");
+    setText("#song-playlist-status",
+      `No tracks found in ${f.name} — is it an .m3u/.m3u8/.pls playlist?`);
+    return;
+  }
+  pendingPlaylist={name:f.name,tracks};
+  renderPlaylistTracks(tracks);
+  $("#song-playlist-match-row")?.removeAttribute("hidden");
+  setText("#song-playlist-status",
+    `“${f.name}”: ${tracks.length} track(s). Now select the matching MP3s `+
+    `or a whole folder (e.g. Internal storage → Music) — only playlist `+
+    `tracks are imported, everything else is ignored.`);
+});
+for(const id of ["#custom-song-playlist-audio","#custom-song-playlist-folder"])
+  $(id)?.addEventListener("change",e=>{
+    const files=[...(e.target.files||[])]; e.target.value="";
+    if(!pendingPlaylist){ toast("Pick a playlist file first."); return; }
+    const {matched,unmatchedTracks,unmatchedFiles}=
+      matchPlaylist(pendingPlaylist.tracks,files);
+    const matchedIdx=new Set(matched.map(m=>pendingPlaylist.tracks.indexOf(m.track)));
+    renderPlaylistTracks(pendingPlaylist.tracks,matchedIdx);
+    setText("#song-playlist-status",
+      `Matched ${matched.length} of ${pendingPlaylist.tracks.length} playlist track(s)`+
+      (unmatchedTracks.length?`; no file for: ${unmatchedTracks.map(t=>t.title||t.fileName).join(", ")}`:"")+
+      (unmatchedFiles.length?`; ${unmatchedFiles.length} selected file(s) not in the playlist, ignored.`:"")+
+      (matched.length?" Importing matches…":" Select the folder that holds these songs and try again."));
+    if(matched.length)
+      importAudioFiles(matched.map(m=>m.file),
+        new Map(matched.map(m=>[m.file,m.track])));
+  });
 $("#btn-song-find-lyrics")?.addEventListener("click",async()=>{
   const song=songState.song;
   const title=$("#custom-song-title").value.trim()||song.title;

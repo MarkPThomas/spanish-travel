@@ -65,7 +65,7 @@ test("talk UI wiring v91", () => {
     "persona-chat", "persona-choices", "persona-input",
     "btn-persona-send", "btn-persona-mic"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v91</); assert.match(sw, /spanish-app-v91/);
+  assert.match(html, /v92</); assert.match(sw, /spanish-app-v92/);
   assert.match(sw, /"personas\.js"/);
   assert.match(app, /scoreReply/); assert.match(app, /remoteRequest/);
   assert.match(app, /source: "persona"/);

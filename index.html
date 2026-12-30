@@ -14,7 +14,7 @@
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v91</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v92</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav>
     <button data-view="home" class="tab active">Home</button>
     <button data-view="review" class="tab">Review</button>
@@ -565,6 +565,26 @@
         <input id="custom-song-audio" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple hidden></label>
       <label class="button">📁 Import a whole folder
         <input id="custom-song-folder" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple webkitdirectory hidden></label></div>
+      <div class="row"><label class="button">📋 Import a playlist file (.m3u/.m3u8/.pls)
+        <input id="custom-song-playlist" type="file" accept=".m3u,.m3u8,.pls,audio/x-mpegurl,audio/mpegurl" hidden></label></div>
+      <p class="muted">Android's audio picker is one long flat list with no
+      paths, so start from the playlist instead: pick the playlist file,
+      check its track list below, then select the matching MP3s (or a whole
+      folder) and only those tracks are imported. iSyncr playlists usually
+      live in <strong>Internal storage → iSyncr → Playlists</strong>;
+      doubleTwist/iTunes syncs often put them in <strong>Internal storage
+      → Music</strong> (sometimes a Playlists subfolder). In the picker,
+      tap the menu (☰) → <strong>Internal storage</strong> to browse by
+      folder instead of the flat Audio list; or in <strong>My Files</strong>,
+      open Internal storage → iSyncr → Playlists to see the exact file name
+      first, then pick that same file here.</p>
+      <p class="muted" id="song-playlist-status" role="status"></p>
+      <ul id="song-playlist-tracks" class="muted"></ul>
+      <div class="row" id="song-playlist-match-row" hidden>
+        <label class="button">🎵 Select matching MP3s
+          <input id="custom-song-playlist-audio" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple hidden></label>
+        <label class="button">📁 Or select a whole folder
+          <input id="custom-song-playlist-folder" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple webkitdirectory hidden></label></div>
       <ul id="song-import-list" class="muted"></ul>
       <p class="muted">Pre-seed now while you have data: pick the whole playlist at once. Title/artist and any embedded
       lyrics are read from the file; if online, missing lyrics are

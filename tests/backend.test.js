@@ -45,7 +45,7 @@ test("app contract: provider choice, backend URL, token, test connection v91", (
   const doc = readFileSync(new URL("../BACKEND.md", import.meta.url), "utf8");
   for (const id of ["ai-provider", "ai-endpoint", "ai-token", "btn-ai-test"])
     assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /v91</); assert.match(sw, /spanish-app-v91/);
+  assert.match(html, /v92</); assert.match(sw, /spanish-app-v92/);
   assert.match(app, /spanish-ai-provider/); assert.match(app, /btn-ai-test/);
   assert.match(fn, /ANTHROPIC_API_KEY/); assert.match(fn, /OPENAI_API_KEY/);
   assert.match(fn, /APP_TOKEN/); assert.match(doc, /supabase functions deploy persona-chat/);

@@ -44,7 +44,7 @@ test("category mesh UI wiring v91", () => {
   for (const id of ["mesh-mode-categories", "catmesh-search", "catmesh-random",
     "catmesh-back", "catmesh-breadcrumb", "catmesh-detail", "catmesh-drill"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v91</); assert.match(sw, /spanish-app-v91/);
+  assert.match(html, /v92</); assert.match(sw, /spanish-app-v92/);
   assert.match(app, /renderCatMesh/); assert.match(app, /categoryNeighbors/);
   assert.match(app, /Drill this category/); assert.match(app, /Build plan from here/);
 });
