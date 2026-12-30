@@ -92,10 +92,10 @@ test("UI wiring v91", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(html, /v94</); assert.match(html, /id="ingested-list"/);
+  assert.match(html, /v95</); assert.match(html, /id="ingested-list"/);
   assert.match(html, /id="ingest-optin"/);
   assert.match(app, /ingestText\(text, \{ type: "ocr"/);
   assert.match(app, /type: "lyrics"/);
   assert.match(app, /drillableCards\(ingestLib\)/);
-  assert.match(sw, /spanish-app-v94/); assert.match(sw, /"ingest\.js"/);
+  assert.match(sw, /spanish-app-v95/); assert.match(sw, /"ingest\.js"/);
 });

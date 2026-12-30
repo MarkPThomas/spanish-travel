@@ -16,5 +16,5 @@ test("phrases tagged by tense",()=>{
 test("UI wiring tense focus, SW v72",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
-  assert.match(html,/id="verb-tense-focus"/); assert.match(html,/tense:future/);
-  assert.match(html,/v94</); assert.match(sw,/spanish-app-v94/);});
+  assert.match(html,/id="verb-tense-focus"/); assert.match(html,/id="phrase-group"/);
+  assert.match(html,/v95</); assert.match(sw,/spanish-app-v95/);});

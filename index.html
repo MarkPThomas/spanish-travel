@@ -9,12 +9,12 @@
 <title>Español de Montaña — Travel Spanish</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=94">
+<link rel="stylesheet" href="styles.css?v=95">
 </head>
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p class="muted"><span id="net-status">Offline-first · works without signal</span> · <span id="app-version">v94</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <p class="muted"><span id="net-status">Offline-first · works without signal</span> · <span id="app-version">v95</span> <button id="btn-check-update" type="button">Check for update</button></p>
   <nav id="main-nav" aria-label="Main sections">
     <button data-main="study" class="tab main-tab">Study</button>
     <button data-main="play" class="tab main-tab">Play &amp; explore</button>
@@ -274,21 +274,11 @@
       <div id="closed-sets" class="row"></div>
       <p class="muted">Finite lists with a real denominator: tap a set to drill it. % = mature in SRS.</p>
     </details>
-    <div class="row"><label>Category
-      <select id="phrase-category" aria-label="Phrase category">
-        <option value="">All phrases</option>
-        <optgroup label="Phrase sets"><option value="set:travel">Travel phrases</option>
-        <option value="set:refugio">Refugio phrases</option><option value="set:food">Food phrases</option>
-        <option value="set:guide">Guide phrases</option><option value="set:shopping">Shopping phrases</option><option value="set:drinks">Drinks phrases</option><option value="set:seafood">Seafood phrases</option><option value="set:animals">Animal phrases</option></optgroup>
-        <optgroup label="Category — mixed types (vocab + phrases)">
-        <option value="travel">Travel (mixed)</option><option value="food">Food / eating (mixed)</option><option value="shopping">Shopping / transactions (mixed)</option><option value="drinks">Drinks (mixed)</option><option value="seafood">Seafood (mixed)</option><option value="animals">Animals (mixed)</option>
-        <option value="mountaineering">Mountaineering (mixed)</option>
-        <option value="lodging">Lodging (mixed)</option><option value="counting">Counting (mixed)</option>
-        <option value="dates">Dates (mixed)</option><option value="weather">Weather (mixed)</option>
-        <option value="feelings">Feelings (mixed)</option></optgroup>
-        <optgroup label="Tense (phrases)"><option value="tense:present">Present phrases</option>
-        <option value="tense:past">Past phrases</option><option value="tense:future">Future phrases</option>
-        <option value="tense:imperative">Imperative phrases</option></optgroup></select></label>
+    <div class="row"><label>Group
+      <select id="phrase-group" aria-label="Phrase group"></select></label>
+      <label>Section
+      <select id="phrase-category" aria-label="Phrase section">
+        <option value="">All phrases</option></select></label>
       <button id="btn-phrase-new">New session</button></div>
     <div class="review-instructions"><p id="phrase-instruction" class="review-prompt" role="status"></p></div>
     <p id="phrase-queue" class="muted queue-info"></p>

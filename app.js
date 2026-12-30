@@ -43,7 +43,8 @@ import { speak, listenOnce, recognitionAvailable,
   ttsAvailable, rateLabel } from "./speech.js";
 import { AREA_LABELS, normalizeSettings, effectiveRate, rateForCard }
   from "./modality.js";
-import { PHRASES, phrasesFor, phraseChoices, phrasesByTense } from "./phrases.js";
+import { PHRASES, phrasesFor, phraseChoices, phrasesByTense,
+  PHRASE_GROUPS, phraseSubcategories } from "./phrases.js";
 import { normalizePractice, rollPractice, orderQueue, mixedCategoryPool, choicesFor } from "./practice.js";
 import { CLOSED_SETS, CLOSED_ITEMS, closedSet, completionText } from "./closed.js";
 import { emptyGame, ensureGame, recordStudy, skillsForMode, skillProficiency,
@@ -2753,6 +2754,21 @@ $("#btn-phrase-submit")?.addEventListener("click",submitPhrase);
 $("#btn-phrase-next")?.addEventListener("click",nextPhrase);
 $("#btn-phrase-new")?.addEventListener("click",startPhraseSession);
 $("#phrase-category")?.addEventListener("change",startPhraseSession);
+function renderPhrasePicker(){
+  const groupSel=$("#phrase-group"), catSel=$("#phrase-category");
+  if(!groupSel||!catSel) return;
+  if(!(groupSel.options?.length)) for(const g of PHRASE_GROUPS){
+    const o=document.createElement("option"); o.value=g.id;
+    o.textContent=g.id==="all"?`${g.label} (${PHRASES.length})`:g.label;
+    (groupSel.append?groupSel.append(o):groupSel.appendChild?.(o)); }
+  const subs=phraseSubcategories(groupSel.value||"all");
+  catSel.innerHTML="";
+  for(const sub of subs){ const o=document.createElement("option");
+    o.value=sub.value; o.textContent=sub.label;
+    (catSel.append?catSel.append(o):catSel.appendChild?.(o)); }
+}
+$("#phrase-group")?.addEventListener("change",()=>{ renderPhrasePicker(); startPhraseSession(); });
+renderPhrasePicker();
 $("#phrase-attempt")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitPhrase();});
 
   renderClosedSets(); startPhraseSession();
@@ -4299,3 +4315,85 @@ function finishMatchTimer() {
     label: `Timed Match ${result.time}` });
 }
 $("#match-timed")?.addEventListener("change", newMatchRound);
+
+// Double-tap peek (Dec 30): double-tap any Spanish word -> tooltip with
+// infinitive/person/tense/English for verbs, gloss+context otherwise.
+// No jump buttons (interrupts flow); double-tap tooltip closes. Not
+// during a quiz before submit; after an attempted answer, and anywhere
+// outside quizzes, it works.
+import { peekWord } from "./peek.js";
+let peekTip = null, peekMark = null, lastTap = { t: 0, x: 0, y: 0 };
+function closePeek() {
+  peekTip?.remove(); peekTip = null;
+  if (peekMark) { peekMark.replaceWith(...peekMark.childNodes); peekMark = null; }
+}
+function peekAllowed(target) {
+  if (target.closest("input,textarea,select,button,a,canvas")) return false;
+  // Quiz guard: review before submit, match/games gameplay, verb matrix
+  // before its tense is submitted (cells are inputs/buttons anyway).
+  if (target.closest("#view-review") && !currentResult) return false;
+  if (target.closest("#view-match,#view-games")) return false;
+  return true;
+}
+function wordAt(x, y) {
+  const range = document.caretRangeFromPoint?.(x, y);
+  const node = range?.startContainer;
+  if (!node || node.nodeType !== 3) return null;
+  const text = node.textContent, off = range.startOffset;
+  const re = /[\p{L}\p{M}]+/gu; let m, prev = "";
+  while ((m = re.exec(text))) {
+    if (off >= m.index && off <= m.index + m[0].length)
+      return { node, word: m[0], prev, start: m.index,
+        end: m.index + m[0].length };
+    prev = m[0];
+  }
+  return null;
+}
+function showPeek(x, y, target) {
+  if (!peekAllowed(target)) return;
+  const hit = wordAt(x, y);
+  if (!hit) return;
+  const info = peekWord(DECK, hit.word, hit.prev);
+  if (!info) return;
+  closePeek();
+  // Highlight the word/region, scroll its phrase to top of viewport,
+  // tooltip beneath it.
+  const range = document.createRange();
+  range.setStart(hit.node, hit.start); range.setEnd(hit.node, hit.end);
+  peekMark = document.createElement("mark");
+  peekMark.className = "peek-mark";
+  try { range.surroundContents(peekMark); } catch { peekMark = null; }
+  const anchor = peekMark || hit.node.parentElement;
+  anchor.scrollIntoView({ block: "start", behavior: "smooth" });
+  peekTip = document.createElement("div");
+  peekTip.className = "peek-tip"; peekTip.setAttribute("role", "tooltip");
+  const title = document.createElement("strong");
+  title.textContent = info.title; peekTip.append(title);
+  for (const line of info.lines) {
+    const div = document.createElement("div"); div.textContent = line;
+    peekTip.append(div);
+  }
+  document.body.append(peekTip);
+  const place = () => {
+    if (!peekTip) return;
+    const r = anchor.getBoundingClientRect();
+    peekTip.style.left = `${Math.max(8, Math.min(r.left + scrollX,
+      innerWidth - peekTip.offsetWidth - 8))}px`;
+    peekTip.style.top = `${r.bottom + scrollY + 6}px`;
+  };
+  requestAnimationFrame(place); setTimeout(place, 350);
+  peekTip.addEventListener("dblclick", closePeek);
+}
+document.addEventListener?.("dblclick", (e) => {
+  if (peekTip?.contains(e.target)) { closePeek(); return; }
+  showPeek(e.clientX, e.clientY, e.target);
+});
+document.addEventListener?.("touchend", (e) => {
+  const t = e.changedTouches[0], now = Date.now();
+  if (peekTip?.contains(e.target) &&
+      now - lastTap.t < 400) { closePeek(); lastTap.t = 0; return; }
+  if (now - lastTap.t < 400 &&
+      Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 40) {
+    showPeek(t.clientX, t.clientY, e.target); lastTap.t = 0;
+  } else lastTap = { t: now, x: t.clientX, y: t.clientY };
+}, { passive: true });

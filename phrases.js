@@ -272,3 +272,38 @@ export function tenseOfPhrase(es){
 }
 for(const p of PHRASES){ p.tense=tenseOfPhrase(p.es); p.tenses=[...new Set([p.tense,tenseOfPhrase(p.replyEs)])]; }
 export const phrasesByTense=(t)=>PHRASES.filter(p=>p.tenses.includes(t));
+
+// Two-level phrase picker (Dec 30): broad group -> precise subcategory,
+// each with counts, instead of one long scrolling list.
+export const PHRASE_GROUPS = [
+  { id: "all", label: "All phrases", categories: [] },
+  { id: "travel", label: "Travel & logistics",
+    categories: ["travel","refugio","guide","transportation","currency","business","shopping"] },
+  { id: "food", label: "Food & drink",
+    categories: ["food","drinks","seafood","cocktails","ceviche","asado","fruits","vegetables"] },
+  { id: "nature", label: "Nature & mountains",
+    categories: ["geography","snow-ice","clouds","glaciers","water","animals","sea-animals","land-animals","birds","insects"] },
+  { id: "life", label: "People, places & things",
+    categories: ["buildings","relations","anatomy","stem","measurements","positional","comparative"] },
+  { id: "fun", label: "Sports & going out",
+    categories: ["sports","entertainment","dancing"] },
+  { id: "vehicles", label: "Vehicles",
+    categories: ["cars","boats","bicycles","motorcycles"] },
+  { id: "mixed", label: "Mixed vocab + phrases", categories: [] },
+  { id: "tense", label: "By tense", categories: [] },
+];
+export const phraseCount = (cat) => PHRASES.filter((p) => p.category === cat).length;
+export function phraseSubcategories(groupId) {
+  const group = PHRASE_GROUPS.find((g) => g.id === groupId);
+  if (!group || groupId === "all")
+    return [{ value: "", label: `All phrases (${PHRASES.length})` }];
+  if (groupId === "mixed")
+    return ["travel","food","shopping","drinks","seafood","animals",
+      "mountaineering","lodging","counting","dates","weather","feelings"]
+      .map((c) => ({ value: c, label: `${c} (mixed)` }));
+  if (groupId === "tense")
+    return ["present","past","future","imperative"].map((t) =>
+      ({ value: `tense:${t}`, label: `${t} (${phrasesByTense(t).length})` }));
+  return group.categories.map((c) =>
+    ({ value: `set:${c}`, label: `${c} (${phraseCount(c)})` }));
+}

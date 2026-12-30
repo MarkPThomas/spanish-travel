@@ -10,8 +10,8 @@ test("system theme everywhere v91", () => {
   assert.match(html, /<meta name="color-scheme" content="light dark">/);
   assert.match(html, /theme-color" media="\(prefers-color-scheme: light\)"/);
   assert.match(html, /theme-color" media="\(prefers-color-scheme: dark\)"/);
-  assert.match(html, /id="app-version">v94</);
-  assert.match(read("sw.js"), /spanish-app-v94/);
+  assert.match(html, /id="app-version">v95</);
+  assert.match(read("sw.js"), /spanish-app-v95/);
   const css = read("styles.css");
   assert.match(css, /color-scheme:light dark/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)/);

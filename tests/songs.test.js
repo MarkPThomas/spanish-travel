@@ -53,7 +53,7 @@ test("songs UI wiring v91", () => {
     "song-highlight","song-hide","song-lyrics","btn-song-play","btn-song-mic",
     "custom-song-audio","custom-song-lyrics","btn-song-tap","song-lookup"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v94</); assert.match(sw, /spanish-app-v94/);
+  assert.match(html, /v95</); assert.match(sw, /spanish-app-v95/);
   assert.match(sw, /"songs\.js"/);
   assert.match(app, /scoreKaraoke/); assert.match(app, /lyricLookupLinks/);
   assert.match(app, /awardStudy\(\{points:pts/);
@@ -107,7 +107,7 @@ test("imported MP3 UI wiring v91: multi import, IndexedDB, offline", () => {
   assert.match(app,/importAudioFiles/); assert.match(app,/parseId3/);
   assert.match(app,/fetchLyricsOnline/);
 });
-test("playlist import v94: m3u/pls parse + auto-match", async () => {
+test("playlist import v95: m3u/pls parse + auto-match", async () => {
   const { parsePlaylist, matchPlaylist, playlistKey } =
     await import("../songs.js");
   const m3u = parsePlaylist(
@@ -134,7 +134,7 @@ test("playlist import v94: m3u/pls parse + auto-match", async () => {
   assert.deepEqual(r.unmatchedTracks.map((t) => t.title), ["Solo Título"]);
   assert.deepEqual(r.unmatchedFiles.map((f) => f.name), ["unrelated.mp3"]);
 });
-test("playlist import UI wiring v94: picker, guidance, match flow", () => {
+test("playlist import UI wiring v95: picker, guidance, match flow", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   for (const id of ["custom-song-playlist", "song-playlist-tracks",
@@ -150,12 +150,12 @@ test("playlist import UI wiring v94: picker, guidance, match flow", () => {
   assert.match(app, /isn't a playlist file/);
   assert.match(html, /iSyncr → Playlists/);
   assert.match(html, /My Files/);
-  assert.match(html, /id="app-version">v94</);
+  assert.match(html, /id="app-version">v95</);
   assert.match(app, /parsePlaylist/); assert.match(app, /matchPlaylist/);
   assert.match(app, /pendingPlaylist/);
 });
 
-test("v94 timing estimate, translation parse, song groups", async () => {
+test("v95 timing estimate, translation parse, song groups", async () => {
   const { estimateTiming, parseTranslation, songGroup, songGroups, songInGroup } =
     await import("../songs.js");
   const lines = estimateTiming([{es:"uno dos tres"},{es:"cuatro"}], 100);
