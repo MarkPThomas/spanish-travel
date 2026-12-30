@@ -53,7 +53,7 @@ test("songs UI wiring v91", () => {
     "song-highlight","song-hide","song-lyrics","btn-song-play","btn-song-mic",
     "custom-song-audio","custom-song-lyrics","btn-song-tap","song-lookup"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /v92</); assert.match(sw, /spanish-app-v92/);
+  assert.match(html, /v93</); assert.match(sw, /spanish-app-v93/);
   assert.match(sw, /"songs\.js"/);
   assert.match(app, /scoreKaraoke/); assert.match(app, /lyricLookupLinks/);
   assert.match(app, /awardStudy\(\{points:pts/);
@@ -76,7 +76,7 @@ test("imported MP3: ID3v2.3 title/artist/USLT + ID3v1 fallback", () => {
   tail.set(new TextEncoder().encode("Vieja"),3); tail.set(new TextEncoder().encode("Grupo"),33);
   const v1=parseId3(new Uint8Array(0),tail);
   assert.equal(v1.title,"Vieja"); assert.equal(v1.artist,"Grupo");
-  assert.deepEqual(parseId3(new Uint8Array([1,2,3])),{title:"",artist:"",lyrics:""});
+  assert.deepEqual(parseId3(new Uint8Array([1,2,3])),{title:"",artist:"",lyrics:"",genre:""});
 });
 test("imported MP3: LRC synced lyrics + plain fallback", () => {
   const lines=parseLrc("[00:05.50]Primera\n[00:09]Segunda\n[ti:x]\n");
@@ -107,7 +107,7 @@ test("imported MP3 UI wiring v91: multi import, IndexedDB, offline", () => {
   assert.match(app,/importAudioFiles/); assert.match(app,/parseId3/);
   assert.match(app,/fetchLyricsOnline/);
 });
-test("playlist import v92: m3u/pls parse + auto-match", async () => {
+test("playlist import v93: m3u/pls parse + auto-match", async () => {
   const { parsePlaylist, matchPlaylist, playlistKey } =
     await import("../songs.js");
   const m3u = parsePlaylist(
@@ -134,17 +134,36 @@ test("playlist import v92: m3u/pls parse + auto-match", async () => {
   assert.deepEqual(r.unmatchedTracks.map((t) => t.title), ["Solo Título"]);
   assert.deepEqual(r.unmatchedFiles.map((f) => f.name), ["unrelated.mp3"]);
 });
-test("playlist import UI wiring v92: picker, guidance, match flow", () => {
+test("playlist import UI wiring v93: picker, guidance, match flow", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   for (const id of ["custom-song-playlist", "song-playlist-tracks",
     "song-playlist-status", "custom-song-playlist-audio",
     "custom-song-playlist-folder"])
     assert.match(html, new RegExp(`id="${id}"`));
-  assert.match(html, /accept="\.m3u,\.m3u8,\.pls/);
+  assert.match(html, /id="custom-song-playlist"[^>]*accept="\.m3u/);
+  assert.match(html, /id="custom-song-playlist-all"[^>]*accept="\*\/\*"/);
+  assert.match(html, /song-group/); assert.match(html, /song-edit-timing/);
+  assert.match(html, /Don't use picker search/);
+  assert.match(html, /matches accumulate/);
+  assert.match(app, /matchedIdx/);
+  assert.match(app, /isn't a playlist file/);
   assert.match(html, /iSyncr → Playlists/);
   assert.match(html, /My Files/);
-  assert.match(html, /id="app-version">v92</);
+  assert.match(html, /id="app-version">v93</);
   assert.match(app, /parsePlaylist/); assert.match(app, /matchPlaylist/);
   assert.match(app, /pendingPlaylist/);
+});
+
+test("v93 timing estimate, translation parse, song groups", async () => {
+  const { estimateTiming, parseTranslation, songGroup, songGroups, songInGroup } =
+    await import("../songs.js");
+  const lines = estimateTiming([{es:"uno dos tres"},{es:"cuatro"}], 100);
+  assert.ok(lines[0].start > 0 && lines[1].start > lines[0].start);
+  assert.equal(parseTranslation({responseData:{translatedText:"hello"}}), "hello");
+  assert.equal(songGroup({genre:"Traditional Mexican Folk"}), "traditional");
+  assert.equal(songGroup({custom:true}), "mine · imported");
+  const gs = songGroups([{custom:true,artist:"A",playlist:"4+ Latin"},{origin:"Traditional children's song"}]);
+  assert.ok(gs.some(g=>g.name==="Playlist · 4+ Latin"&&g.count===1));
+  assert.ok(songInGroup({custom:true,playlist:"4+ Latin"}, "Playlist · 4+ Latin"));
 });

@@ -97,9 +97,9 @@ test("UI wiring v91: sync section, precache, schema, stamp", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const schema = readFileSync(new URL("../supabase/schema.sql",
     import.meta.url), "utf8");
-  assert.match(html, /id="userdb-optin"/); assert.match(html, /v92</);
+  assert.match(html, /id="userdb-optin"/); assert.match(html, /v93</);
   assert.match(app, /queuePersonalChanges/); assert.match(app, /syncPersonalDb/);
-  assert.match(sw, /spanish-app-v92/); assert.match(sw, /"userdb\.js"/);
+  assert.match(sw, /spanish-app-v93/); assert.match(sw, /"userdb\.js"/);
   assert.match(schema, /create table if not exists user_records/);
   assert.match(schema, /shared_lexical_units/);
   assert.match(schema, /row level security/); });

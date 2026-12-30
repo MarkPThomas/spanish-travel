@@ -13,7 +13,7 @@ test("no sticky footer: altitude mock-native bar is not in the language app", ()
   // altitude app's preview mock carried into this app; it is gone, and
   // nothing in the Spanish shell is fixed/sticky to the viewport bottom.
   assert.doesNotMatch(html + app + css, /mock-native|Mock native|mn-alt|mn-snap/);
-  assert.doesNotMatch(css, /position:\s*(fixed|sticky)/);
+  assert.doesNotMatch(css, /position:\s*fixed/); assert.match(css, /header\{position:sticky/);
   assert.doesNotMatch(html, /position:fixed/);
 });
 
@@ -38,15 +38,15 @@ test("flashcard submission is dynamic-scored, no self-grade interruption", () =>
   assert.match(app, /\$\("#attempt"\)\.addEventListener\("keydown"/);
   assert.match(app, /e\.key === "Enter"/);
   assert.match(css, /#select-options button\.active/);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
 });
 
 test("double-tap/click on the same list choice auto-submits", () => {
-  assert.equal(DOUBLE_TAP_MS, 500);
+  assert.equal(DOUBLE_TAP_MS, 900);
   assert.equal(isDoubleTap(null, "water", 1000), false);
   assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1499), true);
   assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1500), true);
-  assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1501), false);
+  assert.equal(isDoubleTap({ option: "water", at: 1000 }, "water", 1901), false);
   assert.equal(isDoubleTap({ option: "water", at: 1000 }, "fire", 1100), false);
   assert.match(app, /What does this mean\? Tap the answer; double-tap to submit\./);
   assert.match(app, /const submit = isDoubleTap\(lastOptionTap, b\.dataset\.option, now\) &&\s+!\$\("#btn-reveal"\)\.hidden;/);
@@ -95,7 +95,7 @@ test("difficulty indicator dial is visible on the flashcard", () => {
   assert.match(css, /\.difficulty-dial\{flex:0 0 138px/);
   assert.match(css, /#difficulty-needle\{stroke:#000[^}]*transition:transform/);
   assert.match(css, /#future-difficulty-needle\{stroke:#2563eb[^}]*transition:transform/);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
 });
 
 test("native phone shell: footer clearance, exact rate buttons, submit", () => {
@@ -147,7 +147,7 @@ test("flashcard has no nested scroll: constants/secondary collapse", () => {
   // Page scrolls once to the instructions top on each swap, keeping
   // instructions and the card in view; modes stay beneath the card.
   assert.equal((app.match(/\$\("#review-instructions"\)\?\.scrollIntoView\(\{ block: "start" \}\);/g) || []).length, 2);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
 });
 
 test("word and choices are first and visible in the challenge", () => {
@@ -169,7 +169,7 @@ test("word and choices are first and visible in the challenge", () => {
   assert.match(app, /\$\("#btn-mic"\)\.hidden = mode\.response !== "speak";/);
   assert.match(app, /\$\("#card-es"\)\.textContent =/);
   assert.match(css, /#select-options:not\(\[hidden\]\)\{display:flex\}/);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
 });
 
 test("instructions above card, score beside difficulty, modes beneath", () => {
@@ -205,13 +205,13 @@ test("instructions above card, score beside difficulty, modes beneath", () => {
       `${banned} extracted from card`);
   assert.doesNotMatch(app, /Tap Say it and answer|write it in Spanish|write the English meaning/);
   assert.match(css, /\.review-instructions\{[^}]*scroll-margin-top:8px\}/);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
 });
 
 test("update path bypasses HTTP cache and version is visible", () => {
   assert.match(app, /register\("sw\.js", \{ updateViaCache: "none" \}\)/);
   assert.match(app, /visibilitychange/);
   assert.match(app, /btn-check-update/);
-  assert.match(html, /id="app-version">v92</);
+  assert.match(html, /id="app-version">v93</);
   assert.match(html, /id="btn-check-update"/);
 });

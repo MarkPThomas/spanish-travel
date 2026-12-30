@@ -92,6 +92,6 @@ test("UI wiring: mode selector, pairs + hard panels, SW v30 precaches opposites.
   assert.match(app, /from "\.\/opposites\.js"/);
   assert.match(app, /buildOppositesRound/);
   assert.match(app, /buildOppositesHardRound/);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
   assert.match(sw, /"opposites\.js"/);
 });

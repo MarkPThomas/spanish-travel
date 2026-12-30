@@ -78,7 +78,7 @@ test("UI wiring: easy/hard modes, options + typed answer, SW v72", () => {
   assert.match(app, /from "\.\/fillblank\.js"/);
   assert.match(app, /buildFillBlankRound/);
   assert.match(app, /answerFillBlank/);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
   assert.match(sw, /"fillblank\.js"/);
 });
 

@@ -189,7 +189,7 @@ const decodeText = (bytes, encoding) => {
  *  head of an MP3; falls back to ID3v1 title/artist at the file tail.
  *  Takes Uint8Array (head) and optional Uint8Array tail. */
 export function parseId3(head, tail = null) {
-  const out = { title: "", artist: "", lyrics: "" };
+  const out = { title: "", artist: "", lyrics: "", genre: "" };
   const b = head instanceof Uint8Array ? head : new Uint8Array(head || []);
   if (b.length > 10 && b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) {
     const major = b[3];
@@ -208,6 +208,7 @@ export function parseId3(head, tail = null) {
       if (frame.length) {
         if (id === "TIT2") out.title = decodeText(frame.slice(1), frame[0]);
         else if (id === "TPE1") out.artist = decodeText(frame.slice(1), frame[0]);
+        else if (id === "TCON") out.genre = decodeText(frame.slice(1), frame[0]).replace(/^\(\d+\)\s*/,"");
         else if (id === "USLT" && frame.length > 4) {
           // encoding + language(3) + descriptor(null-terminated) + text
           const wide = frame[0] === 1 || frame[0] === 2;
@@ -273,17 +274,18 @@ export function parseLrclib(json) {
 }
 /** Build the stored record for an imported file (audio blob attached
  *  by app.js). Lyrics may be empty — playable, add lyrics later. */
-export function importedSong({ id, title, artist, fileName, lyricsText, lyricsSource }) {
+export function importedSong({ id, title, artist, fileName, lyricsText, lyricsSource, genre, playlist, lines }) {
   const clean = (s) => String(s || "").trim();
   const fromFile = clean(fileName).replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
   return {
     id: id || `imported-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     title: clean(title) || fromFile || "Imported song",
     artist: clean(artist),
-    origin: clean(artist) ? `${clean(artist)} · your MP3, on this device` : "Your MP3, on this device",
+    origin: clean(genre) || "Mine · imported",
+    genre: clean(genre), playlist: clean(playlist),
     category: "entertainment", difficulty: 2, custom: true, imported: true,
     lyricsSource: lyricsSource || (lyricsText ? "embedded" : "none"),
-    lines: lyricsText ? lyricsToLines(lyricsText) : [],
+    lines: lines || (lyricsText ? lyricsToLines(lyricsText) : []),
   };
 }
 
@@ -378,3 +380,50 @@ export function matchPlaylist(tracks, files) {
   }
   return { matched, unmatchedTracks, unmatchedFiles: pool };
 }
+
+/** Best-guess timing for untimed lines: weight by syllable-ish length,
+ *  spread over the vocal portion (skip ~8% intro, end ~97%). */
+export function estimateTiming(lines, durationSec) {
+  const ls = (lines || []).filter((l) => l && l.es);
+  if (!ls.length) return [];
+  if (ls.every((l) => Number.isFinite(l.start))) return ls;
+  const dur = Number(durationSec) > 20 ? Number(durationSec) : ls.length * 4;
+  const start0 = dur * 0.08, span = dur * 0.89;
+  const w = ls.map((l) => Math.max(3, (normalizeText(l.es).match(/[aeiou]+/g) || []).length + wordsOf(l).length));
+  const total = w.reduce((a, b) => a + b, 0);
+  let t = start0;
+  return ls.map((l, i) => { const d = span * w[i] / total;
+    const out = { ...l, start: Math.round(t * 10) / 10, dur: Math.round(d * 10) / 10, estimated: true };
+    t += d; return out; });
+}
+/** Free no-key translation endpoint (MyMemory), per line, es->en. */
+export const translateUrl = (text) =>
+  `https://api.mymemory.translated.net/get?q=${encodeURIComponent(String(text||"").slice(0,450))}&langpair=es|en`;
+export function parseTranslation(json) {
+  const t = json?.responseData?.translatedText;
+  return typeof t === "string" && t.trim() && !/INVALID|QUERY LENGTH/i.test(t) ? t.trim() : "";
+}
+/** General group for a song: hierarchical tag words collapse to a broad
+ *  bucket (traditional/pop/rock/...) so the picker stays short. */
+export function songGroup(song) {
+  const tag = normalizeText(`${song?.genre || ""} ${song?.origin || ""}`);
+  for (const g of ["traditional","children","folk","pop","rock","rap","hip hop","salsa","reggaeton","cumbia","ranchera","mariachi","ballad","jazz","classical"])
+    if (tag.includes(g)) return g === "children" ? "traditional · children's" : g;
+  return song?.custom ? "mine · imported" : "built-in";
+}
+export function songGroups(songs) {
+  const m = new Map();
+  for (const s of songs || []) {
+    const keys = ["All songs", s.custom ? "Mine" : "Built-in", songGroup(s),
+      s.artist ? `Artist · ${s.artist}` : null,
+      s.playlist ? `Playlist · ${s.playlist}` : null].filter(Boolean);
+    for (const k of keys) m.set(k, (m.get(k) || 0) + 1);
+  }
+  return [...m.entries()].map(([name, count]) => ({ name, count }))
+    .sort((a, b) => (a.name === "All songs" ? -1 : b.name === "All songs" ? 1 : a.name.localeCompare(b.name)));
+}
+export const songInGroup = (song, group) => !group || group === "All songs" ||
+  (group === "Mine" ? !!song.custom : group === "Built-in" ? !song.custom :
+   group.startsWith("Artist · ") ? song.artist === group.slice(9) :
+   group.startsWith("Playlist · ") ? song.playlist === group.slice(11) :
+   songGroup(song) === group);

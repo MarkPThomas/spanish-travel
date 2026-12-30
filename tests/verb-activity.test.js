@@ -141,7 +141,7 @@ test("verb activity UI wiring: gate, matrix, drag/drop, speak, persistence", () 
   assert.doesNotMatch(app,
     /<th>1st person<\/th><th>2nd person<\/th><th>3rd person<\/th>/);
   assert.match(sw, /verb-activity\.js/);
-  assert.match(sw, /spanish-app-v92/);
+  assert.match(sw, /spanish-app-v93/);
 });
 
 test("verb definition: single tap selects, submit or double-tap checks", () => {
@@ -149,7 +149,7 @@ test("verb definition: single tap selects, submit or double-tap checks", () => {
   assert.equal(isDoubleTap({ option: "to speak", at: 1000 },
     "to speak", 1500), true);
   assert.equal(isDoubleTap({ option: "to speak", at: 1000 },
-    "to speak", 1501), false); // slow repeat only keeps selection
+    "to speak", 1901), false); // slow repeat only keeps selection
   assert.equal(isDoubleTap({ option: "to speak", at: 1000 },
     "to eat", 1100), false); // different choice only changes selection
   // Single tap selects/highlights and counts no try: the click handler

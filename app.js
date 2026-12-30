@@ -60,7 +60,8 @@ import { GRAPH_NODES, graphStatus, dueRetests, updateGraph, planForGoal,
 import { SONGS, timedLines, songDuration, positionAtTime, wordsOf,
   scoreKaraoke, karaokePoints, parseLyrics, applyTapSync, validSong,
   lyricLookupLinks, parseId3, lrclibUrl, parseLrclib,
-  importedSong, lyricsToLines, parsePlaylist, matchPlaylist } from "./songs.js";
+  importedSong, lyricsToLines, parsePlaylist, matchPlaylist,
+  estimateTiming, translateUrl, parseTranslation, songGroups, songInGroup } from "./songs.js";
 import { PERSONAS, PERSONALITIES, COUNTRIES, personaById, countryById,
   styledLine, scoreReply, feedbackFor, startTrack, currentNode,
   advanceTrack, personaPoints, templateTurn, validRemoteEndpoint,
@@ -217,8 +218,16 @@ let activeView = "review";
 let ocrBusy = false;       // a screenshot is processing
 let ocrWarmPromise = null; // engine warm-up in flight (runOcr awaits it)
 let pendingSwReload = false; // update arrived mid-OCR: defer until idle
+const NAV_GROUPS = { study: ["review","phrases","browse","grammar"],
+  play: ["match","games","mesh","songs","talk","read"],
+  home: ["home","stats"] };
 function showView(view) {
   activeView = view;
+  const main = Object.keys(NAV_GROUPS).find((k) => NAV_GROUPS[k].includes(view)) || "home";
+  document.querySelectorAll(".main-tab").forEach((t) =>
+    t.classList.toggle("active", t.dataset.main === main));
+  document.querySelectorAll("#sub-nav .tab").forEach((t) =>
+    t.hidden = !NAV_GROUPS[main].includes(t.dataset.view));
   try { sessionStorage.setItem("spanish-active-view", view); } catch {}
   // A deferred update reload applies once he leaves Read (and OCR is
   // not running); the destination view is already saved above, so the
@@ -232,8 +241,12 @@ function showView(view) {
   if (view === "home") renderHome();
   if (view === "read") warmReadOcr();
 }
-document.querySelectorAll(".tab").forEach((tab) =>
+document.querySelectorAll("#sub-nav .tab").forEach((tab) =>
   tab.addEventListener("click", () => showView(tab.dataset.view)));
+document.querySelectorAll(".main-tab").forEach((tab) =>
+  tab.addEventListener("click", () => {
+    const views = NAV_GROUPS[tab.dataset.main];
+    showView(views.includes(activeView) ? activeView : views[0]); }));
 
 // Review — interleaved categories/countries under learner-controlled
 // session modes (delivery / recall / response toggles), dynamically
@@ -1133,9 +1146,19 @@ function openGraph(level = graphState?.level || "categories",
   document.querySelectorAll("[data-graph-level]").forEach((b) =>
     b.classList.toggle("primary", b.dataset.graphLevel === level));
   const focus = nodeById(focusCat);
+  const topicSel = $("#graph-topic");
+  if (topicSel && !topicSel.options.length) {
+    topicSel.innerHTML = `<option value="">All topics</option>` +
+      GRAPH_NODES.filter((n) => !n.parent).map((n) =>
+        `<option value="${escMesh(n.id)}">${escMesh(n.label)}</option>`).join("");
+    topicSel.addEventListener("change", () => {
+      if (topicSel.value) openGraph("hierarchy", topicSel.value);
+      else openGraph("categories", graphState?.focusCat); });
+  }
+  if (topicSel) topicSel.value = level === "categories" ? "" : focusCat;
   $("#graph-breadcrumb").textContent = level === "categories"
-    ? "All categories by level (foundations → niche) · tap one, double-tap to drill in"
-    : `${focus?.label || focusCat} · ${level}${level === "words" ? ` · ${data.nodes.length} words` : ""}`;
+    ? "All topics · tap a bubble, double-tap to drill in"
+    : `${focus?.label || focusCat} · ${data.nodes.length} ${level === "words" ? "words" : "bubbles"}`;
   drawGraph();
 }
 globalThis.matchMedia?.("(prefers-color-scheme: dark)")
@@ -1160,6 +1183,7 @@ function drawGraph() {
   }
   ctx.setLineDash([]);
   const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const drawnLabels = [];
   for (const n of data.nodes) {
     const p = pos.get(n.id), r = Math.max(n.r * t.scale, 5);
     if (p.x < -60 || p.y < -60 || p.x > W + 60 || p.y > H + 60) continue;
@@ -1184,7 +1208,15 @@ function drawGraph() {
       ctx.font = `${level === "words" ? 11 : 12}px system-ui`;
       ctx.textAlign = "center";
       const label = n.label.length > 26 ? n.label.slice(0, 25) + "…" : n.label;
-      ctx.fillText(label, p.x, p.y + r + 13);
+      const w = ctx.measureText(label).width, lx = p.x - w / 2, ly = p.y + r + 13;
+      const clash = drawnLabels.some((d) => Math.abs(d.y - ly) < 13 &&
+        lx < d.x + d.w && d.x < lx + w);
+      if (!clash || selected === n.id) {
+        // halo for readability over bubbles/lines
+        ctx.lineWidth = 3; ctx.strokeStyle = dark ? "#141816" : "#f7f5ef";
+        ctx.strokeText(label, p.x, ly); ctx.fillText(label, p.x, ly);
+        drawnLabels.push({ x: lx, y: ly, w });
+      }
     }
   }
 }
@@ -1808,6 +1840,12 @@ $("#verb-vocab-choices")?.addEventListener("click", (e) => {
     x.setAttribute("aria-pressed", String(x === btn));
   });
   if (submit) checkVerbVocab(btn.dataset.vocabChoice);
+  else setText("#verb-vocab-feedback",
+    `Selected “${btn.dataset.vocabChoice}” — tap it again or press Submit answer.`);
+});
+$("#verb-vocab-choices")?.addEventListener("dblclick", (e) => {
+  const btn = e.target.closest("[data-vocab-choice]");
+  if (btn) { checkVerbVocab(btn.dataset.vocabChoice); }
 });
 $("#verb-vocab-attempt")?.addEventListener("input", (e) => {
   if (!e.target.value) return;
@@ -3114,13 +3152,22 @@ function renderImportStatus(){
 let songState = { song: SONGS[0], vocals: true, ball: true, hide: false,
   translation: false, playing: false, t: 0, timer: null, lastLine: -1,
   lastWordKey: "", audioCtx: null, mic: null, heard: "", scored: false,
-  ownAudioUrl: null, taps: [] };
+  ownAudioUrl: null, taps: [], followLyrics: true, editTiming: false };
 function allSongs(){ return [...SONGS, ...customSongs(), ...importedSongs]; }
+let songGroupFilter="All songs";
 function renderSongOptions(){
   const sel=$("#song-select"); if(!sel) return;
-  sel.innerHTML=allSongs().map(s=>`<option value="${esc(s.id)}">${esc(s.title)}${s.custom?" (mine)":""}</option>`).join("");
-  sel.value=songState.song.id;
+  const grp=$("#song-group");
+  if(grp){ const cur=grp.value||songGroupFilter;
+    grp.innerHTML=songGroups(allSongs()).map(g=>
+      `<option value="${esc(g.name)}">${esc(g.name)} (${g.count})</option>`).join("");
+    grp.value=[...(grp.options||[])].some(o=>o.value===cur)?cur:"All songs";
+    songGroupFilter=grp.value; }
+  const list=allSongs().filter(s=>songInGroup(s,songGroupFilter));
+  sel.innerHTML=list.map(s=>`<option value="${esc(s.id)}">${esc(s.title)}${s.artist?` — ${esc(s.artist)}`:""}${s.custom?" (mine)":""}</option>`).join("");
+  if(list.some(s=>s.id===songState.song.id)) sel.value=songState.song.id;
 }
+$("#song-group")?.addEventListener("change",e=>{ songGroupFilter=e.target.value; renderSongOptions(); });
 function renderSongLookup(){
   const el=$("#song-lookup"); if(!el) return;
   el.innerHTML=lyricLookupLinks(songState.song.title)
@@ -3144,9 +3191,14 @@ function renderLyrics(){
       return `<span class="song-word${active?" active":""}">${ball}${esc(w)}</span>`;
     }).join(" ");
     const en=songState.translation&&l.en?`<span class="song-en">${esc(l.en)}</span>`:"";
-    return `<div class="song-line${i===pos.line?" active":i<pos.line?" done":""}">${words}${en}</div>`;
+    const nudge=songState.editTiming?` <button type="button" data-nudge="-0.5" data-line="${i}">−0.5s</button><button type="button" data-nudge="0.5" data-line="${i}">+0.5s</button>`:"";
+    return `<div class="song-line${i===pos.line?" active":i<pos.line?" done":""}" data-line="${i}">${words}${en}${nudge}</div>`;
   }).join("");
   setText("#song-progress",`${songState.song.title} · ${Math.min(songState.t,songDuration(songState.song)).toFixed(0)}s / ${songDuration(songState.song).toFixed(0)}s${songState.vocals?" · with vocals":" · karaoke, no vocals"}`);
+  if(songState.followLyrics && pos.line>=0){
+    const el=box.querySelector(`[data-line="${pos.line}"]`);
+    if(el) box.scrollTop=Math.max(0,el.offsetTop-box.clientHeight/3);
+  }
 }
 function backingTone(wordIndex){
   try{
@@ -3183,6 +3235,7 @@ function songTick(step=0.1){
 }
 function playSong(){
   if(songState.playing) return pauseSong();
+  songState.followLyrics=true;
   songState.playing=true; songState.scored=false;
   setText("#btn-song-play","⏸ Pause");
   const player=$("#custom-song-player");
@@ -3249,8 +3302,39 @@ $("#song-highlight")?.addEventListener("click",e=>{ songState.ball=!songState.ba
   e.currentTarget.setAttribute("aria-pressed",String(songState.ball)); renderLyrics(); });
 $("#song-hide")?.addEventListener("click",e=>{ songState.hide=!songState.hide;
   e.currentTarget.setAttribute("aria-pressed",String(songState.hide)); renderLyrics(); });
-$("#song-translation")?.addEventListener("click",e=>{ songState.translation=!songState.translation;
-  e.currentTarget.setAttribute("aria-pressed",String(songState.translation)); renderLyrics(); });
+$("#song-translation")?.addEventListener("click",async e=>{ songState.translation=!songState.translation;
+  e.currentTarget.setAttribute("aria-pressed",String(songState.translation));
+  if(songState.translation) await ensureTranslation(songState.song);
+  renderLyrics(); });
+async function ensureTranslation(song){
+  if(!navigator.onLine||!(song.lines||[]).some(l=>l.es&&!l.en)) return;
+  for(const l of song.lines){ if(l.en||!l.es) continue;
+    try{ const r=await fetch(translateUrl(l.es)); if(r.ok) l.en=parseTranslation(await r.json()); }catch{} }
+  if(song.imported){ try{ const row=await songDbTx("readonly",st=>st.get(song.id));
+    if(row) await songDbTx("readwrite",st=>st.put({...row,lines:song.lines})); }catch{} }
+}
+$("#song-edit-timing")?.addEventListener("click",e=>{ songState.editTiming=!songState.editTiming;
+  e.currentTarget.setAttribute("aria-pressed",String(songState.editTiming)); renderLyrics(); });
+$("#song-lyrics")?.addEventListener("scroll",()=>{ if(songState.playing) songState.followLyrics=false; },{passive:true});
+$("#song-lyrics")?.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-nudge]"); if(!b) return;
+  const i=Number(b.dataset.line), d=Number(b.dataset.nudge);
+  const lines=timedLines(songState.song);
+  songState.song.lines=lines.map((l,j)=>j===i?{...l,start:Math.max(0,l.start+d)}:l);
+  if(songState.song.imported){ try{ const row=await songDbTx("readonly",st=>st.get(songState.song.id));
+    if(row) await songDbTx("readwrite",st=>st.put({...row,lines:songState.song.lines})); }catch{} }
+  renderLyrics(); });
+for(const [id,mic] of [["#song-score-mic-mode",true],["#song-score-type-mode",false]])
+  $(id)?.addEventListener("click",()=>{
+    $("#song-mic-score").hidden=!mic; $("#song-type-score").hidden=mic;
+    $("#song-score-mic-mode").setAttribute("aria-pressed",String(mic));
+    $("#song-score-type-mode").setAttribute("aria-pressed",String(!mic)); });
+{ const box=$("#song-lyrics");
+  const saved=Number(localStorage.getItem("spanish-lyric-height"));
+  if(box&&saved>120) box.style.height=saved+"px";
+  box?.addEventListener("mouseup",()=>{ try{localStorage.setItem("spanish-lyric-height",String(box.clientHeight));}catch{} });
+  box?.addEventListener("touchend",()=>{ try{localStorage.setItem("spanish-lyric-height",String(box.clientHeight));}catch{} },{passive:true});
+}
 $("#btn-song-play")?.addEventListener("click",playSong);
 $("#btn-song-restart")?.addEventListener("click",()=>{ stopSong();
   songState.t=0; songState.lastLine=-1; songState.lastWordKey=""; renderLyrics(); playSong(); });
@@ -3281,14 +3365,15 @@ async function fetchLyricsOnline(title, artist){
     return parseLrclib(await res.json());
   }catch{ return null; }
 }
-async function importAudioFiles(files, metaByFile=null){
+async function importAudioFiles(files, metaByFile=null, playlistName=""){
   const list=[...files].filter(f=>/\.(mp3|m4a|ogg|wav)$/i.test(f.name)||f.type.startsWith("audio/"));
   if(!list.length){ toast("No audio files in that selection."); return; }
   try{ await navigator.storage?.persist?.(); }catch{}
   const listEl=$("#song-import-list"); if(listEl) listEl.innerHTML="";
   const rowFor=(f)=>{ const li=document.createElement("li");
     li.textContent=`⏳ ${f.name}`; listEl?.appendChild(li); return li; };
-  let added=0, withLyrics=0, first=null;
+  let added=0, withLyrics=0, first=null, already=0;
+  const have=new Set(importedSongs.map(s=>`${(s.title||"").toLowerCase()}|${(s.artist||"").toLowerCase()}`));
   for(const f of list){
     const row=rowFor(f);
     setText("#song-tap-status",`Importing ${added+1} of ${list.length}: ${f.name}…`);
@@ -3300,11 +3385,18 @@ async function importAudioFiles(files, metaByFile=null){
     }catch{}
     const meta=metaByFile?.get(f);
     const song=importedSong({title:tags.title||meta?.title,artist:tags.artist||meta?.artist,fileName:f.name,
+      genre:tags.genre,playlist:playlistName,
       lyricsText:tags.lyrics,lyricsSource:tags.lyrics?"embedded":"none"});
+    const key=`${song.title.toLowerCase()}|${song.artist.toLowerCase()}`;
+    if(have.has(key)){ already+=1; row.textContent=`↪ ${song.title} — already in library, skipped`; continue; }
+    have.add(key);
     if(!song.lines.length&&navigator.onLine){
       const found=await fetchLyricsOnline(song.title,song.artist);
       if(found){ song.lines=found.lines; song.lyricsSource=found.synced?"lrclib-synced":"lrclib"; }
     }
+    if(song.lines.length&&!song.lines.some(l=>Number.isFinite(l.start)))
+      song.lines=estimateTiming(song.lines, meta?.duration||0);
+    if(song.lines.length) await ensureTranslation(song);
     song.sizeBytes=f.size;
     try{
       await songDbTx("readwrite",(st)=>st.put({...song,blob:f}));
@@ -3325,7 +3417,7 @@ async function importAudioFiles(files, metaByFile=null){
       {type:"lyrics",label:first.title,category:"entertainment"});
   }
   setText("#song-tap-status",
-    `Imported ${added} song(s), ${withLyrics} with lyrics. Stored on this device — plays offline. `+
+    `Imported ${added} new song(s)${already?`, ${already} already in library`:``}, ${withLyrics} with lyrics. Stored on this device — plays offline. `+
     (withLyrics<added?"For the rest: select the song, then Find lyrics online or paste lyrics below.":""));
 }
 for(const id of ["#custom-song-audio","#custom-song-folder"])
@@ -3342,10 +3434,21 @@ function renderPlaylistTracks(tracks, matchedKeys=null){
     const label=t.title?`${t.title}${t.artist?` — ${t.artist}`:""}`:t.fileName;
     return `<li>${mark} ${esc(label)}</li>`; }).join("");
 }
-$("#custom-song-playlist")?.addEventListener("change",async e=>{
+for(const pid of ["#custom-song-playlist","#custom-song-playlist-all"]) $(pid)?.addEventListener("change",async e=>{
   const f=e.target.files?.[0]; e.target.value="";
   if(!f) return;
+  // accept="*/*" on purpose: Android hides .m3u files whose MIME type is
+  // unknown/text when accept filters by audio types, so validate here.
   let tracks=[];
+  if(!/\.(m3u8?|pls)$/i.test(f.name)){
+    pendingPlaylist=null; renderPlaylistTracks([]);
+    $("#song-playlist-match-row")?.setAttribute("hidden","");
+    setText("#song-playlist-status",
+      `“${f.name}” isn't a playlist file — pick an .m3u, .m3u8 or .pls `+
+      `file (browse Internal storage → iSyncr → Playlists; picker search `+
+      `won't find them).`);
+    return;
+  }
   try{ tracks=parsePlaylist(await f.text(), f.name); }catch{}
   if(!tracks.length){
     pendingPlaylist=null; renderPlaylistTracks([]);
@@ -3354,7 +3457,7 @@ $("#custom-song-playlist")?.addEventListener("change",async e=>{
       `No tracks found in ${f.name} — is it an .m3u/.m3u8/.pls playlist?`);
     return;
   }
-  pendingPlaylist={name:f.name,tracks};
+  pendingPlaylist={name:f.name,tracks,matchedIdx:new Set()};
   renderPlaylistTracks(tracks);
   $("#song-playlist-match-row")?.removeAttribute("hidden");
   setText("#song-playlist-status",
@@ -3366,18 +3469,25 @@ for(const id of ["#custom-song-playlist-audio","#custom-song-playlist-folder"])
   $(id)?.addEventListener("change",e=>{
     const files=[...(e.target.files||[])]; e.target.value="";
     if(!pendingPlaylist){ toast("Pick a playlist file first."); return; }
+    // Accumulate across picks: Android folder pickers may only allow a
+    // leaf (artist/album) folder at a time, so each selection adds its
+    // matches to the pending playlist instead of resetting it.
+    const remaining=pendingPlaylist.tracks.filter(
+      (_,i)=>!pendingPlaylist.matchedIdx.has(i));
     const {matched,unmatchedTracks,unmatchedFiles}=
-      matchPlaylist(pendingPlaylist.tracks,files);
-    const matchedIdx=new Set(matched.map(m=>pendingPlaylist.tracks.indexOf(m.track)));
-    renderPlaylistTracks(pendingPlaylist.tracks,matchedIdx);
+      matchPlaylist(remaining,files);
+    for(const m of matched)
+      pendingPlaylist.matchedIdx.add(pendingPlaylist.tracks.indexOf(m.track));
+    renderPlaylistTracks(pendingPlaylist.tracks,pendingPlaylist.matchedIdx);
     setText("#song-playlist-status",
-      `Matched ${matched.length} of ${pendingPlaylist.tracks.length} playlist track(s)`+
-      (unmatchedTracks.length?`; no file for: ${unmatchedTracks.map(t=>t.title||t.fileName).join(", ")}`:"")+
+      `Matched ${pendingPlaylist.matchedIdx.size} of ${pendingPlaylist.tracks.length} playlist track(s) so far`+
+      (unmatchedTracks.length?`; still no file for: ${unmatchedTracks.map(t=>t.title||t.fileName).join(", ")} — pick another folder to keep matching`:"")+
       (unmatchedFiles.length?`; ${unmatchedFiles.length} selected file(s) not in the playlist, ignored.`:"")+
-      (matched.length?" Importing matches…":" Select the folder that holds these songs and try again."));
+      (matched.length?" Importing new matches…":""));
     if(matched.length)
       importAudioFiles(matched.map(m=>m.file),
-        new Map(matched.map(m=>[m.file,m.track])));
+        new Map(matched.map(m=>[m.file,m.track])),
+        pendingPlaylist.name.replace(/\.[^.]+$/,""));
   });
 $("#btn-song-find-lyrics")?.addEventListener("click",async()=>{
   const song=songState.song;

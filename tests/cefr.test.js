@@ -41,5 +41,5 @@ test("UI wiring v91", () => {
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /id="cefr-levels"/); assert.match(html, /not official certification/);
-  assert.match(html, /v92</); assert.match(app, /recordCefrResult/); assert.match(app, /data-cefr/);
-  assert.match(sw, /spanish-app-v92/); assert.match(sw, /"cefr\.js"/); });
+  assert.match(html, /v93</); assert.match(app, /recordCefrResult/); assert.match(app, /data-cefr/);
+  assert.match(sw, /spanish-app-v93/); assert.match(sw, /"cefr\.js"/); });

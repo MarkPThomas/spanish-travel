@@ -9,14 +9,19 @@
 <title>Español de Montaña — Travel Spanish</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=90">
+<link rel="stylesheet" href="styles.css?v=93">
 </head>
 <body>
 <header>
   <h1>🏔️ Español de Montaña</h1>
-  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v92</span> <button id="btn-check-update" type="button">Check for update</button></p>
-  <nav>
-    <button data-view="home" class="tab active">Home</button>
+  <p id="net-status" class="muted">Offline-first · works without signal · <span id="app-version">v93</span> <button id="btn-check-update" type="button">Check for update</button></p>
+  <nav id="main-nav" aria-label="Main sections">
+    <button data-main="study" class="tab main-tab">Study</button>
+    <button data-main="play" class="tab main-tab">Play &amp; explore</button>
+    <button data-main="home" class="tab main-tab">Home &amp; profile</button>
+  </nav>
+  <nav id="sub-nav" aria-label="Subsections">
+    <button data-view="home" class="tab">Home</button>
     <button data-view="review" class="tab">Review</button>
     <button data-view="phrases" class="tab">Phrases</button>
     <button data-view="match" class="tab">Match</button>
@@ -514,14 +519,18 @@
     </div>
     <div id="mesh-graph" hidden>
     <p class="muted">Skill heat map: hollow grey = not covered, discs fill as you cover them, colour runs − cold/decayed (blue) through 0 to + hot/strong &amp; fresh (red). Drag to pan, pinch/scroll to zoom — zooming drills category → hierarchy → words. Tap a node for definition &amp; your stats; double-tap to drill in.</p>
-    <div class="row" role="group" aria-label="Graph zoom level">
+    <div class="row graph-topic-row"><label>Topic
+      <select id="graph-topic" aria-label="Graph topic"></select></label>
+      <span id="graph-breadcrumb" class="muted"></span></div>
+    <p class="muted graph-hint">Tap a bubble to see its words and stats below; double-tap to drill in. Drag to pan, pinch/scroll to zoom.</p>
+    <div class="row compact-row" role="group" aria-label="Graph zoom level">
       <button type="button" data-graph-level="categories">Categories</button>
       <button type="button" data-graph-level="hierarchy">Hierarchy</button>
       <button type="button" data-graph-level="words">Words</button>
-      <button type="button" id="graph-fit">Fit</button>
     </div>
-    <p id="graph-breadcrumb" class="muted"></p>
-    <canvas id="graph-canvas" width="600" height="440" aria-label="Mesh graph: drag to pan, scroll or pinch to zoom, tap a node for details"></canvas>
+    <div class="graph-window">
+    <button type="button" id="graph-fit" class="graph-fit" title="Fit graph to window">⤢ Fit</button>
+    <canvas id="graph-canvas" width="600" height="440" aria-label="Mesh graph: drag to pan, scroll or pinch to zoom, tap a node for details"></canvas></div>
     <div class="graph-legend" aria-hidden="true"><span>− decayed</span><span class="graph-heatbar"></span><span>+ strong</span><span>○ uncovered</span></div>
     <article id="graph-detail" class="card"></article>
     <div id="graph-drill"></div>
@@ -530,75 +539,91 @@
 
   <section id="view-songs" hidden>
     <h2>Song lyrics &amp; karaoke 🎤</h2>
-    <p class="muted">Traditional songs with a bouncing ball over each word.
-    Sing along with the vocal track, or turn vocals off and carry it
-    yourself — headphones on, mic on, and get scored on the words you
-    actually sing.</p>
-    <div class="row"><label>Song
-      <select id="song-select" aria-label="Song"></select></label>
+    <p class="muted">Songs with a bouncing ball over each word — built-in
+    folk and children's songs, plus your own pop/rock/rap imports. Sing
+    along with vocals, or karaoke-style without.</p>
+    <div class="row compact-row"><label>Group
+      <select id="song-group" aria-label="Song group"></select></label>
+      <label>Song <select id="song-select" aria-label="Song"></select></label>
       <span id="song-origin" class="badge"></span></div>
-    <p class="muted">Look up lyrics: <span id="song-lookup"></span></p>
-    <div class="row" role="group" aria-label="Karaoke mode">
+    <div class="row compact-row" role="group" aria-label="Lyrics display">
+      <button type="button" id="song-translation" aria-pressed="false">EN translation</button>
+      <button type="button" id="song-hide" aria-pressed="false">🙈 Hide lyrics</button>
+      <button type="button" id="song-edit-timing" aria-pressed="false">✏️ Edit timing</button>
+    </div>
+    <div id="song-lyrics" class="song-lyrics" lang="es" aria-label="Lyrics"></div>
+    <p id="song-progress" class="muted" role="status"></p>
+    <div class="row compact-row" role="group" aria-label="Vocals">
       <button type="button" id="song-vocals" aria-pressed="true">🎙️ With vocals</button>
       <button type="button" id="song-novocals" aria-pressed="false">🎤 Karaoke (no vocals)</button>
-      <button type="button" id="song-highlight" aria-pressed="true">⚽ Bouncing ball</button>
-      <button type="button" id="song-hide" aria-pressed="false">🙈 Hide lyrics (test)</button>
-      <button type="button" id="song-translation" aria-pressed="false">EN translation</button>
     </div>
-    <article class="card" aria-label="Lyrics">
-      <div id="song-lyrics" class="song-lyrics" lang="es"></div>
-      <p id="song-progress" class="muted" role="status"></p>
-      <div class="row">
-        <button id="btn-song-play" class="primary" type="button">▶ Play</button>
-        <button id="btn-song-restart" type="button">↺ Restart</button>
-        <button id="btn-song-mic" type="button">🎤 Mic: sing &amp; score</button>
-      </div>
+    <div class="row compact-row">
+      <button id="btn-song-play" class="primary" type="button">▶ Play</button>
+      <button id="btn-song-restart" type="button">↺ Restart</button>
+      <button type="button" id="song-highlight" aria-pressed="true">⚽ Bouncing ball</button>
+    </div>
+    <div class="row compact-row" role="group" aria-label="Scoring mode">
+      <button type="button" id="song-score-mic-mode" aria-pressed="true">🎤 Mic sing &amp; score</button>
+      <button type="button" id="song-score-type-mode" aria-pressed="false">⌨️ Type &amp; score</button>
+    </div>
+    <div id="song-mic-score">
+      <div class="row compact-row"><button id="btn-song-mic" type="button">🎤 Start mic</button></div>
       <p id="song-heard" class="muted" role="status"></p>
-      <p id="song-score" role="status"></p>
-      <label class="attempt">No mic? Type what you sang
+    </div>
+    <div id="song-type-score" hidden>
+      <label class="attempt">Type what you sang
         <textarea id="song-typed" rows="2" lang="es" placeholder="Escribe lo que cantaste…"></textarea></label>
-      <div class="row"><button id="btn-song-score-typed" type="button">Score what I typed</button></div>
-    </article>
-    <details class="session-settings"><summary>Your own songs — import MP3s for offline play</summary>
+      <div class="row compact-row"><button id="btn-song-score-typed" type="button">Score what I typed</button></div>
+    </div>
+    <p id="song-score" role="status"></p>
+    <details class="session-settings"><summary>Your own songs — import for offline play</summary>
       <p class="muted" id="song-import-status" role="status"></p>
-      <div class="row"><label class="button">🎵 Import MP3s from this phone
-        <input id="custom-song-audio" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple hidden></label>
+      <h3>Import by file (single songs)</h3>
+      <div class="row"><label class="button">🎵 Import audio files
+        <input id="custom-song-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.mp4,.ogg,.flac,.aac" multiple hidden></label>
       <label class="button">📁 Import a whole folder
-        <input id="custom-song-folder" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple webkitdirectory hidden></label></div>
+        <input id="custom-song-folder" type="file" accept="audio/*,.mp3,.wav,.m4a,.mp4,.ogg,.flac,.aac" multiple webkitdirectory hidden></label></div>
+      <h3>Bulk load by playlist</h3>
       <div class="row"><label class="button">📋 Import a playlist file (.m3u/.m3u8/.pls)
-        <input id="custom-song-playlist" type="file" accept=".m3u,.m3u8,.pls,audio/x-mpegurl,audio/mpegurl" hidden></label></div>
-      <p class="muted">Android's audio picker is one long flat list with no
-      paths, so start from the playlist instead: pick the playlist file,
-      check its track list below, then select the matching MP3s (or a whole
-      folder) and only those tracks are imported. iSyncr playlists usually
-      live in <strong>Internal storage → iSyncr → Playlists</strong>;
-      doubleTwist/iTunes syncs often put them in <strong>Internal storage
-      → Music</strong> (sometimes a Playlists subfolder). In the picker,
-      tap the menu (☰) → <strong>Internal storage</strong> to browse by
-      folder instead of the flat Audio list; or in <strong>My Files</strong>,
-      open Internal storage → iSyncr → Playlists to see the exact file name
-      first, then pick that same file here.</p>
+        <input id="custom-song-playlist" type="file" accept=".m3u,.m3u8,.pls,text/plain,application/octet-stream,audio/x-mpegurl,audio/mpegurl" hidden></label></div>
+      <p class="muted">Playlist picker shows playlist files only, so far
+      fewer files to scroll. If your .m3u doesn't appear, Android is hiding
+      it by type — use this instead:
+      <label class="button">📋 Show all files
+        <input id="custom-song-playlist-all" type="file" accept="*/*" hidden></label><br>
+      Android's audio picker is one long flat list with no paths, so start
+      from the playlist: pick the playlist file, check its track list, then
+      select the matching audio (or folders) — only songs not already in
+      your library are imported. iSyncr playlists usually live in
+      <strong>Internal storage → iSyncr → Playlists</strong>; doubleTwist/iTunes
+      syncs often in <strong>Internal storage → Music</strong>. In the picker,
+      tap ☰ → <strong>Internal storage</strong> to browse by folder.
+      <strong>Don't use picker search</strong> — it only searches indexed
+      media, so playlist files (especially names with a +, like “4+ Latin”)
+      come up empty. Leaf folder only? Pick artist folders one at a time;
+      matches accumulate. Or check the exact name in <strong>My Files</strong> first.</p>
       <p class="muted" id="song-playlist-status" role="status"></p>
       <ul id="song-playlist-tracks" class="muted"></ul>
       <div class="row" id="song-playlist-match-row" hidden>
-        <label class="button">🎵 Select matching MP3s
-          <input id="custom-song-playlist-audio" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple hidden></label>
-        <label class="button">📁 Or select a whole folder
-          <input id="custom-song-playlist-folder" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple webkitdirectory hidden></label></div>
+        <label class="button">🎵 Select matching audio
+          <input id="custom-song-playlist-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.mp4,.ogg,.flac,.aac" multiple hidden></label>
+        <label class="button">📁 Or select a folder
+          <input id="custom-song-playlist-folder" type="file" accept="audio/*,.mp3,.wav,.m4a,.mp4,.ogg,.flac,.aac" multiple webkitdirectory hidden></label></div>
       <ul id="song-import-list" class="muted"></ul>
-      <p class="muted">Pre-seed now while you have data: pick the whole playlist at once. Title/artist and any embedded
-      lyrics are read from the file; if online, missing lyrics are
-      looked up automatically. Audio and lyrics are stored on this
-      device only, so imported songs play in airplane mode.</p>
+      <p class="muted">Manual lyrics lookup links (the app itself auto-uses
+      LRCLIB only): <span id="song-lookup"></span></p>
+      <p class="muted">Bulk import needs no per-song work: title from file
+      tags, then playlist, then filename; lyrics embedded → online synced →
+      online plain → none (still plays); timing best-guessed, translation
+      fetched while online. All stored on this device for airplane mode.</p>
+      <h3>Single-song edit</h3>
       <div class="row"><label>Title <input id="custom-song-title" type="text" placeholder="My song"></label>
       <label>Artist <input id="custom-song-artist" type="text" placeholder="Artist"></label></div>
       <label class="attempt">Lyrics (one line per row)
         <textarea id="custom-song-lyrics" rows="6" lang="es" placeholder="Primera línea…&#10;Segunda línea…"></textarea></label>
       <audio id="custom-song-player" controls hidden></audio>
-      <p class="muted">No lyrics? <strong>Find lyrics online</strong>
-      (needs a connection once), paste them here, or tap-sync: press
-      play, then tap <strong>Tap line</strong> as each line starts.
-      Save keeps lyrics with the audio on this device.</p>
+      <p class="muted">No lyrics? <strong>Find lyrics online</strong>, paste
+      them, or tap-sync. Save keeps lyrics with the audio on this device.</p>
       <div class="row">
         <button id="btn-song-find-lyrics" type="button">🔎 Find lyrics online</button>
         <button id="btn-song-tap" type="button">👆 Tap line</button>
@@ -689,13 +714,13 @@
       <p id="verb-infinitive" class="en" lang="es"></p>
       <p id="verb-vocab-label">What does this infinitive mean? Tap the answer; double-tap to submit.</p>
       <div id="verb-vocab-choices" class="options"></div>
+      <p id="verb-vocab-feedback" role="status" class="verb-feedback"></p>
       <div class="row">
         <input id="verb-vocab-attempt" type="text" autocomplete="off"
           autocapitalize="off" aria-label="Infinitive meaning">
         <button id="verb-vocab-check" class="primary" type="button">Submit answer</button>
         <button id="verb-vocab-say" type="button">🔊 Hear infinitive</button>
       </div>
-      <p id="verb-vocab-feedback" role="status"></p>
       <div id="verb-matrix-wrap" hidden>
         <div id="verb-tense-tabs" class="row" role="tablist"
           aria-label="Conjugation tense"></div>
